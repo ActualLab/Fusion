@@ -15,7 +15,8 @@ See also: [Full API Index](api-index-full.md) (~1000 lines).
 ### Time — [PartCore-Time.md](PartCore-Time.md)
 - `Moment` (struct) — UTC timestamp (wraps `DateTime`)
 - `MomentClock` — abstract clock producing `Moment` timestamps
-- `CpuClock` — monotonic high-resolution clock (Stopwatch-based)
+- `CpuClock` — monotonic high-resolution clock that counts device sleep
+- `CpuClockSource` — replaceable tick source of `CpuClock`
 - `ServerClock` — clock with offset from base clock (for client-side server time)
 - `SystemClock` — real UTC clock via `DateTime.UtcNow`
 - `MomentClockSet` — set of related clocks (system, CPU, server)
