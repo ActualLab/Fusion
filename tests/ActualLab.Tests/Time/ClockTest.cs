@@ -22,16 +22,16 @@ public class ClockTest(ITestOutputHelper @out) : TestBase(@out)
         var epsilon = TimeSpan.FromSeconds(1 * ToleranceMultiplier);
         var epsilon10 = epsilon.MultiplyBy(10);
         using var clock = new TestClock().SpeedupBy(10).OffsetBy(1000);
-        var realStart = Moment.Now;
+        var realStart = Moment.CpuNow;
         var clockStart = clock.Now;
 
-        ShouldEqual(realStart, DateTime.Now.ToMoment(), epsilon);
+        ShouldEqual(Moment.Now, DateTime.Now.ToMoment(), epsilon);
         ShouldEqual(realStart, clock.ToRealTime(clockStart), epsilon);
         ShouldEqual(clockStart, clock.ToLocalTime(realStart), epsilon10);
         ShouldEqual(clockStart, realStart + TimeSpan.FromSeconds(1), epsilon);
 
         await clock.Delay(TimeSpan.FromSeconds(5));
-        ShouldEqual(realStart + TimeSpan.FromSeconds(0.5), Moment.Now, epsilon);
+        ShouldEqual(realStart + TimeSpan.FromSeconds(0.5), Moment.CpuNow, epsilon);
         ShouldEqual(clockStart + TimeSpan.FromSeconds(5), clock.Now, epsilon10);
         WriteLine(clock.Now.ToString());
 
@@ -40,7 +40,7 @@ public class ClockTest(ITestOutputHelper @out) : TestBase(@out)
 
         clock.SpeedupBy(0.1);
         await clock.Delay(TimeSpan.FromSeconds(0.5));
-        ShouldEqual(realStart + TimeSpan.FromSeconds(1), Moment.Now, epsilon);
+        ShouldEqual(realStart + TimeSpan.FromSeconds(1), Moment.CpuNow, epsilon);
         ShouldEqual(clockStart + TimeSpan.FromSeconds(6.5), clock.Now, epsilon10);
     }
 
@@ -70,7 +70,7 @@ public class ClockTest(ITestOutputHelper @out) : TestBase(@out)
     {
         var epsilon = TimeSpan.FromSeconds(0.9 * ToleranceMultiplier);
         using var clock = new TestClock().SpeedupBy(10).OffsetBy(1000);
-        var realStart = Moment.Now;
+        var realStart = Moment.CpuNow;
         var clockStart = clock.Now;
 
         var m = 100.0;
@@ -80,7 +80,7 @@ public class ClockTest(ITestOutputHelper @out) : TestBase(@out)
             clock.SpeedupBy(m);
         });
 
-        var firedAt = clock.Timer(1000).Select(i => Moment.Now).ToEnumerable().Single();
+        var firedAt = clock.Timer(1000).Select(i => Moment.CpuNow).ToEnumerable().Single();
         // O.2 = 0.1s in Task.Delay + 0.1s to wait for the remainder of the timer,
         // b/c the end time was set when the clock was ticking 10x slower than normal
         ShouldEqual(firedAt, realStart + TimeSpan.FromSeconds(0.2), epsilon);
@@ -93,7 +93,7 @@ public class ClockTest(ITestOutputHelper @out) : TestBase(@out)
     {
         var epsilon = TimeSpan.FromSeconds(1 * ToleranceMultiplier);
         using var clock = new TestClock();
-        var realStart = Moment.Now;
+        var realStart = Moment.CpuNow;
 
         var m = 10.0;
         clock.SpeedupBy(1/m);
@@ -103,7 +103,7 @@ public class ClockTest(ITestOutputHelper @out) : TestBase(@out)
         });
 
         var timings = clock.Interval(10)
-            .Select(i => Moment.Now - realStart)
+            .Select(i => Moment.CpuNow - realStart)
             .Take(10)
             .ToEnumerable().ToArray();
         var deltas = timings.Zip(timings.Skip(1), (a, b) => b - a).ToArray();

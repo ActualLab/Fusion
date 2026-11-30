@@ -37,7 +37,7 @@ public class TestClockTest(ITestOutputHelper @out) : TestBase(@out)
     {
         using var clock = new TestClock();
         var now = clock.Now;
-        var systemNow = Moment.Now;
+        var systemNow = Moment.CpuNow;
         (systemNow - now).Should().BeLessThan(Epsilon);
 
         // With offset
@@ -52,7 +52,7 @@ public class TestClockTest(ITestOutputHelper @out) : TestBase(@out)
         var localOffset = TimeSpan.FromHours(2);
         using var clock = new TestClock(localOffset);
 
-        var realTime = Moment.Now;
+        var realTime = Moment.CpuNow;
         var localTime = clock.ToLocalTime(realTime);
         (localTime - realTime - localOffset).Should().BeLessThan(Epsilon);
 
