@@ -113,8 +113,9 @@ public abstract class RpcOutboundCall(RpcOutboundContext context)
         // Register first, then send: a peer that connects in between leaves the call to
         // SendUnsent, and one that was already connected leaves it to us. Both may fire -
         // TrySendRegistered is what makes only one of them send.
+        var transport = Peer.Transport;
         if (Register())
-            TrySendRegistered();
+            TrySendRegistered(transport);
 
         // Nothing waits for the connection here. A call that cannot be sent yet simply stays
         // registered, and every way it can fail - ConnectTimeout, reroute, cancellation - reaches
@@ -191,13 +192,21 @@ public abstract class RpcOutboundCall(RpcOutboundContext context)
 
     // The first send only: two senders race for a queued call (see Invoke), and a resend on
     // reconnect is not one of them - SendRegistered stays unconditional for that.
+    // Any transport but the one the call was registered with means it waited out an outage,
+    // which RunTimeout must not count.
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public bool TrySendRegistered()
+    public bool TrySendRegistered(RpcTransport? transportOnRegister)
     {
         if (Peer.Transport is not { } transport)
             return false; // Still unsent, and RpcOutboundCallTracker.SendUnsent will say so
         if (TrySetOwnHubError(transport))
             return false; // Just failed: Transport.IsOwnHub & the call expects otherwise
+        if (IsSent)
+            return false; // Already sent
+
+        // Must precede the send: Maintain may time the call out as soon as SendUnsent sees it as sent
+        if (!ReferenceEquals(transport, transportOnRegister))
+            StartedAt = CpuTimestamp.Now;
         if (Interlocked.Exchange(ref _isSent, 1) != 0)
             return false; // Already sent
 

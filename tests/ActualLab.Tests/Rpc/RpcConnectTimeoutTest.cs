@@ -130,6 +130,31 @@ public class RpcConnectTimeoutTest(ITestOutputHelper @out) : RpcLocalTestBase(@o
     }
 
     [Fact]
+    public async Task QueuedCallIsTimedFromItsSendTest()
+    {
+        await using var services = CreateServices();
+        var connection = services.GetRequiredService<RpcTestClient>().GetConnection(x => !x.IsBackend);
+        var clientPeer = connection.ClientPeer;
+        var client = services.RpcHub().GetClient<ITestRpcService>();
+        await clientPeer.WhenConnected(Timeout);
+
+        await connection.Disconnect();
+        var callTask = client.Delay(TimeSpan.FromSeconds(1));
+        var call = clientPeer.OutboundCalls.Single(x => x.MethodDef.FullName.Contains("Delay"));
+        var queuedAt = call.StartedAt;
+        await Delay(0.5);
+        call.IsSent.Should().BeFalse();
+        call.StartedAt.Should().Be(queuedAt);
+
+        await connection.Connect();
+        await TestExt.When(() => {
+            call.IsSent.Should().BeTrue();
+            (call.StartedAt - queuedAt).Should().BeGreaterThan(TimeSpan.FromSeconds(0.4));
+        }, Timeout);
+        (await callTask.WaitAsync(Timeout)).Should().Be(TimeSpan.FromSeconds(1));
+    }
+
+    [Fact]
     public async Task MidCallDisconnectFailsAfterConnectTimeoutTest()
     {
         await using var services = CreateServices();
