@@ -53,7 +53,7 @@ public record RpcPeerOptions
 
     protected static TimeSpan DefaultServerPeerShutdownTimeoutProvider(RpcServerPeer peer)
     {
-        var peerLifetime = Moment.Now - peer.CreatedAt;
+        var peerLifetime = Moment.CpuNow - peer.CreatedAt;
         return peerLifetime.MultiplyBy(0.33).Clamp(TimeSpan.FromMinutes(3), TimeSpan.FromMinutes(15));
     }
 

@@ -31,6 +31,7 @@ public sealed class RpcHub : ProcessorBase, IHasServices, IHasId<Guid>
     public RpcInternalServices InternalServices { get; }
     public RpcLimits Limits { get; }
     public MomentClock SystemClock { get; }
+    public MomentClock CpuClock { get; }
 
     // The most useful peers are cached
     public RpcClientPeer DefaultPeer => field ??= (RpcClientPeer)GetPeer(RpcRef.Default);
@@ -56,7 +57,9 @@ public sealed class RpcHub : ProcessorBase, IHasServices, IHasId<Guid>
         Middlewares = services.GetServices<IRpcMiddleware>().OrderByDescending(x => x.Priority).ToArray();
         ClientPeerReconnectDelayer = services.GetRequiredService<RpcClientPeerReconnectDelayer>();
         Limits = services.GetRequiredService<RpcLimits>();
-        SystemClock = services.Clocks().SystemClock;
+        var clocks = services.Clocks();
+        SystemClock = clocks.SystemClock;
+        CpuClock = clocks.CpuClock;
         InternalServices = new(this); // Must go at last
     }
 

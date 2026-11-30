@@ -138,7 +138,7 @@ public class FusionServicesAuditRegressionTest
     {
         public void Disconnect(TimeSpan ago)
         {
-            var disconnectedAt = RpcHub.SystemClock.Now - ago;
+            var disconnectedAt = RpcHub.CpuClock.Now - ago;
             ((IMutableState<RpcPeerRawState>)RawState).Value =
                 new RpcPeerRawDisconnectedState(disconnectedAt, default, null);
             State = Services.StateFactory().NewComputed(ComputeState, nameof(TestRpcPeerStateMonitor));

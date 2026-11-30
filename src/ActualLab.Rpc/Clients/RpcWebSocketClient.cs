@@ -37,7 +37,7 @@ public class RpcWebSocketClient(IServiceProvider services) : RpcClient(services)
         var hub = clientPeer.Hub;
         var connectTokenSource = (CancellationTokenSource?)new CancellationTokenSource();
         var connectToken = connectTokenSource!.Token;
-        _ = hub.SystemClock
+        _ = hub.CpuClock
             .Delay(hub.Limits.ConnectTimeout, cancellationToken)
             .ContinueWith(_ => connectTokenSource.CancelAndDisposeSilently(), TaskScheduler.Default);
         WebSocketOwner webSocketOwner;

@@ -218,7 +218,8 @@ must be monotonic across threads: `CpuClock` may not hide its backward steps of 
 `CpuTimestamp` is still based on `Stopwatch`, so it counts sleep only on Windows. Don't mix the two.
 
 Use `CpuClock` to measure the time between two moments, and `SystemClock` for the moments that are stored,
-shown as dates, or sent to other hosts.
+shown as dates, or sent to other hosts. RPC deadlines and connection timings (`RpcPeer.LastKeepAliveAt`, `RpcClientPeer.ReconnectsAt`,
+`RpcPeerRawState`, etc.) are on `CpuClock`, so compare them with `Moment.CpuNow`, e.g. in a reconnect banner.
 
 `CpuClock.Delay` uses `Task.Delay`, which doesn't count sleep on .NET 11.
 

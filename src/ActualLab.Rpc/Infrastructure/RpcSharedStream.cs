@@ -17,7 +17,7 @@ public abstract class RpcSharedStream(RpcStream stream) : WorkerBase, IRpcShared
     protected static readonly Exception NoMoreItemsTag = new();
 #pragma warning restore CA2201
 
-    private long _lastKeepAliveAt = Moment.Now.EpochOffsetTicks;
+    private long _lastKeepAliveAt = Moment.CpuNow.EpochOffsetTicks;
 
     protected ILogger Log => field ??= Peer.Hub.Services.LogFor(GetType());
 
@@ -40,7 +40,7 @@ public abstract class RpcSharedStream(RpcStream stream) : WorkerBase, IRpcShared
             $"This method should never be called on {nameof(RpcSharedStream)}.");
 
     public void KeepAlive()
-        => LastKeepAliveAt = Moment.Now;
+        => LastKeepAliveAt = Moment.CpuNow;
 
     public abstract void OnAck(long nextIndex, Guid hostId);
 }
@@ -88,7 +88,7 @@ public sealed class RpcSharedStream<T> : RpcSharedStream
             return;
         }
 
-        LastKeepAliveAt = Moment.Now;
+        LastKeepAliveAt = Moment.CpuNow;
         lock (Lock) {
             var whenRunning = WhenRunning;
             if (whenRunning is null) {

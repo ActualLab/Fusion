@@ -21,7 +21,7 @@
             <BarDropdownItem TextColor="@textColor">
                 <span>@m.GetDescription(true)</span>
                 @if (m.ReconnectsIn != default) {
-                    <span> Will reconnect <TimerBadge ExpiresAt="@(Clock.Now + m.ReconnectsIn)"/>. </span>
+                    <span> Will reconnect <TimerBadge ExpiresAt="@(Moment.CpuNow + m.ReconnectsIn)"/>. </span>
                     <Button Color="Color.Success" Clicked="@Reconnect">Reconnect</Button>
                 }
             </BarDropdownItem>
@@ -31,7 +31,6 @@
 
 @code {
     [Inject] private RpcPeerStateMonitor Monitor { get; init; } = null!;
-    [Inject] private MomentClock Clock { get; init; } = null!;
 
     [Parameter] public string CssClass { get; set; } = "";
 

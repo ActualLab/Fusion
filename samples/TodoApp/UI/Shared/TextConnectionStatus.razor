@@ -11,7 +11,7 @@
     <strong>
         <span>@(m.GetDescription(true))</span>
         @if (m.ReconnectsIn != TimeSpan.Zero) {
-            <span> Will reconnect <TimerBadge ExpiresAt="@(Clock.Now + m.ReconnectsIn)"/>. </span>
+            <span> Will reconnect <TimerBadge ExpiresAt="@(Moment.CpuNow + m.ReconnectsIn)"/>. </span>
             <Anchor TextColor="@TextColor.Success" Clicked="@Reconnect">Reconnect</Anchor>
         }
     </strong>
@@ -19,7 +19,6 @@
 
 @code {
     [Inject] private RpcPeerStateMonitor Monitor { get; init; } = null!;
-    [Inject] private MomentClock Clock { get; init; } = null!;
 
     [Parameter] public string CssClass { get; set; } = "";
 

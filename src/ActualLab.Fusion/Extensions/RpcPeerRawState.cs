@@ -2,7 +2,7 @@ using ActualLab.Rpc.Infrastructure;
 
 namespace ActualLab.Fusion.Extensions;
 
-// Any Moment below is derived with RpcHub.Clock, which is CpuClock
+// Any Moment below is derived with RpcHub.CpuClock
 
 /// <summary>
 /// Represents the raw connection state of an RPC peer.

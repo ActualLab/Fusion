@@ -18,6 +18,7 @@ public abstract class RpcOutboundCall(RpcOutboundContext context)
         Func<RpcOutboundContext, RpcOutboundCall>> FactoryCache = new();
 
     private int _isSent;
+    private long _startedAt;
 
     protected AsyncTaskMethodBuilder<object?> ResultSource;
 
@@ -51,7 +52,12 @@ public abstract class RpcOutboundCall(RpcOutboundContext context)
 
     public string CompletedStageName => RpcCallStage.GetName(CompletedStage);
 
-    public CpuTimestamp StartedAt;
+    // Relative to Moment.CpuNow. Volatile, because other threads read it, and 32-bit reads could be torn.
+    public Moment StartedAt {
+        get => new(Volatile.Read(ref _startedAt));
+        set => Volatile.Write(ref _startedAt, value.EpochOffsetTicks);
+    }
+
     public CancellationTokenRegistration CancellationHandler;
 
     [UnconditionalSuppressMessage("Trimming", "IL2055", Justification = "We assume RPC-related code is fully preserved")]
@@ -206,7 +212,7 @@ public abstract class RpcOutboundCall(RpcOutboundContext context)
 
         // Must precede the send: Maintain may time the call out as soon as SendUnsent sees it as sent
         if (!ReferenceEquals(transport, transportOnRegister))
-            StartedAt = CpuTimestamp.Now;
+            StartedAt = Moment.CpuNow;
         if (Interlocked.Exchange(ref _isSent, 1) != 0)
             return false; // Already sent
 
@@ -383,7 +389,7 @@ public abstract class RpcOutboundCall(RpcOutboundContext context)
             if (isPeerChanged && !mode.HasFlag(RpcRemoteExecutionMode.AllowResend))
                 return null;
 
-            StartedAt = CpuTimestamp.Now;
+            StartedAt = Moment.CpuNow;
             return completedStage;
         }
     }

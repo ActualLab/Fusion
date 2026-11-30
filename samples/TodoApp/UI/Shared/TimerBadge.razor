@@ -5,12 +5,12 @@
 
 @code {
     [Parameter] public string CssClass { get; set; } = "";
-    [Parameter] public Moment ExpiresAt { get; set; }
+    [Parameter] public Moment ExpiresAt { get; set; } // Relative to Moment.CpuNow
 
     protected override async Task<string> ComputeState(CancellationToken cancellationToken)
     {
-        var now = await FusionTime.Now().ConfigureAwait(false);
-        var delta = ExpiresAt - now;
+        await FusionTime.Now().ConfigureAwait(false); // Triggers periodic updates
+        var delta = ExpiresAt - Moment.CpuNow;
         return delta <= TimeSpan.Zero ? "right now" : $"in {delta.TotalSeconds:N1}s";
     }
 }

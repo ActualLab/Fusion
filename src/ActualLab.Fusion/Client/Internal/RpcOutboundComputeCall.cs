@@ -54,7 +54,7 @@ public abstract class RpcOutboundComputeCall : RpcOutboundCall
                 return null;
             }
 
-            StartedAt = CpuTimestamp.Now;
+            StartedAt = Moment.CpuNow;
             return completedStage;
         }
     }
