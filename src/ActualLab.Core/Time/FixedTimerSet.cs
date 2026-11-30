@@ -20,11 +20,15 @@ public record FixedTimerSetOptions
 public sealed class FixedTimerSet<TItem> : WorkerBase
     where TItem : notnull
 {
+    // Task.Delay may not count the sleep of the device, so an overdue item may wait this long after it
+    private static readonly TimeSpan MaxDelay = TimeSpan.FromSeconds(30);
+
 #if NET9_0_OR_GREATER
     private readonly Lock _lock = new();
 #else
     private readonly object _lock = new();
 #endif
+
     private readonly Action<TItem>? _fireHandler;
     private readonly Queue<(Moment DueAt, TItem Item)> _queue = new();
 
@@ -84,7 +88,7 @@ public sealed class FixedTimerSet<TItem> : WorkerBase
     protected override async Task OnRun(CancellationToken cancellationToken)
     {
         // No timeout can fire earlier than FireDelay
-        await Task.Delay(FireDelay, cancellationToken).ConfigureAwait(false);
+        await Task.Delay(TimeSpanExt.Min(FireDelay, MaxDelay), cancellationToken).ConfigureAwait(false);
 
         List<TItem>? toFire = null;
         while (true) {
@@ -128,7 +132,7 @@ public sealed class FixedTimerSet<TItem> : WorkerBase
                 await TickSource.WhenNextTick().ConfigureAwait(false);
             }
             else
-                await Task.Delay(resumeDelay, cancellationToken).ConfigureAwait(false);
+                await Task.Delay(TimeSpanExt.Min(resumeDelay, MaxDelay), cancellationToken).ConfigureAwait(false);
         }
     }
 }

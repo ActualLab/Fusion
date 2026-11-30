@@ -6,6 +6,9 @@ namespace ActualLab.Net;
 /// </summary>
 public class RetryDelayer : IRetryDelayer
 {
+    // Task.Delay may not count the sleep of the device, so an overdue delay may last this long after it
+    private static readonly TimeSpan MaxDelaySlice = TimeSpan.FromSeconds(10);
+
     private CancellationTokenSource _cancelDelaysCts = new();
 
 #if NET9_0_OR_GREATER
@@ -41,14 +44,22 @@ public class RetryDelayer : IRetryDelayer
             return RetryDelay.None;
 
         delay = TimeSpanExt.Max(TimeSpan.FromMilliseconds(1), delay);
-        return (DelayImpl(), Clock.Now + delay);
+        var clock = Clock;
+        var endsAt = clock.Now + delay;
+        return (DelayImpl(), endsAt);
 
         async Task DelayImpl() {
             var cancelDelaysToken = CancelDelaysToken;
             using var commonCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, cancelDelaysToken);
             var commonToken = commonCts.Token;
             try {
-                await Clock.Delay(delay, commonToken).ConfigureAwait(false);
+                // maxDelay caps the total, so a clock that goes back can't extend it
+                var maxDelay = delay;
+                while (TimeSpanExt.Min(maxDelay, endsAt - clock.Now) is var remaining && remaining > TimeSpan.Zero) {
+                    var slice = TimeSpanExt.Min(remaining, MaxDelaySlice);
+                    await clock.Delay(slice, commonToken).ConfigureAwait(false);
+                    maxDelay -= slice;
+                }
             }
             catch (OperationCanceledException) when (cancelDelaysToken.IsCancellationRequested) {
                 // We complete normally in this case
