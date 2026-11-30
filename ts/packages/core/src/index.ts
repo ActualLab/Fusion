@@ -35,7 +35,7 @@ export { PromiseSourceWithTimeout } from './promise-source-with-timeout.js';
 export { ResolvedPromise } from './resolved-promise.js';
 export { TimedOut } from './timed-out.js';
 export { TimeoutError, withTimeout } from './withTimeout.js';
-export { delayAsync, delayAsyncWith } from './delay.js';
+export { delayAsync, delayAsyncWith, startTimer } from './delay.js';
 export { abortPromise } from './abort-promise.js';
 export { isCancellation, cancellationError } from './cancellation.js';
 export type { AbortOutcome } from './await-with-cleanup.js';
@@ -50,6 +50,8 @@ export { serialize } from './serialize.js';
 export { RingBuffer } from './ring-buffer.js';
 
 // Resilience
+export type { MonotonicTime, MonotonicClockOptions } from './monotonic-clock.js';
+export { MonotonicClock, monotonicClock, awakeClock } from './monotonic-clock.js';
 export { RetryDelaySeq } from './retry-delay-seq.js';
 export type { RetryDelay } from './retry-delayer.js';
 export {

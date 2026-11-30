@@ -5,6 +5,7 @@ import {
     RetryDelayer,
     RetryDelayNone,
     RetryDelaySeq,
+    monotonicClock,
 } from '../src/index.js';
 
 function delay(ms: number): Promise<void> {
@@ -61,7 +62,7 @@ describe('RetryDelayer', () => {
         const d = new RetryDelayer();
         d.delays = RetryDelaySeq.fixed(30_000, 0);
         const retryDelay = d.getDelay(1);
-        expect(retryDelay.endsAt).toBeGreaterThan(Date.now());
+        expect(retryDelay.endsAt).toBeGreaterThan(monotonicClock.nowMs());
 
         d.cancelDelays();
 

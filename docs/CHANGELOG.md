@@ -32,12 +32,19 @@ To track updates in real time, see ["Fusion/🎉Releases" on Voxt.ai](https://vo
   (it was only Windows): the server keeps working on the call meanwhile.
 - `RpcOutboundCall.TrySendRegistered` takes the transport its call was registered with, or `null`.
 - `TestClock` runs on `CpuClock` rather than `SystemClock`.
+- **TypeScript:** `RpcClientPeer.reconnectsAt` and `RetryDelay.endsAt` are relative to `monotonicClock.nowMs()`
+  rather than `Date.now()`, and so are `startedAt` / `sentAt` of outbound calls, so their timeouts count sleep.
+  Reconnect banners likely have to change the clock here, too.
 
 ### Added
 
 - `CpuClockSource`, `CpuClock.Source`, `IsFallback` and `FallbackReason`: the clock's source can be
   inspected and replaced. See [CpuClock and device sleep](PartCore-Time.md#cpuclock-and-device-sleep).
 - `RpcHub.CpuClock`.
+- **TypeScript:** `MonotonicClock` in `@actuallab/core`, and its shared instances: `monotonicClock`, which counts
+  sleep, and `awakeClock`, which ignores date changes and counts sleep only where `performance.now()` does.
+- **TypeScript:** `startTimer` in `@actuallab/core`: a `setTimeout` that fires within 10 seconds after a sleep,
+  if it came due during it. `throttle`, `debounce`, `RetryDelayer`, `FixedDelayer` and `UIUpdateDelayer` use it.
 
 ### Changed
 
@@ -59,6 +66,8 @@ To track updates in real time, see ["Fusion/🎉Releases" on Voxt.ai](https://vo
 - `RetryDelayer` and `TestClock` recheck their clock at least every 10 seconds, so after a sleep a delay ends
   within 10 seconds of its due time, or of the wake if it came due during the sleep.
 - `TestClock.Now` and `TestClock.Delay` use the same clock.
+- **TypeScript:** a backward date change doesn't freeze `debounce`, `UIUpdateDelayer`, `RpcPeerStateMonitor`
+  and call timeouts anymore. A forward one still looks like a sleep to `monotonicClock`.
 
 ## 16.0.52+d2eeecd11 | npm: 16.0.52
 

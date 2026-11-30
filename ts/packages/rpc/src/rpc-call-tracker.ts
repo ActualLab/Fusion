@@ -51,7 +51,7 @@
 //   - RpcCall.Lock (monitor-based synchronisation) — .NET uses lock(this) for
 //     thread-safe result setting.  TS is single-threaded; no locking needed.
 
-import { PromiseSource } from '@actuallab/core';
+import { PromiseSource, monotonicClock } from '@actuallab/core';
 import { RpcCallStage } from './rpc-call-stage.js';
 import { RpcRemoteExecutionMode } from './rpc-service-def.js';
 import type { RpcCallTimeouts } from './rpc-call-timeouts.js';
@@ -75,10 +75,10 @@ export class RpcOutboundCall {
      *  (R12). `undefined` means unbounded (the query default). */
     timeouts: RpcCallTimeouts | undefined;
 
-    /** `Date.now()` when this call was created (used for the connect timeout). */
-    readonly startedAt = Date.now();
+    /** `monotonicClock.nowMs()` when this call was created (used for the connect timeout). */
+    readonly startedAt = monotonicClock.nowMs();
 
-    /** `Date.now()` when this call was last put on the wire, or 0 if it hasn't
+    /** `monotonicClock.nowMs()` when this call was last put on the wire, or 0 if it hasn't
      *  been sent yet (used for the run timeout). */
     sentAt = 0;
 

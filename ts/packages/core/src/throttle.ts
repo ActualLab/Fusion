@@ -1,4 +1,6 @@
+import { startTimer } from './delay.js';
 import { getLogs } from './internal-logging.js';
+import { monotonicClock } from './monotonic-clock.js';
 
 const { errorLog } = getLogs('throttle');
 
@@ -51,42 +53,42 @@ export function throttle<TArgs extends unknown[]>(
 ): ResettableFunc<TArgs> {
     let lastCall: Call<TArgs> | null = null;
     let nextFireTime = 0;
-    let timeoutHandle: ReturnType<typeof setTimeout> | null = null;
+    let cancelTimer: (() => void) | null = null;
 
     const reset = (): void => {
-        if (timeoutHandle !== null) clearTimeout(timeoutHandle);
-        timeoutHandle = null;
+        cancelTimer?.();
+        cancelTimer = null;
         lastCall = null;
         nextFireTime = 0;
     };
 
     const fire = (): void => {
-        if (timeoutHandle !== null) clearTimeout(timeoutHandle);
+        cancelTimer?.();
 
         if (lastCall !== null) {
             const call = lastCall;
             lastCall = null;
-            nextFireTime = Date.now() + intervalMs;
-            timeoutHandle = setTimeout(fire, intervalMs);
+            nextFireTime = monotonicClock.nowMs() + intervalMs;
+            cancelTimer = startTimer(fire, intervalMs);
             call.invokeSilently(); // Must be last
         } else {
-            timeoutHandle = null;
+            cancelTimer = null;
             nextFireTime = 0;
         }
     };
 
     const wrapped: ResettableFunc<TArgs> = function (this: unknown, ...args: TArgs): void {
         const call = new Call<TArgs>(func, this, args);
-        const fireDelay = nextFireTime - Date.now();
-        if (timeoutHandle !== null && fireDelay <= 0) {
+        const fireDelay = nextFireTime - monotonicClock.nowMs();
+        if (cancelTimer !== null && fireDelay <= 0) {
             // Delayed "fire" is ready but not yet executed — flush it now.
             fire();
         }
 
-        if (timeoutHandle === null) {
+        if (cancelTimer === null) {
             // lastCall is null here
-            nextFireTime = Date.now() + intervalMs;
-            timeoutHandle = setTimeout(fire, intervalMs);
+            nextFireTime = monotonicClock.nowMs() + intervalMs;
+            cancelTimer = startTimer(fire, intervalMs);
             if (mode === 'delayHead') {
                 lastCall = call;
             } else {
@@ -111,22 +113,20 @@ export function debounce<TArgs extends unknown[]>(
 ): ResettableFunc<TArgs> {
     let lastCall: Call<TArgs> | null = null;
     let nextFireTime = 0;
-    let timeoutHandle: ReturnType<typeof setTimeout> | null = null;
+    let cancelTimer: (() => void) | null = null;
 
     const reset = (): void => {
-        // Don't clearTimeout here: the live timer will see `lastCall === null`
-        // and exit quietly. Avoids a churn of cleared-then-set timers when
-        // callers `reset()` then immediately call again.
-        timeoutHandle = null;
+        cancelTimer?.();
+        cancelTimer = null;
         lastCall = null;
         nextFireTime = 0;
     };
 
     const fire = (): void => {
-        if (timeoutHandle !== null) clearTimeout(timeoutHandle);
-        timeoutHandle = null;
+        cancelTimer?.();
+        cancelTimer = null;
 
-        const fireDelay = nextFireTime - Date.now();
+        const fireDelay = nextFireTime - monotonicClock.nowMs();
         if (fireDelay <= 0) {
             nextFireTime = 0;
             if (lastCall !== null) {
@@ -136,14 +136,14 @@ export function debounce<TArgs extends unknown[]>(
             }
         } else {
             // Another call landed; reschedule for the new deadline.
-            timeoutHandle = setTimeout(fire, fireDelay);
+            cancelTimer = startTimer(fire, Math.min(fireDelay, intervalMs));
         }
     };
 
     const wrapped: ResettableFunc<TArgs> = function (this: unknown, ...args: TArgs): void {
         lastCall = new Call<TArgs>(func, this, args);
-        nextFireTime = Date.now() + intervalMs;
-        timeoutHandle ??= setTimeout(fire, intervalMs);
+        nextFireTime = monotonicClock.nowMs() + intervalMs;
+        cancelTimer ??= startTimer(fire, intervalMs);
     };
     wrapped.reset = reset;
     return wrapped;

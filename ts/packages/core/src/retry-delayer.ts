@@ -2,11 +2,12 @@
 
 import { delayAsync } from './delay.js';
 import { EventHandlerSet } from './events.js';
+import { monotonicClock } from './monotonic-clock.js';
 import { RetryDelaySeq } from './retry-delay-seq.js';
 
 export interface RetryDelay {
     readonly promise: Promise<void>;
-    readonly endsAt: number; // Date.now()-based timestamp, 0 = no delay
+    readonly endsAt: number; // monotonicClock-based timestamp, 0 = no delay
     readonly isLimitExceeded: boolean;
 }
 
@@ -39,7 +40,7 @@ export class RetryDelayer {
             return RetryDelayNone;
 
         const actualDelayMs = Math.max(1, delayMs);
-        const endsAt = Date.now() + actualDelayMs;
+        const endsAt = monotonicClock.nowMs() + actualDelayMs;
 
         const cancelSignal = this._cancelController.signal;
         const combinedSignal = cancellationSignal

@@ -1,4 +1,4 @@
-import { awaitWithCleanup, type RetryDelaySeq } from '@actuallab/core';
+import { awaitWithCleanup, awakeClock, startTimer, type RetryDelaySeq } from '@actuallab/core';
 import { uiActions } from './ui-action-tracker.js';
 import {
     computeUpdateDelay,
@@ -49,11 +49,10 @@ export class UIUpdateDelayer {
         if (delayMs <= 0)
             return;
 
-        const startedAt = Date.now();
+        const startedAt = awakeClock.nowMs();
         if (!t.areInstantUpdatesEnabled())
             await awaitWithCleanup(abortSignal, 'resolve', (complete, addCleanup) => {
-                const timer = setTimeout(complete, delayMs);
-                addCleanup(() => clearTimeout(timer));
+                addCleanup(startTimer(complete, delayMs));
 
                 const onChanged = () => {
                     if (t.areInstantUpdatesEnabled())
@@ -65,11 +64,10 @@ export class UIUpdateDelayer {
         if (abortSignal?.aborted)
             return;
 
-        const remaining = minDelay - (Date.now() - startedAt);
+        const remaining = Math.min(minDelay, minDelay - (awakeClock.nowMs() - startedAt));
         if (remaining > 0)
             await awaitWithCleanup(abortSignal, 'resolve', (complete, addCleanup) => {
-                const timer = setTimeout(complete, remaining);
-                addCleanup(() => clearTimeout(timer));
+                addCleanup(startTimer(complete, remaining));
             });
     }
 }

@@ -1,7 +1,7 @@
 // .NET counterpart: ActualLab.Fusion.Extensions.RpcPeerStateMonitor
 // Simplified TS version using EventHandlerSet + setTimeout (no Fusion computed state).
 
-import { EventHandlerSet } from '@actuallab/core';
+import { EventHandlerSet, monotonicClock } from '@actuallab/core';
 import { getLogs } from './logging.js';
 import { RpcConnectionState, type RpcClientPeer } from './rpc-peer.js';
 import { type RpcPeerState, RpcPeerStateKind } from './rpc-peer-state.js';
@@ -27,7 +27,7 @@ export class RpcPeerStateMonitor {
     private _onConnectionStateChanged = (state: RpcConnectionState): void => {
         if (state === RpcConnectionState.Connected) {
             this._rawConnected = true;
-            this._connectedAt = Date.now();
+            this._connectedAt = monotonicClock.nowMs();
             this._lastError = undefined;
         } else {
             const wasConnected = this._rawConnected;
@@ -37,7 +37,7 @@ export class RpcPeerStateMonitor {
             this._lastError = new Error('Connection closed');
             if (wasConnected) {
                 // True connected→disconnected transition — start JustDisconnected period
-                this._disconnectedAt = Date.now();
+                this._disconnectedAt = monotonicClock.nowMs();
             }
             // When wasConnected=false, this is a failed reconnect attempt —
             // keep the original _disconnectedAt so the countdown isn't reset.
@@ -58,13 +58,13 @@ export class RpcPeerStateMonitor {
         this._rawConnected = peer.isConnected;
 
         if (this._rawConnected) {
-            this._connectedAt = Date.now();
+            this._connectedAt = monotonicClock.nowMs();
             this._state = {
                 kind: RpcPeerStateKind.JustConnected,
                 reconnectsIn: 0,
             };
         } else {
-            this._disconnectedAt = Date.now();
+            this._disconnectedAt = monotonicClock.nowMs();
             this._state = {
                 kind: RpcPeerStateKind.JustDisconnected,
                 reconnectsIn: 0,
@@ -111,7 +111,7 @@ export class RpcPeerStateMonitor {
             this._timer = undefined;
         }
 
-        const now = Date.now();
+        const now = monotonicClock.nowMs();
         let newState: RpcPeerState;
 
         if (this._rawConnected) {
