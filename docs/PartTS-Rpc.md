@@ -198,7 +198,7 @@ hub.reconnectDelayer;
 hub.reconnectDelayer.cancelDelays();
 
 // Per-peer reconnect countdown
-peer.reconnectsAt;  // timestamp (ms) or 0
+peer.reconnectsAt;  // timestamp (ms, relative to monotonicClock.nowMs()) or 0
 peer.reconnectsAtChanged.add(() => { /* update UI */ });
 ```
 

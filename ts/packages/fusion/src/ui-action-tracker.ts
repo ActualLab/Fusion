@@ -1,4 +1,4 @@
-import { EventHandlerSet } from '@actuallab/core';
+import { EventHandlerSet, awakeClock } from '@actuallab/core';
 import { getLogs } from './logging.js';
 
 const { errorLog } = getLogs('UIActionTracker');
@@ -27,7 +27,7 @@ export class UIActionTracker {
         if (this._lastResultAt === 0)
             return false;
 
-        return this._lastResultAt + this.instantUpdatePeriod >= Date.now();
+        return this._lastResultAt + this.instantUpdatePeriod >= awakeClock.nowMs();
     }
 
     /** Run a command silently — errors are added to the error list but not thrown. */
@@ -73,14 +73,14 @@ export class UIActionTracker {
 
     private _onCompleted(): void {
         this._activeCount--;
-        this._lastResultAt = Date.now();
+        this._lastResultAt = awakeClock.nowMs();
         this.changed.trigger();
     }
 
     // C# UIActionFailureTracker.TryAddFailure — drop a same-name/same-message error seen within
     // maxDuplicateRecency; a size cap is the backstop against unbounded growth.
     private _addError(e: unknown): void {
-        const now = Date.now();
+        const now = awakeClock.nowMs();
         const { name, message } = errorInfo(e);
         const minAt = now - this.maxDuplicateRecency;
         for (let i = 0; i < this.errors.length; i++) {
