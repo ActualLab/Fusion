@@ -127,7 +127,7 @@ public sealed class RpcOutboundCallTracker : RpcCallTracker<RpcOutboundCall>
     {
         foreach (var call in Calls.Values)
             if (call is { IsSent: false, ResultTask.IsCompleted: false })
-                call.TrySendRegistered();
+                call.TrySendRegistered(transportOnRegister: null);
     }
 
     public List<RpcOutboundCall> GetSentCalls()
