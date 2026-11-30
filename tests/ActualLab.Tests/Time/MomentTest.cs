@@ -137,23 +137,23 @@ public class MomentTest(ITestOutputHelper @out) : TestBase(@out)
         return;
 
         void Test(TimeSpan testClockOffset) {
-            var systemClock = MomentClockSet.Default.SystemClock;
+            var cpuClock = MomentClockSet.Default.CpuClock; // TestClock is based on it
             var testClock = new TestClock(testClockOffset);
 
             // null input (should return null)
-            ((Moment?)null).Convert(systemClock, testClock).Should().BeNull();
+            ((Moment?)null).Convert(cpuClock, testClock).Should().BeNull();
 
-            // Get a reference moment from a system clock
-            var systemTime = systemClock.Now;
-            var expectedTime = systemTime + testClockOffset;
-            var testTime1 = systemTime.Convert(systemClock, testClock);
+            // Get a reference moment from the CPU clock
+            var cpuTime = cpuClock.Now;
+            var expectedTime = cpuTime + testClockOffset;
+            var testTime1 = cpuTime.Convert(cpuClock, testClock);
             (testTime1 - expectedTime).Should().BeCloseTo(TimeSpan.Zero, TimeSpan.FromMilliseconds(1));
-            var testTime2 = ((Moment?)systemTime).Convert(systemClock, testClock)!.Value;
+            var testTime2 = ((Moment?)cpuTime).Convert(cpuClock, testClock)!.Value;
             (testTime2 - expectedTime).Should().BeCloseTo(TimeSpan.Zero, TimeSpan.FromMilliseconds(1));
 
             // Test conversion in the opposite direction
-            var convertedBack = testTime1.Convert(testClock, systemClock);
-            (convertedBack - systemTime).Should().BeCloseTo(TimeSpan.Zero, TimeSpan.FromMilliseconds(1));
+            var convertedBack = testTime1.Convert(testClock, cpuClock);
+            (convertedBack - cpuTime).Should().BeCloseTo(TimeSpan.Zero, TimeSpan.FromMilliseconds(1));
         }
     }
 

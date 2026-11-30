@@ -8,6 +8,9 @@ namespace ActualLab.Time.Testing;
 /// </summary>
 public sealed class TestClock : MomentClock, IDisposable
 {
+    // Task.Delay may not count the sleep of the device, so an overdue delay may last this long after it
+    private static readonly TimeSpan MaxDelaySlice = TimeSpan.FromSeconds(10);
+
     private TestClockSettings _settings;
 
     public TestClockSettings Settings {
@@ -22,7 +25,7 @@ public sealed class TestClock : MomentClock, IDisposable
     }
 
     public override Moment Now
-        => ToLocalTime(SystemClock.Instance.Now);
+        => ToLocalTime(Moment.CpuNow);
 
     [JsonConstructor]
     public TestClock(TestClockSettings settings)
@@ -56,15 +59,17 @@ public sealed class TestClock : MomentClock, IDisposable
             settings ??= Settings;
             var settingsChangedToken = settings.ChangedToken;
             var delta = (settings.ToRealTime(dueAt) - Moment.CpuNow).Positive();
+            var slice = TimeSpanExt.Min(delta, MaxDelaySlice);
             try {
                 if (!cancellationToken.CanBeCanceled) {
-                    await Task.Delay(delta, settingsChangedToken).ConfigureAwait(false);
+                    await Task.Delay(slice, settingsChangedToken).ConfigureAwait(false);
                 }
                 else {
                     using var cts = cancellationToken.LinkWith(settingsChangedToken);
-                    await Task.Delay(delta, cts.Token).ConfigureAwait(false);
+                    await Task.Delay(slice, cts.Token).ConfigureAwait(false);
                 }
-                return;
+                if (slice == delta)
+                    return;
             }
             catch (OperationCanceledException) {
                 if (!settingsChangedToken.IsCancellationRequested)
@@ -79,7 +84,7 @@ public sealed class TestClock : MomentClock, IDisposable
     public TestClock SetTo(Moment now)
     {
         var s = Settings;
-        var realNow = Moment.Now;
+        var realNow = Moment.CpuNow;
         var delta = now - s.ToLocalTime(realNow);
         Settings = (s.LocalOffset + delta, s.RealOffset, s.Multiplier);
         return this;
@@ -98,7 +103,7 @@ public sealed class TestClock : MomentClock, IDisposable
     public TestClock SpeedupBy(double multiplier)
     {
         var s = Settings;
-        var realNow = Moment.Now;
+        var realNow = Moment.CpuNow;
         var localNow = s.ToLocalTime(realNow);
         Settings = (localNow.EpochOffset, -realNow.EpochOffset, multiplier * s.Multiplier);
         return this;
