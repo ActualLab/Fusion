@@ -81,7 +81,9 @@
 //     yet propagate cancellation to the service handler (would require AbortSignal
 //     threading through RpcServiceHost.dispatch).
 
-import { EventHandlerSet, PromiseSource, TimeoutError, cancellationError, withTimeout } from '@actuallab/core';
+import {
+    EventHandlerSet, PromiseSource, TimeoutError, cancellationError, monotonicClock, withTimeout,
+} from '@actuallab/core';
 import type { RpcCallTimeouts } from './rpc-call-timeouts.js';
 import { getLogs } from './logging.js';
 import {
@@ -255,7 +257,7 @@ export abstract class RpcPeer {
     private _keepAliveTimer: ReturnType<typeof setInterval> | undefined;
     private _keepAliveWatchdog: ReturnType<typeof setTimeout> | undefined;
     private _maintainTimer: ReturnType<typeof setInterval> | undefined;
-    /** Wall-clock time of the last inbound `$sys.KeepAlive`, or 0 if none yet
+    /** `monotonicClock` time of the last inbound `$sys.KeepAlive`, or 0 if none yet
      *  for the current connection. Useful for diagnostics. */
     private _lastKeepAliveAt = 0;
     /** When the current outage began; 0 until the peer has been connected at least once. */
@@ -288,7 +290,8 @@ export abstract class RpcPeer {
      *  per outage) plus `Maintain` (RunTimeout, per connection). Calls without timeouts
      *  (queries) never time out here. */
     private _maintainOutboundCalls(): void {
-        const now = Date.now();
+        // Call timeouts count sleep, because the server keeps working on the call meanwhile
+        const now = monotonicClock.nowMs();
         // Run timeouts apply only while the link looks alive: .NET's `Maintain` loop is
         // per-connection and skips timeout checks when keep-alive is stale — otherwise calls
         // sent before a disconnect/stall would be failed instead of being resent on reconnect.
@@ -386,7 +389,7 @@ export abstract class RpcPeer {
         } else {
             if (previousState === RpcConnectionState.Connected) {
                 this._isConnected = false;
-                this._disconnectedAt = Date.now();
+                this._disconnectedAt = monotonicClock.nowMs();
             }
             // Disarmed on leaving `Connected` for any state, not just
             // `Disconnected`: a re-`accept()`ed server peer would otherwise carry
@@ -432,7 +435,7 @@ export abstract class RpcPeer {
             // still `Connecting`) or was set up via `connectWith` (state
             // still `Disconnected`).
             if (this._isConnected)
-                this._disconnectedAt = Date.now(); // The outage starts here, not in _setConnectionState
+                this._disconnectedAt = monotonicClock.nowMs(); // The outage starts here, not in _setConnectionState
             this._isConnected = false;
             // Mirrors RpcPeer.cs:524-526 — log disconnect with reason if present.
             if (ev.reason)
@@ -493,7 +496,7 @@ export abstract class RpcPeer {
         // No central "pending" queue — each call self-manages its wait.
         this.outboundCalls.register(outboundCall);
         if (this._isConnected) {
-            outboundCall.sentAt = Date.now();
+            outboundCall.sentAt = monotonicClock.nowMs();
             this._sendWireData(outboundCall.serializedWireData);
         } else {
             // Defer: send when the peer transitions to `Connected`. If the
@@ -503,7 +506,7 @@ export abstract class RpcPeer {
                 if (state !== RpcConnectionState.Connected) return;
                 this.connectionStateChanged.remove(stateHandler);
                 if (outboundCall.result.isCompleted) return;
-                outboundCall.sentAt = Date.now();
+                outboundCall.sentAt = monotonicClock.nowMs();
                 this._sendWireData(outboundCall.serializedWireData);
             };
             this.connectionStateChanged.add(stateHandler);
@@ -817,7 +820,7 @@ export abstract class RpcPeer {
     /** Called by `RpcSystemCallHandler` when a `$sys.KeepAlive` message
      *  arrives — records the timestamp and re-arms the silence watchdog. */
     notifyKeepAliveReceived(): void {
-        this._lastKeepAliveAt = Date.now();
+        this._lastKeepAliveAt = monotonicClock.nowMs();
         if (this._keepAliveWatchdog !== undefined)
             this._armKeepAliveWatchdog();
     }
@@ -1209,7 +1212,7 @@ export class RpcClientPeer extends RpcPeer {
                     // Must be snapshotted before `Connected` — see `getSentCalls`.
                     const sentCalls = this.outboundCalls.getSentCalls();
                     this._setConnectionState(RpcConnectionState.Connected);
-                    connectedAt = Date.now();
+                    connectedAt = monotonicClock.nowMs();
                     // No prior connection to reconcile with on the very first
                     // handshake (RpcPeer.cs:421-424).
                     // Pass the close signal so `_reconcileReconnect`'s inner
@@ -1252,7 +1255,7 @@ export class RpcClientPeer extends RpcPeer {
                 // growing so `RetryDelaySeq` backs off. Mirrors .NET's
                 // PrematureDisconnect handling (RpcPeer.cs:402-405).
                 if (connectedAt !== 0
-                    && Date.now() - connectedAt >= this.prematureDisconnectTimeoutMs)
+                    && monotonicClock.nowMs() - connectedAt >= this.prematureDisconnectTimeoutMs)
                     this._tryIndex = 0;
 
                 this._tryIndex++;
@@ -1330,7 +1333,7 @@ export class RpcClientPeer extends RpcPeer {
             // GetReconnectStage (RpcOutboundCall.cs:343). Without it, a call kept
             // (server still knows it) or resent after a long outage would be
             // timed out from its stale pre-disconnect send time.
-            call.sentAt = Date.now();
+            call.sentAt = monotonicClock.nowMs();
         }
 
         // Reconcile with the server on same-peer reconnects. On peer change
@@ -1383,7 +1386,7 @@ export class RpcClientPeer extends RpcPeer {
                 continue;
             }
 
-            call.sentAt = Date.now();
+            call.sentAt = monotonicClock.nowMs();
             this._sendWireData(call.serializedWireData);
             resentSinceYield++;
             if (resentSinceYield >= YIELD_BATCH) {

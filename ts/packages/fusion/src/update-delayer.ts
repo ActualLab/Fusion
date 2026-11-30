@@ -1,4 +1,4 @@
-import { awaitWithCleanup, RetryDelaySeq } from '@actuallab/core';
+import { awaitWithCleanup, RetryDelaySeq, startTimer } from '@actuallab/core';
 
 /** Controls when state re-computation happens after invalidation, per consecutive-error retryCount. */
 export type UpdateDelayer = (
@@ -68,8 +68,7 @@ export class FixedDelayer {
             if (delayMs <= 0) return Promise.resolve();
 
             return awaitWithCleanup(abortSignal, 'resolve', (complete, addCleanup) => {
-                const timer = setTimeout(complete, delayMs);
-                addCleanup(() => clearTimeout(timer));
+                addCleanup(startTimer(complete, delayMs));
             });
         };
     }

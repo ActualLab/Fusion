@@ -1,4 +1,4 @@
-import { PromiseSource, RingBuffer } from '@actuallab/core';
+import { PromiseSource, RingBuffer, awakeClock } from '@actuallab/core';
 import { getLogs } from './logging.js';
 import { toExceptionInfo } from './rpc-error.js';
 import type { RpcObjectId, IRpcObject } from './rpc-object.js';
@@ -129,7 +129,7 @@ export class RpcStreamSender<T> implements IRpcObject {
     // Windowed-MIN ack round trip (ms, -1 until sampled): converges on propagation
     // RTT — unlike a mean/EMA it is not inflated by self-induced queuing.
     get minRttMs(): number {
-        const cutoffMs = Date.now() - RTT_WINDOW_MS;
+        const cutoffMs = awakeClock.nowMs() - RTT_WINDOW_MS;
         while (this._rttSamples.length > 0 && this._rttSamples[0].atMs < cutoffMs)
             this._rttSamples.shift();
         if (this._rttSamples.length === 0)
@@ -284,7 +284,7 @@ export class RpcStreamSender<T> implements IRpcObject {
             this.peer.hub.systemCallSender.item(
                 conn, this.peer.wireFormat, this.id.localId, this._nextIndex, item,
             );
-            this._pendingSendTimes.push({ index: this._nextIndex, sentAtMs: Date.now() });
+            this._pendingSendTimes.push({ index: this._nextIndex, sentAtMs: awakeClock.nowMs() });
             if (this._pendingSendTimes.length > MAX_PENDING_SEND_TIMES)
                 this._pendingSendTimes.splice(0, MAX_PENDING_SEND_TIMES >> 1);
         }
@@ -623,7 +623,7 @@ export class RpcStreamSender<T> implements IRpcObject {
         if (sentAtMs < 0)
             return;
 
-        const nowMs = Date.now();
+        const nowMs = awakeClock.nowMs();
         const cutoffMs = nowMs - RTT_WINDOW_MS;
         while (this._rttSamples.length > 0 && this._rttSamples[0].atMs < cutoffMs)
             this._rttSamples.shift();
