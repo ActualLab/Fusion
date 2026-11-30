@@ -28,7 +28,7 @@ public readonly partial struct Moment(long epochOffsetTicks)
 
     public static Moment CpuNow {
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        get => new(CpuClock.ZeroEpochOffsetTicks + CpuClock.Stopwatch.Elapsed.Ticks);
+        get => new(CpuClock.GetNowTicks());
     }
 
     // AKA Unix Time

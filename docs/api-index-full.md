@@ -1145,7 +1145,11 @@ A concurrent, sharded version of `TimerSet<TTimer>` that reduces lock contention
 
 ###### `CpuClock`
 
-A `MomentClock` based on a high-resolution `Stopwatch`, providing monotonically increasing timestamps that do not drift with system clock adjustments.
+A `MomentClock` that never goes backward, doesn't depend on system date changes, and counts the time the device sleeps. It reads `Source` and switches to a managed fallback if that fails.
+
+###### `CpuClockSource`, `StopwatchCpuClockSource`, `SleepDetectingCpuClockSource`
+
+A monotonic tick source for `CpuClock`. Assign a custom one to `CpuClock.Source` to replace the built-in choice.
 
 ###### `FixedTimerSet<TItem>`, `FixedTimerSetOptions` (record)
 

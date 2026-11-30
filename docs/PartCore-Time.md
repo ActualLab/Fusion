@@ -188,8 +188,39 @@ public abstract class MomentClock
 | Clock | Description |
 |-------|-------------|
 | `SystemClock` | Uses `DateTime.UtcNow` — standard wall-clock time |
-| `CpuClock` | Uses `Stopwatch` — high-resolution, monotonic |
+| `CpuClock` | High-resolution, monotonic, independent of system date changes, counts device sleep |
 | `ServerClock` | Tracks server time offset from local time |
+
+#### CpuClock and device sleep
+
+`CpuClock.Now` and `Moment.CpuNow` never go backward and count the time the device sleeps:
+
+| OS | `CpuClock.Source` | Underlying clock |
+|----|-------------------|------------------|
+| Windows | `StopwatchCpuClockSource` | `Stopwatch` (`QueryPerformanceCounter`) |
+| Linux, Android | `LinuxBootTimeCpuClockSource` | `clock_gettime(CLOCK_BOOTTIME)` |
+| macOS, iOS, tvOS, Mac Catalyst | `AppleContinuousCpuClockSource` | `clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW)` |
+| WebAssembly, other OSes | `SleepDetectingCpuClockSource` | `Stopwatch` + the gaps between it and the system clock |
+
+`SleepDetectingCpuClockSource` is also the fallback if the native clock can't be loaded or returns an error.
+It can't tell a forward date change from a sleep, and a backward date change may hide a sleep.
+
+```cs
+CpuClock.Source         // The source in use
+CpuClock.IsFallback     // True if it's the fallback
+CpuClock.FallbackReason // Why it's the fallback, or null
+CpuClock.Source = new SleepDetectingCpuClockSource(); // Or your own CpuClockSource
+```
+
+Every change of `CpuClock.Source` moves `Now` forward by ~10ms, so don't change it repeatedly. A custom source
+must be monotonic across threads: `CpuClock` may not hide its backward steps of up to 10ms.
+
+`CpuTimestamp` is still based on `Stopwatch`, so it counts sleep only on Windows. Don't mix the two.
+
+Use `CpuClock` to measure the time between two moments, and `SystemClock` for the moments that are stored,
+shown as dates, or sent to other hosts.
+
+`CpuClock.Delay` uses `Task.Delay`, which doesn't count sleep on .NET 11.
 
 ### MomentClockSet
 
