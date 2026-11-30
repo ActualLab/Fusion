@@ -12,7 +12,7 @@ public class RpcPeerStateMonitor : WorkerBase
 
     protected IServiceProvider Services => RpcHub.Services;
     protected ILogger Log => field ??= Services.LogFor(GetType());
-    protected Moment Now => RpcHub.SystemClock.Now;
+    protected Moment Now => RpcHub.CpuClock.Now;
 
     public RpcHub RpcHub { get; }
     public RpcRef? RpcRef { get; protected set; }
@@ -105,13 +105,15 @@ public class RpcPeerStateMonitor : WorkerBase
                         await nextConnectionStateTask.ConfigureAwait(false);
                     }
                     else {
-                        var state = _rawState.Value.ToDisconnected(Now, peer.ReconnectsAt.Value, connectionState.Value);
+                        var reconnectsAt = ToOwnTime(peer, peer.ReconnectsAt.Value);
+                        var state = _rawState.Value.ToDisconnected(Now, reconnectsAt, connectionState.Value);
                         _rawState.Set(state);
                         // Disconnected -> update ReconnectsAt value until the nextConnectionStateTask completes
                         var stateChangedToken = CancellationTokenExt.FromTask(nextConnectionStateTask, CancellationToken.None);
                         try {
                             var reconnectAtChanges = peer.ReconnectsAt.Changes(stateChangedToken);
-                            await foreach (var reconnectsAt in reconnectAtChanges.ConfigureAwait(false)) {
+                            await foreach (var value in reconnectAtChanges.ConfigureAwait(false)) {
+                                reconnectsAt = ToOwnTime(peer, value);
                                 if (state.ReconnectsAt != reconnectsAt)
                                     _rawState.Set(state = state with { ReconnectsAt = reconnectsAt });
                             }
@@ -194,4 +196,14 @@ public class RpcPeerStateMonitor : WorkerBase
 
     protected void InvalidateIn(TimeSpan delay)
         => Computed.GetCurrent().Invalidate(delay + ExtraInvalidationDelay);
+
+    // Private methods
+
+    private Moment ToOwnTime(RpcClientPeer peer, Moment reconnectsAt)
+    {
+        var clock = peer.ReconnectDelayer.Clock;
+        return reconnectsAt == default || ReferenceEquals(clock, RpcHub.CpuClock)
+            ? reconnectsAt
+            : Now + RpcHub.CpuClock.ToLocalDuration(clock.ToRealDuration(reconnectsAt - clock.Now));
+    }
 }

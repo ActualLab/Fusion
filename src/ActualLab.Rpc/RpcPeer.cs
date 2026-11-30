@@ -64,7 +64,7 @@ public abstract class RpcPeer : WorkerBase, IHasId<Guid>
     public RpcRef Ref => Route.Ref;
     public MutablePropertyBag Extensions { get; init; }
     public Guid Id { get; } = Guid.NewGuid();
-    public Moment CreatedAt { get; } = Moment.Now;
+    public Moment CreatedAt { get; } = Moment.CpuNow;
     public Moment LastKeepAliveAt => SharedObjects.LastKeepAliveAt;
     public RpcPeerConnectionKind ConnectionKind { get; }
     public VersionSet Versions { get; init; }
@@ -287,7 +287,7 @@ public abstract class RpcPeer : WorkerBase, IHasId<Guid>
 
             while (true) {
                 var error = (Exception?)null;
-                var connectedAt = Hub.SystemClock.Now;
+                var connectedAt = Hub.CpuClock.Now;
                 var clientPeer = this as RpcClientPeer;
                 var connectionAttemptCounter = clientPeer is not null
                     ? RpcInstruments.ClientConnectionAttemptCounter.IfEnabled()
@@ -301,7 +301,7 @@ public abstract class RpcPeer : WorkerBase, IHasId<Guid>
                 var connectionUptimeHistogram = (clientPeer is not null
                     ? RpcInstruments.ClientConnectionUptimeHistogram
                     : RpcInstruments.ServerConnectionUptimeHistogram).IfEnabled();
-                var connectionUptimeStartedAt = (CpuTimestamp?)null;
+                var connectionUptimeStartedAt = (Moment?)null;
                 var isConnectionAttemptCompleted = false;
                 var readerTokenSource = cancellationToken.CreateLinkedTokenSource();
                 var readerToken = readerTokenSource.Token;
@@ -423,8 +423,8 @@ public abstract class RpcPeer : WorkerBase, IHasId<Guid>
                         isConnectionAttemptCompleted = true;
                     }
                     if (connectionUptimeHistogram is not null)
-                        connectionUptimeStartedAt = CpuTimestamp.Now;
-                    connectedAt = Hub.SystemClock.Now;
+                        connectionUptimeStartedAt = Hub.CpuClock.Now;
+                    connectedAt = Hub.CpuClock.Now;
                     maintainTask = Task.Run(async () => {
                         var tasks = new List<Task> {
                             SharedObjects.Maintain(connectionStateValue, readerToken),
@@ -461,7 +461,7 @@ public abstract class RpcPeer : WorkerBase, IHasId<Guid>
                     error = isReaderAbort ? null : e;
                 }
                 finally {
-                    var connectionUptimeMs = connectionUptimeStartedAt?.Elapsed.TotalMilliseconds;
+                    var connectionUptimeMs = (Hub.CpuClock.Now - connectionUptimeStartedAt)?.TotalMilliseconds;
                     readerTokenSource.CancelAndDisposeSilently();
                     await maintainTask.SilentAwait(false);
                     if (clientPeer is not null
@@ -476,7 +476,7 @@ public abstract class RpcPeer : WorkerBase, IHasId<Guid>
                             cancellationToken.IsCancellationRequested);
                     // If the connection closed gracefully but was too short-lived,
                     // treat it as an error to bump ConnectionAttemptIndex and apply reconnect delay
-                    if (error is null && Hub.SystemClock.Now - connectedAt < Hub.Limits.PrematureDisconnectTimeout)
+                    if (error is null && Hub.CpuClock.Now - connectedAt < Hub.Limits.PrematureDisconnectTimeout)
                         error = Errors.PrematureDisconnect();
                     if (connectionUptimeMs is { } uptimeMs) {
                         RpcInstruments.RegisterConnectionUptime(

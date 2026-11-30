@@ -147,7 +147,7 @@ Represents a client-side outbound connection. It:
 public sealed class RpcClientPeer : RpcPeer
 {
     public string ClientId { get; }           // Unique client identifier
-    public AsyncState<Moment> ReconnectsAt;   // Next reconnection time
+    public AsyncState<Moment> ReconnectsAt;   // Next reconnection time, relative to Moment.CpuNow
 }
 ```
 

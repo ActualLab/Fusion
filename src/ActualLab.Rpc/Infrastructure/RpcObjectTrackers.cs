@@ -249,11 +249,11 @@ public sealed class RpcSharedObjectTracker : RpcObjectTracker, IEnumerable<IRpcS
 
     public async Task Maintain(RpcPeerConnectionState connectionState, CancellationToken cancellationToken)
     {
-        LastKeepAliveAt = Moment.Now;
+        LastKeepAliveAt = Moment.CpuNow;
         try {
             while (!cancellationToken.IsCancellationRequested) {
                 await Task.Delay(Limits.ObjectReleasePeriod, cancellationToken).ConfigureAwait(false);
-                var keepAliveDelay = Moment.Now - LastKeepAliveAt;
+                var keepAliveDelay = Moment.CpuNow - LastKeepAliveAt;
                 if (keepAliveDelay > Limits.KeepAliveTimeout) {
                     // Disconnect drops the error, so without this the cut looks like a graceful close in the log
                     Peer.Log.LogWarning(
@@ -275,7 +275,7 @@ public sealed class RpcSharedObjectTracker : RpcObjectTracker, IEnumerable<IRpcS
                     return;
                 }
 
-                var minLastKeepAliveAt = Moment.Now - Limits.ObjectReleaseTimeout;
+                var minLastKeepAliveAt = Moment.CpuNow - Limits.ObjectReleaseTimeout;
                 foreach (var (_, obj) in _objects)
                     if (obj.LastKeepAliveAt < minLastKeepAliveAt && Unregister(obj))
                         TryDispose(obj);
@@ -292,7 +292,7 @@ public sealed class RpcSharedObjectTracker : RpcObjectTracker, IEnumerable<IRpcS
 
     public void KeepAlive(long[] localIds)
     {
-        LastKeepAliveAt = Moment.Now;
+        LastKeepAliveAt = Moment.CpuNow;
         var buffer = new RefArrayPoolBuffer<long>(ArrayPools.SharedInt64Pool, localIds.Length, mustClear: false);
         try {
             foreach (var id in localIds) {

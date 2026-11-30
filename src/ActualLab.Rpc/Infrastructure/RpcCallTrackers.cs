@@ -104,7 +104,7 @@ public sealed class RpcOutboundCallTracker : RpcCallTracker<RpcOutboundCall>
             throw new ArgumentOutOfRangeException(nameof(call), "call.Id != 0.");
 
         call.Id = Interlocked.Increment(ref _lastId);
-        call.StartedAt = CpuTimestamp.Now;
+        call.StartedAt = Moment.CpuNow;
         Calls.TryAdd(call.Id, call); // Must succeed for unique call.Id
         if (call.IsLongLiving)
             _longLivingCalls.TryAdd(call.Id, call);  // Must succeed for unique call.Id
@@ -157,7 +157,7 @@ public sealed class RpcOutboundCallTracker : RpcCallTracker<RpcOutboundCall>
     {
         var whenConnected = disconnectedState.WhenConnected;
         var clientPeer = Peer as RpcClientPeer;
-        var clock = clientPeer?.ReconnectDelayer.Clock ?? Peer.Hub.SystemClock;
+        var clock = clientPeer?.ReconnectDelayer.Clock ?? Peer.Hub.CpuClock;
         var disconnectedAt = clock.Now;
         var checkPeriod = Limits.DisconnectCheckPeriod;
         var newCallTracker = new NewCallTracker();
@@ -184,7 +184,8 @@ public sealed class RpcOutboundCallTracker : RpcCallTracker<RpcOutboundCall>
                         if (call.ResultTask.IsCompleted)
                             continue;
 
-                        var startedAt = now - call.StartedAt.Elapsed;
+                        // clock may differ from Moment.CpuNow, e.g. in a custom ReconnectDelayer
+                        var startedAt = now - (Moment.CpuNow - call.StartedAt);
                         var since = startedAt > disconnectedAt ? startedAt : disconnectedAt;
                         var timeouts = call.MethodDef.OutboundCallTimeouts;
                         var isConnectDue = IsDue(since, timeouts.ConnectTimeout);
@@ -287,7 +288,7 @@ public sealed class RpcOutboundCallTracker : RpcCallTracker<RpcOutboundCall>
                 // Don't time out calls here — they'll be resent on reconnect.
                 // This prevents a race on mobile app resume where this loop could time out calls
                 // before the keep-alive disconnect fires and triggers reconnect.
-                if (Moment.Now - Peer.LastKeepAliveAt > keepAliveTimeout)
+                if (Moment.CpuNow - Peer.LastKeepAliveAt > keepAliveTimeout)
                     continue;
 
                 var callCount = 0;
@@ -318,7 +319,7 @@ public sealed class RpcOutboundCallTracker : RpcCallTracker<RpcOutboundCall>
                     if (startedAt == default)
                         continue; // Something is off: call.StartedAt wasn't set
 
-                    var elapsed = startedAt.Elapsed;
+                    var elapsed = Moment.CpuNow - startedAt;
                     if (elapsed >= timeouts.RunTimeout) {
                         timeoutCallCount++;
                         var error = Internal.Errors.CallTimeout(Peer.Ref, timeouts.RunTimeout);

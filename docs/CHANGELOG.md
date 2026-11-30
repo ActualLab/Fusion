@@ -11,6 +11,53 @@ It isn't included into the NuGet package version.
 To track updates in real time, see ["Fusion/🎉Releases" on Voxt.ai](https://voxt.ai/chat/s-1KCdcYy9z2-uJVPKZsbEo).
 
 
+## Unreleased
+
+### Breaking Changes
+
+- **RPC timings moved from `SystemClock` to `CpuClock`**, so compare them with `Moment.CpuNow` or
+  `RpcHub.CpuClock.Now` instead of `Moment.Now`. **If your app displays a reconnect banner, a countdown,
+  or anything else based on them, you likely need to change the clock there.** The old code compiles,
+  but mixes two clocks, which drift apart when the system date changes. It's about:
+  - `RpcPeer.LastKeepAliveAt` and `IRpcSharedObject.LastKeepAliveAt`
+  - `RpcPeer.CreatedAt`
+  - `RpcClientPeer.ReconnectsAt`, `RpcClientPeerReconnectDelayer.Clock` and the delays it returns
+  - `RpcPeerStateMonitor.Now`, `LastReconnectDelayCancelledAt`, `RpcPeerRawState.EnteredAt` and the moments
+    in its descendants. `RpcPeerState.ReconnectsIn` is still a duration, so add it to any clock,
+    but use the same one to count it down
+  - `RpcAlternatingClient.State.LastConnectionStartedAt`.
+- `RpcOutboundCall.StartedAt` is a `Moment` property relative to `Moment.CpuNow` (was a `CpuTimestamp` field):
+  replace `call.StartedAt.Elapsed` with `Moment.CpuNow - call.StartedAt`.
+  So the time the client sleeps counts toward `RunTimeout` and `DelayTimeout` on every OS
+  (it was only Windows): the server keeps working on the call meanwhile.
+- `RpcOutboundCall.TrySendRegistered` takes the transport its call was registered with, or `null`.
+- `TestClock` runs on `CpuClock` rather than `SystemClock`.
+
+### Added
+
+- `CpuClockSource`, `CpuClock.Source`, `IsFallback` and `FallbackReason`: the clock's source can be
+  inspected and replaced. See [CpuClock and device sleep](PartCore-Time.md#cpuclock-and-device-sleep).
+- `RpcHub.CpuClock`.
+
+### Changed
+
+- **`CpuClock` and `Moment.CpuNow` count device sleep** on Windows, Linux, Android, iOS and macOS, stay
+  independent of system date changes, never go backward, and fall back to a managed source if the native
+  one fails. `CpuTimestamp` is unchanged. Timers based on `CpuClock` that came due during a sleep fire
+  soon after the wake. It's also the preferable clock for measuring time deltas in your own code.
+
+### Fixed
+
+- **RPC keep-alive doesn't depend on the system date.** A backward date change could hide a dead connection
+  until the date caught up, and a forward one could drop a healthy connection. WebAssembly uses the managed
+  fallback, for which a forward date change still looks like a sleep.
+- **A call queued while its peer was disconnected** is timed from the moment it's sent. `RunTimeout` used to
+  count the outage as well, so it could fail right after the reconnect.
+- `FixedTimerSet` rechecks its clock at least every 30 seconds, so its items aren't late after a sleep.
+- `RetryDelayer` and `TestClock` recheck their clock at least every 10 seconds, so after a sleep a delay ends
+  within 10 seconds of its due time, or of the wake if it came due during the sleep.
+- `TestClock.Now` and `TestClock.Delay` use the same clock.
+
 ## 16.0.52+d2eeecd11 | npm: 16.0.52
 
 Release date: 2026-11-24

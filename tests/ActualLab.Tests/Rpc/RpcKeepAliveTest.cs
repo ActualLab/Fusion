@@ -125,7 +125,7 @@ public class RpcKeepAliveTest(ITestOutputHelper @out) : RpcLocalTestBase(@out)
 
         // The drop must be the keep-alive timeout: it can't fire until LastKeepAliveAt
         // is older than KeepAliveTimeout, and it's detected within one check period.
-        var staleness = Moment.Now - lastKeepAliveAt;
+        var staleness = Moment.CpuNow - lastKeepAliveAt;
         staleness.Should().BeGreaterThan(KeepAliveTimeout - KeepAliveCheckPeriod);
         staleness.Should().BeLessThan(KeepAliveTimeout + KeepAliveCheckPeriod + TimeSpan.FromSeconds(3));
     }

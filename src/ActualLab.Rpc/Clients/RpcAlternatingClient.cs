@@ -20,7 +20,7 @@ public class RpcAlternatingClient(IServiceProvider services, params RpcClient[] 
         var state = GetOrAddState(clientPeer);
         var client = Clients.FirstOrDefault(x => !state.FailedClients.Contains(x)) ?? Clients.First();
         state.LastClient = client;
-        state.LastConnectionStartedAt = Hub.SystemClock.Now;
+        state.LastConnectionStartedAt = Hub.CpuClock.Now;
         return await client.Connect(clientPeer, connectionState, cancellationToken).ConfigureAwait(false);
     }
 

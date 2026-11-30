@@ -46,7 +46,7 @@ public class RpcHttpClient(IServiceProvider services) : RpcClient(services)
         var hub = clientPeer.Hub;
         var connectTokenSource = new CancellationTokenSource();
         var connectToken = connectTokenSource.Token;
-        _ = hub.SystemClock
+        _ = hub.CpuClock
             .Delay(hub.Limits.ConnectTimeout, cancellationToken)
             .ContinueWith(_ => connectTokenSource.CancelAndDisposeSilently(), TaskScheduler.Default);
         // The request is sent with this token rather than connectToken, because it has to outlive
