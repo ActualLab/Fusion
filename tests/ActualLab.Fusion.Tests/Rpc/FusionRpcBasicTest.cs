@@ -7,6 +7,7 @@ using ActualLab.Rpc.Diagnostics;
 using ActualLab.Rpc.Infrastructure;
 using ActualLab.Rpc.Testing;
 using ActualLab.Testing.Collections;
+using ActualLab.Testing.Logging;
 
 namespace ActualLab.Fusion.Tests.Rpc;
 
@@ -118,6 +119,30 @@ public class FusionRpcBasicTest(ITestOutputHelper @out) : SimpleFusionTestBase(@
         await testClient[clientPeer.Ref].Connect();
         await state.Computed.When(x => x.Kind == RpcPeerStateKind.JustConnected).WaitAsync(TimeSpan.FromSeconds(1));
         await state.Computed.When(x => x.Kind == RpcPeerStateKind.Connected).WaitAsync(TimeSpan.FromSeconds(2));
+    }
+
+    [Fact]
+    public async Task PeerMonitorShouldNotSpinOnStoppedPeer()
+    {
+        // arrange
+        var logs = new CapturingLoggerProvider();
+        var services = CreateServices(services => services.AddLogging(x => x.AddProvider(logs)));
+        var testClient = services.GetRequiredService<RpcTestClient>();
+        var clientPeer = testClient.GetConnection(x => !x.IsBackend).ClientPeer;
+        await clientPeer.WhenConnected();
+        var monitor = new RpcPeerStateMonitor(services.RpcHub(), clientPeer.Ref);
+        await monitor.RawState.Computed.When(x => x.IsConnected).WaitAsync(TimeSpan.FromSeconds(1));
+
+        // act
+        await clientPeer.DisposeAsync();
+        await Delay(2.5);
+        services.RpcHub().GetClientPeer(clientPeer.Ref).Should().BeSameAs(clientPeer);
+        await monitor.DisposeAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(0.5)); // Must interrupt the delay
+
+        // assert
+        var restartCount = logs.Content.Split("is terminated, will restart").Length - 1;
+        restartCount.Should().BeInRange(2, 3);
+        logs.Content.Should().Contain("monitor stopped");
     }
 
     private static async Task WaitFor(Func<bool> condition)

@@ -19,6 +19,7 @@ public class RpcPeerStateMonitor : WorkerBase
     public TimeSpan JustConnectedPeriod { get; init; } = TimeSpan.FromSeconds(1.5);
     public TimeSpan JustDisconnectedPeriod { get; init; } = TimeSpan.FromSeconds(3);
     public TimeSpan MinReconnectsIn { get; init; } = TimeSpan.FromSeconds(1);
+    public TimeSpan RestartDelay { get; init; } = TimeSpan.FromSeconds(1);
     public TimeSpan ExtraInvalidationDelay { get; init; } = TimeSpan.FromMilliseconds(100);
 
     public IState<RpcPeerRawState> RawState {
@@ -84,11 +85,19 @@ public class RpcPeerStateMonitor : WorkerBase
         if (rpcRef is null) // Always connected
             return;
 
+        var lastPeer = (RpcClientPeer?)null;
         while (true) {
-            Log.LogInformation("'{PeerRef}': monitor (re)started", rpcRef);
             // GetClientPeer resolves the current route generation, so after a reroute
             // the restart below picks up the new generation's peer
             var peer = RpcHub.GetClientPeer(rpcRef);
+            if (ReferenceEquals(peer, lastPeer)) {
+                // A stopped client peer stays in the hub for a while, so the loop would spin w/o this delay
+                await Task.Delay(RestartDelay, cancellationToken).SilentAwait(false);
+                peer = RpcHub.GetClientPeer(rpcRef);
+            }
+            lastPeer = peer;
+
+            Log.LogInformation("'{PeerRef}': monitor (re)started", rpcRef);
             var peerCts = cancellationToken.LinkWith(peer.StopToken);
             var peerCancellationToken = peerCts.Token;
             var error = (Exception?)null;
