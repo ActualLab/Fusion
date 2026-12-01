@@ -423,6 +423,18 @@ protected override async Task OnRun(CancellationToken cancellationToken)
 - Annotate non-obvious accesses with a short comment saying what the barrier is
   for — publication, a guard flag, or a polled loop.
 
+### Measuring Time
+
+- **`Moment.CpuNow` / `CpuClock`** is the default for the time between two moments: deadlines, timeouts,
+  keep-alives, delays, "how long ago". It counts device sleep on every supported OS and ignores date changes
+  (WebAssembly uses a fallback, for which a forward date change looks like a sleep).
+- **`CpuTimestamp`** is for short durations: metrics, traces, benchmarks. It counts sleep on Windows only,
+  so never use it for a deadline, and never rely on it to exclude sleep.
+- **`Moment.Now` / `SystemClock`** is only for the moments that are stored, displayed as dates, or sent to other hosts.
+- Never subtract or compare the readings of different clocks.
+- `Task.Delay` and timers don't count sleep. If an overdue wait matters after a wake, wait in slices
+  of 10 seconds or so and recheck `CpuClock` after each, as `RetryDelayer` does.
+
 ### Using Directives
 
 - Place using directives **outside namespace** (C# 10+ default is inside).
@@ -909,23 +921,28 @@ top-level functions with more than one caller.
 A helper with multiple callers, or one that exists as a test seam, stays a
 top-level function with a descriptive name.
 
-### Measuring time: `performance.now()` vs `Date.now()`
+### Measuring time: `monotonicClock`, `performance.now()`, and `Date.now()`
 
-Anything that measures an interval, a duration, a velocity, or an animation's progress uses
-`performance.now()`. `Date.now()` is wall-clock and quantised to a whole millisecond, so a duration
-built from it carries up to 1ms of error and a velocity built from it can be wrong by a large factor:
-two events a frame apart that happen to land in the same millisecond pair make a 50px frame read as
-50,000 px/s. It also moves when the system clock does.
+**`monotonicClock.nowMs()`** from `@actuallab/core` is the default for anything that decides whether some time
+has passed: a timeout, a deadline, a keep-alive watchdog, a health-check cycle, a presence deadline,
+a reconnect delay. It never goes backward and counts device sleep. A forward date change still looks like
+a sleep to it, so when an early expiration is worse than a late one, use `awakeClock`: it ignores date changes,
+but counts sleep only where `performance.now()` does.
 
-Mixing the two is worse than either, because their epochs are unrelated - a `Date.now()` value compared
-against a `performance.now()` one is out by about 1.7e12, so every such comparison is silently true.
+**`startTimer`** replaces `setTimeout` for a wait that must not be late after a sleep. `setTimeout` may not count
+sleep, so a 25-second watchdog may need 25 more seconds after the wake; `startTimer` rechecks `monotonicClock`
+at least every 10 seconds.
 
-`Date.now()` is still right for a wall-clock instant that leaves the process: a timestamp sent to the
-server, serialised, or shown to a user.
+**`performance.now()`** measures short intervals: a duration to log, a velocity, an animation's progress, or
+anything that is divided by to produce a rate. It may not advance while the device sleeps, so don't base
+a deadline on it.
 
-`Date.now()` also stays right for a threshold measured in seconds - a heartbeat watchdog, a
-health-check cycle, a presence deadline. There the 1ms quantisation is noise, and the wall clock is
-what the code means: `performance.now()` does not advance while the OS is suspended, so a monotonic
-deadline survives a laptop sleeping and still reports a user who left hours ago as present. Reach for
-`performance.now()` when the threshold is a few hundred milliseconds or less, or when the value is
-divided by to produce a rate.
+**`Date.now()`** is only for a wall-clock instant that outlives the process or leaves it: a timestamp that's
+persisted, sent to the server, serialised, or shown to a user. Don't measure time with it, even when the threshold
+is in seconds: a backward date change freezes such a deadline until the date catches up. It's also quantised to
+a whole millisecond, so a velocity built from it can be wrong by a large factor: two events a frame apart
+that happen to land in the same millisecond pair make a 50px frame read as 50,000 px/s.
+
+Never mix them: their epochs are unrelated. A `Date.now()` value compared against a `performance.now()` one is out
+by about 1.7e12, so every such comparison is silently true. `monotonicClock` is worse in this sense: it starts
+at `Date.now()`, so its readings look like dates, but drift away from them.
