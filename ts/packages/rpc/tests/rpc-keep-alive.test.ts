@@ -4,7 +4,9 @@ import {
     RpcHub,
     RpcClientPeer,
     RpcConnectionState,
+    RpcCallTimeouts,
     RpcLimits,
+    RpcOutboundCall,
     RpcMessageChannelConnection,
     defineRpcService,
     createRpcClient,
@@ -198,6 +200,28 @@ describe('RPC KeepAlive', () => {
         expect(close).not.toHaveBeenCalled();
         vi.advanceTimersByTime(1_500);
         expect(close).toHaveBeenCalledOnce();
+    });
+
+    it('applies run timeouts right after a reconnect', async () => {
+        // arrange
+        vi.useFakeTimers();
+        const { peer, internals } = setupConnected();
+        peer.notifyKeepAliveReceived();
+        internals._setConnectionState(RpcConnectionState.Disconnected);
+        vi.advanceTimersByTime(peer.keepAliveTimeoutMs * 2);
+
+        // act
+        internals._setConnectionState(RpcConnectionState.Connected);
+        const call = new RpcOutboundCall(peer.outboundCalls.nextId(), 'test');
+        call.timeouts = new RpcCallTimeouts(Infinity, 3_000);
+        call.sentAt = monotonicClock.nowMs();
+        peer.outboundCalls.register(call);
+        const result = call.result.promise.catch((e: unknown) => e);
+        vi.advanceTimersByTime(6_000);
+
+        // assert
+        expect(call.result.isCompleted).toBe(true);
+        expect(String(await result)).toContain('run timeout');
     });
 
     // Private methods

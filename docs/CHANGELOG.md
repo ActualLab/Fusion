@@ -68,6 +68,8 @@ To track updates in real time, see ["Fusion/🎉Releases" on Voxt.ai](https://vo
 - `TestClock.Now` and `TestClock.Delay` use the same clock.
 - **TypeScript:** the keep-alive watchdog is on `monotonicClock`, so a dead connection is dropped within 10 seconds
   after a sleep longer than `keepAliveTimeoutMs`. It could take the whole timeout.
+- **TypeScript:** run timeouts apply right after a reconnect. After a long outage they were skipped
+  until the first keep-alive.
 - **TypeScript:** a backward date change doesn't freeze `debounce`, `UIUpdateDelayer`, `RpcPeerStateMonitor`
   and call timeouts anymore. A forward one still looks like a sleep to `monotonicClock`.
 
