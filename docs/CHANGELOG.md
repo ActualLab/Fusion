@@ -53,6 +53,8 @@ To track updates in real time, see ["Fusion/🎉Releases" on Voxt.ai](https://vo
   fallback, for which a forward date change still looks like a sleep.
 - **A call queued while its peer was disconnected** is timed from the moment it's sent. `RunTimeout` used to
   count the outage as well, so it could fail right after the reconnect.
+- `RpcPeerStateMonitor` doesn't spin while its stopped peer is still in the hub: it waits for `RestartDelay`
+  (1 second by default) before it restarts with the same peer.
 - `FixedTimerSet` rechecks its clock at least every 30 seconds, so its items aren't late after a sleep.
 - `RetryDelayer` and `TestClock` recheck their clock at least every 10 seconds, so after a sleep a delay ends
   within 10 seconds of its due time, or of the wake if it came due during the sleep.
