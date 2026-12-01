@@ -82,7 +82,7 @@
 //     threading through RpcServiceHost.dispatch).
 
 import {
-    EventHandlerSet, PromiseSource, TimeoutError, cancellationError, monotonicClock, withTimeout,
+    EventHandlerSet, PromiseSource, TimeoutError, cancellationError, monotonicClock, startTimer, withTimeout,
 } from '@actuallab/core';
 import type { RpcCallTimeouts } from './rpc-call-timeouts.js';
 import { getLogs } from './logging.js';
@@ -255,7 +255,7 @@ export abstract class RpcPeer {
     protected _isConnected = false;
     protected _connectionState: RpcConnectionState = RpcConnectionState.Disconnected;
     private _keepAliveTimer: ReturnType<typeof setInterval> | undefined;
-    private _keepAliveWatchdog: ReturnType<typeof setTimeout> | undefined;
+    private _cancelKeepAliveWatchdog: (() => void) | undefined;
     private _maintainTimer: ReturnType<typeof setInterval> | undefined;
     /** `monotonicClock` time of the last inbound `$sys.KeepAlive`, or 0 if none yet
      *  for the current connection. Useful for diagnostics. */
@@ -793,10 +793,9 @@ export abstract class RpcPeer {
             }
         }, this.keepAlivePeriodMs);
         // (Re)arm the silence watchdog.
-        if (this._keepAliveWatchdog !== undefined)
-            clearTimeout(this._keepAliveWatchdog);
-        this._keepAliveWatchdog = setTimeout(() => {
-            this._keepAliveWatchdog = undefined;
+        this._cancelKeepAliveWatchdog?.();
+        this._cancelKeepAliveWatchdog = startTimer(() => {
+            this._cancelKeepAliveWatchdog = undefined;
             if (this._connection === undefined) return;
             warnLog?.log(
                 `'${this.ref}': no keep-alive for ${this.keepAliveTimeoutMs}ms — force-closing connection`);
@@ -811,17 +810,15 @@ export abstract class RpcPeer {
             clearInterval(this._keepAliveTimer);
             this._keepAliveTimer = undefined;
         }
-        if (this._keepAliveWatchdog !== undefined) {
-            clearTimeout(this._keepAliveWatchdog);
-            this._keepAliveWatchdog = undefined;
-        }
+        this._cancelKeepAliveWatchdog?.();
+        this._cancelKeepAliveWatchdog = undefined;
     }
 
     /** Called by `RpcSystemCallHandler` when a `$sys.KeepAlive` message
      *  arrives — records the timestamp and re-arms the silence watchdog. */
     notifyKeepAliveReceived(): void {
         this._lastKeepAliveAt = monotonicClock.nowMs();
-        if (this._keepAliveWatchdog !== undefined)
+        if (this._cancelKeepAliveWatchdog !== undefined)
             this._armKeepAliveWatchdog();
     }
 }

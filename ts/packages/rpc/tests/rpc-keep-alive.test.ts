@@ -1,5 +1,5 @@
-import { describe, it, expect, afterEach } from 'vitest';
-import { RetryDelaySeq } from '@actuallab/core';
+import { describe, it, expect, vi, afterEach } from 'vitest';
+import { RetryDelaySeq, monotonicClock } from '@actuallab/core';
 import {
     RpcHub,
     RpcClientPeer,
@@ -78,6 +78,8 @@ describe('RPC KeepAlive', () => {
         for (const h of hubs) h.close();
         hubs.length = 0;
         peers.length = 0;
+        vi.restoreAllMocks();
+        vi.useRealTimers();
     });
 
     it('keeps the connection alive while $sys.KeepAlive flows', async () => {
@@ -168,7 +170,53 @@ describe('RPC KeepAlive', () => {
         expect(peer.isConnected).toBe(true);
     }, 20_000);
 
+    it('drops a dead connection within 10s after a sleep', () => {
+        // arrange
+        vi.useFakeTimers();
+        let sleptMs = 0;
+        const originalNowMs = monotonicClock.nowMs.bind(monotonicClock);
+        vi.spyOn(monotonicClock, 'nowMs').mockImplementation(() => originalNowMs() + sleptMs);
+        const { close } = setupConnected();
+
+        // act
+        sleptMs = 60_000; // Timers don't count sleep
+        vi.advanceTimersByTime(10_000);
+
+        // assert
+        expect(close).toHaveBeenCalledOnce();
+    });
+
+    it('re-arms the watchdog on $sys.KeepAlive', () => {
+        // arrange
+        vi.useFakeTimers();
+        const { peer, close } = setupConnected();
+
+        // act, assert
+        vi.advanceTimersByTime(peer.keepAliveTimeoutMs - 1_000);
+        peer.notifyKeepAliveReceived();
+        vi.advanceTimersByTime(peer.keepAliveTimeoutMs - 1_000);
+        expect(close).not.toHaveBeenCalled();
+        vi.advanceTimersByTime(1_500);
+        expect(close).toHaveBeenCalledOnce();
+    });
+
     // Private methods
+
+    function setupConnected() {
+        const hub = new RpcHub('client-hub');
+        const peer = new RpcClientPeer(hub, 'ws://test', false);
+        hubs.push(hub);
+        peers.push(peer);
+        const close = vi.fn();
+        const internals = peer as unknown as {
+            _connection: unknown;
+            _setConnectionState(value: RpcConnectionState): void;
+        };
+        internals._connection = { close, send: () => undefined };
+        internals._setConnectionState(RpcConnectionState.Connected);
+        close.mockClear();
+        return { peer, close, internals };
+    }
 
     function setup(): {
         serverHub: RpcHub;
