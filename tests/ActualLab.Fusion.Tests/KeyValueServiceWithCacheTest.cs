@@ -8,10 +8,8 @@ namespace ActualLab.Fusion.Tests;
 
 public class KeyValueServiceWithCacheTest : FusionTestBase
 {
-    private readonly RpcInboundCallCounter _getCallCounter = new() {
-        Filter = methodDef => methodDef.Service.Type == typeof(IKeyValueService<string>)
-            && methodDef.Name.StartsWith("Get:", StringComparison.Ordinal),
-    };
+    private readonly RpcInboundCallCounter _getCallCounter = new() { Filter = IsGetMethod };
+    private readonly RpcInboundCallGate _getCallGate = new() { Filter = IsGetMethod };
 
     public KeyValueServiceWithCacheTest(ITestOutputHelper @out) : base(@out)
         => UseRemoteComputedCache = true;
@@ -22,7 +20,7 @@ public class KeyValueServiceWithCacheTest : FusionTestBase
         var fusion = services.AddFusion();
         if (!isClient) {
             fusion.AddService<IKeyValueService<string>, KeyValueService<string>>();
-            services.AddRpc().AddMiddleware(_ => _getCallCounter);
+            services.AddRpc().AddMiddleware(_ => _getCallCounter).AddMiddleware(_ => _getCallGate);
         }
         else
             fusion.AddClient<IKeyValueService<string>>();
@@ -55,9 +53,12 @@ public class KeyValueServiceWithCacheTest : FusionTestBase
         await Assert.ThrowsAnyAsync<TimeoutException>(() =>
             c1.WhenInvalidated().WaitAsync(smallTimeout));
 
-        var c2 = await GetComputed(kv2, "1"); // Cached version fetched
-        c2.Value.Should().Be("a");
-        c2.WhenSynchronized.IsCompleted.Should().BeFalse();
+        RemoteComputed<string> c2;
+        using (_getCallGate.Close()) {
+            c2 = await GetComputed(kv2, "1"); // Cached version fetched
+            c2.Value.Should().Be("a");
+            c2.WhenSynchronized.IsCompleted.Should().BeFalse();
+        }
         await c2.WhenSynchronized(ComputedSynchronizer.Precise.Instance); // Synced
         c2.WhenSynchronized.IsCompleted.Should().BeTrue();
         c2 = await GetComputed(kv2, "1");
@@ -92,9 +93,12 @@ public class KeyValueServiceWithCacheTest : FusionTestBase
 
         await kv.Set("1", "b"); // The server value changes, the cache entry still holds "a"
 
-        var c2 = await GetComputed(kv2, "1"); // Cached version fetched
-        c2.Value.Should().Be("a");
-        c2.WhenSynchronized.IsCompleted.Should().BeFalse();
+        RemoteComputed<string> c2;
+        using (_getCallGate.Close()) {
+            c2 = await GetComputed(kv2, "1"); // Cached version fetched
+            c2.Value.Should().Be("a");
+            c2.WhenSynchronized.IsCompleted.Should().BeFalse();
+        }
         await c2.WhenSynchronized.WaitAsync(timeout); // The background update (-> "b") is applied
 
         // The computed produced by the update pass must be consistent - otherwise
@@ -155,10 +159,10 @@ public class KeyValueServiceWithCacheTest : FusionTestBase
     [InlineData(false, true, 0d)]
     [InlineData(true, false, 0d)]
     [InlineData(true, true, 0d)]
-    [InlineData(false, false, 3d)]
-    [InlineData(false, true, 3d)]
-    [InlineData(true, false, 3d)]
-    [InlineData(true, true, 3d)]
+    [InlineData(false, false, 30d)]
+    [InlineData(false, true, 30d)]
+    [InlineData(true, false, 30d)]
+    [InlineData(true, true, 30d)]
     [InlineData(false, false, null)]
     [InlineData(false, true, null)]
     [InlineData(true, false, null)]
@@ -194,16 +198,23 @@ public class KeyValueServiceWithCacheTest : FusionTestBase
 
         if (waitForConnection)
             await kv2.Set("2", "b");
+        var willFakeSync = assumeSyncedWhenDisconnected && !waitForConnection;
+        var mustSync = !willFakeSync && maxSyncDuration != 0d;
+        if (willFakeSync)
+            await WebHost.Host.StopAsync(); // Otherwise kv2 may connect before its synchronizer checks that
+        using (_getCallGate.Close())
         using (synchronizer.Activate()) {
-            ((KeyValueService<string>)kv).GetMethodDelay = TimeSpan.FromSeconds(0.5);
-            var c2 = await GetComputed(kv2, "1");
+            var c2Task = GetComputed(kv2, "1");
+            if (mustSync) {
+                await Delay(0.1);
+                c2Task.IsCompleted.Should().BeFalse();
+                _getCallGate.Open();
+            }
+
+            var c2 = await c2Task.WaitAsync(TimeSpan.FromSeconds(10));
             c2.Should().NotBeSameAs(c1);
             c2.Value.Should().Be("a");
-
-            var isSynced = c2.WhenSynchronized.IsCompleted;
-            var gotEnoughTimeToSync = maxSyncDuration != 0d;
-            var willFakeSync = assumeSyncedWhenDisconnected && !waitForConnection;
-            isSynced.Should().Be(!willFakeSync && gotEnoughTimeToSync);
+            c2.WhenSynchronized.IsCompleted.Should().Be(mustSync);
         }
     }
 
@@ -273,6 +284,10 @@ public class KeyValueServiceWithCacheTest : FusionTestBase
         WriteLine("l13");
         await state.Computed.When(x => x == "a c").WaitAsync(TimeSpan.FromSeconds(1));
     }
+
+    private static bool IsGetMethod(RpcMethodDef methodDef)
+        => methodDef.Service.Type == typeof(IKeyValueService<string>)
+            && methodDef.Name.StartsWith("Get:", StringComparison.Ordinal);
 
     private static async Task<RemoteComputed<string>> GetComputed(IKeyValueService<string> kv, string key)
     {

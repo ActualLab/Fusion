@@ -1,11 +1,17 @@
 using ActualLab.Fusion.Client;
 using ActualLab.Fusion.Client.Caching;
 using ActualLab.Fusion.Tests.Services;
+using ActualLab.Rpc;
 
 namespace ActualLab.Fusion.Tests;
 
 public class ComputedSynchronizerTest : FusionTestBase
 {
+    private readonly RpcInboundCallGate _getCallGate = new() {
+        Filter = methodDef => methodDef.Service.Type == typeof(IKeyValueService<string>)
+            && methodDef.Name.StartsWith("Get:", StringComparison.Ordinal),
+    };
+
     public ComputedSynchronizerTest(ITestOutputHelper @out) : base(@out)
         => UseRemoteComputedCache = true;
 
@@ -13,8 +19,10 @@ public class ComputedSynchronizerTest : FusionTestBase
     {
         base.ConfigureTestServices(services, isClient);
         var fusion = services.AddFusion();
-        if (!isClient)
+        if (!isClient) {
             fusion.AddService<IKeyValueService<string>, KeyValueService<string>>();
+            services.AddRpc().AddMiddleware(_ => _getCallGate);
+        }
         else
             fusion.AddClient<IKeyValueService<string>>();
     }
@@ -94,9 +102,12 @@ public class ComputedSynchronizerTest : FusionTestBase
         c1.IsSynchronized(precise).Should().BeTrue();
 
         // Second client: cached, not yet synchronized
-        var c2 = await GetComputed(kv2, "1");
-        c2.WhenSynchronized.IsCompleted.Should().BeFalse();
-        c2.IsSynchronized(precise).Should().BeFalse();
+        RemoteComputed<string> c2;
+        using (_getCallGate.Close()) {
+            c2 = await GetComputed(kv2, "1");
+            c2.WhenSynchronized.IsCompleted.Should().BeFalse();
+            c2.IsSynchronized(precise).Should().BeFalse();
+        }
 
         // Wait for synchronization
         await c2.WhenSynchronized;
@@ -127,10 +138,13 @@ public class ComputedSynchronizerTest : FusionTestBase
 
         // Second client: cached value, needs synchronization
         var precise = ComputedSynchronizer.Precise.Instance;
-        var c2 = await GetComputed(kv2, "1");
-
-        var whenSyncTask = c2.WhenSynchronized(precise);
-        whenSyncTask.IsCompleted.Should().BeFalse();
+        RemoteComputed<string> c2;
+        Task whenSyncTask;
+        using (_getCallGate.Close()) {
+            c2 = await GetComputed(kv2, "1");
+            whenSyncTask = c2.WhenSynchronized(precise);
+            whenSyncTask.IsCompleted.Should().BeFalse();
+        }
 
         await whenSyncTask;
         c2.WhenSynchronized.IsCompleted.Should().BeTrue();
@@ -161,8 +175,8 @@ public class ComputedSynchronizerTest : FusionTestBase
         // First client populates cache
         var c1 = await GetComputed(kv1, "1");
 
-        // Set long delay on server
-        ((KeyValueService<string>)kv).GetMethodDelay = TimeSpan.FromSeconds(10);
+        // Hold the server's response
+        using var closedScope = _getCallGate.Close();
 
         // Create synchronizer with short timeout
         var safe = new ComputedSynchronizer.Safe {
@@ -176,12 +190,13 @@ public class ComputedSynchronizerTest : FusionTestBase
 
         var sw = Stopwatch.StartNew();
         using (safe.Activate()) {
-            await c2.WhenSynchronized();
+            await c2.WhenSynchronized().WaitAsync(TimeSpan.FromSeconds(10));
         }
         sw.Stop();
 
-        // Should complete within reasonable time due to timeout
-        sw.Elapsed.Should().BeLessThan(TimeSpan.FromSeconds(2));
+        // Should complete due to timeout
+        c2.WhenSynchronized.IsCompleted.Should().BeFalse();
+        sw.Elapsed.Should().BeGreaterThan(TimeSpan.FromMilliseconds(50)).And.BeLessThan(TimeSpan.FromSeconds(2));
     }
 
     [Fact]
@@ -226,8 +241,8 @@ public class ComputedSynchronizerTest : FusionTestBase
         // Populate cache
         var c1 = await GetComputed(kv1, "1");
 
-        // Make sync slow
-        ((KeyValueService<string>)kv).GetMethodDelay = TimeSpan.FromSeconds(10);
+        // Hold the server's response
+        using var closedScope = _getCallGate.Close();
 
         var safe = new ComputedSynchronizer.Safe {
             AssumeSynchronizedWhenDisconnected = false,
@@ -466,20 +481,19 @@ public class ComputedSynchronizerTest : FusionTestBase
         await kv.Set("1", "a");
         await kv1.Get("1"); // Populate cache
 
-        // Set delay BEFORE second client makes the call
-        ((KeyValueService<string>)kv).GetMethodDelay = TimeSpan.FromSeconds(30);
+        // Hold the response BEFORE second client makes the call
+        using var closedScope = _getCallGate.Close();
 
         var c2 = await GetComputed(kv2, "1");
+        c2.WhenSynchronized.IsCompleted.Should().BeFalse();
 
-        // Test with pre-cancelled token - if not synchronized, should throw immediately
-        if (!c2.WhenSynchronized.IsCompleted) {
-            var precise = ComputedSynchronizer.Precise.Instance;
-            using var cts = new CancellationTokenSource();
-            cts.Cancel();
+        // Test with pre-cancelled token - should throw immediately
+        var precise = ComputedSynchronizer.Precise.Instance;
+        using var cts = new CancellationTokenSource();
+        cts.Cancel();
 
-            await Assert.ThrowsAnyAsync<OperationCanceledException>(
-                () => c2.WhenSynchronized(precise, cts.Token));
-        }
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => c2.WhenSynchronized(precise, cts.Token).WaitAsync(TimeSpan.FromSeconds(10)));
     }
 
     [Fact]
