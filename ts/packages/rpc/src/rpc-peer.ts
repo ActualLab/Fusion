@@ -257,8 +257,8 @@ export abstract class RpcPeer {
     private _keepAliveTimer: ReturnType<typeof setInterval> | undefined;
     private _cancelKeepAliveWatchdog: (() => void) | undefined;
     private _maintainTimer: ReturnType<typeof setInterval> | undefined;
-    /** `monotonicClock` time of the last inbound `$sys.KeepAlive`, or 0 if none yet
-     *  for the current connection. Useful for diagnostics. */
+    /** `monotonicClock` time of the last inbound `$sys.KeepAlive` or the last connect,
+     *  whichever is later; 0 if the peer has never been connected. */
     private _lastKeepAliveAt = 0;
     /** When the current outage began; 0 until the peer has been connected at least once. */
     private _disconnectedAt = 0;
@@ -385,6 +385,7 @@ export abstract class RpcPeer {
         if (value === RpcConnectionState.Connected) {
             this._isConnected = true;
             this._disconnectedAt = 0;
+            this._lastKeepAliveAt = monotonicClock.nowMs();
             this._armKeepAliveWatchdog();
         } else {
             if (previousState === RpcConnectionState.Connected) {
