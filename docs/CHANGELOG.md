@@ -66,6 +66,8 @@ To track updates in real time, see ["Fusion/🎉Releases" on Voxt.ai](https://vo
 - `RetryDelayer` and `TestClock` recheck their clock at least every 10 seconds, so after a sleep a delay ends
   within 10 seconds of its due time, or of the wake if it came due during the sleep.
 - `TestClock.Now` and `TestClock.Delay` use the same clock.
+- **TypeScript:** the keep-alive watchdog is on `monotonicClock`, so a dead connection is dropped within 10 seconds
+  after a sleep longer than `keepAliveTimeoutMs`. It could take the whole timeout.
 - **TypeScript:** a backward date change doesn't freeze `debounce`, `UIUpdateDelayer`, `RpcPeerStateMonitor`
   and call timeouts anymore. A forward one still looks like a sleep to `monotonicClock`.
 
