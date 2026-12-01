@@ -11,7 +11,12 @@ It isn't included into the NuGet package version.
 To track updates in real time, see ["Fusion/🎉Releases" on Voxt.ai](https://voxt.ai/chat/s-1KCdcYy9z2-uJVPKZsbEo).
 
 
-## Unreleased
+## 16.1.1+0a8f02f72 | npm: 16.1.1
+
+Release date: 2026-11-30
+
+Clocks that count device sleep: `CpuClock` in .NET and `monotonicClock` in TypeScript, and RPC timings based on them.
+If your app shows a reconnect banner, check the first breaking change below.
 
 ### Breaking Changes
 
@@ -49,8 +54,8 @@ To track updates in real time, see ["Fusion/🎉Releases" on Voxt.ai](https://vo
 ### Changed
 
 - **`CpuClock` and `Moment.CpuNow` count device sleep** on Windows, Linux, Android, iOS and macOS, stay
-  independent of system date changes, never go backward, and fall back to a managed source if the native
-  one fails. `CpuTimestamp` is unchanged. Timers based on `CpuClock` that came due during a sleep fire
+  independent of system date changes, never go backward while their source is monotonic, and fall back
+  to a managed source if the native one fails. `CpuTimestamp` is unchanged. Timers based on `CpuClock` that came due during a sleep fire
   soon after the wake. It's also the preferable clock for measuring time deltas in your own code.
 
 ### Fixed
