@@ -1,6 +1,7 @@
 using ActualLab.Caching;
 using ActualLab.Fusion.Internal;
 using ActualLab.Locking;
+using ActualLab.Resilience;
 
 namespace ActualLab.Fusion;
 
@@ -183,17 +184,30 @@ public abstract class State : ComputedInput, IState
 
     protected virtual async Task<Computed> ProduceComputed(ComputeContext context, CancellationToken cancellationToken = default)
     {
-        using var releaser = await AsyncLock.Lock(cancellationToken).ConfigureAwait(false);
+        if (IsDisposed) // Mustn't wait for the lock, which might be held by a computation ignoring cancellation
+            throw await ComputedImpl.WhenSourceDisposedError(this, Log, cancellationToken).ConfigureAwait(false);
 
-        var computed = UntypedComputed;
-        if (ComputedImpl.TryUseExistingFromLock(computed, context))
+        var releaser = await AsyncLock.Lock(cancellationToken).ConfigureAwait(false);
+        try {
+            var computed = UntypedComputed;
+            if (ComputedImpl.TryUseExistingFromLock(computed, context))
+                return computed;
+
+            if (IsDisposed) {
+                releaser.Dispose();
+                releaser = default;
+                throw await ComputedImpl.WhenSourceDisposedError(this, Log, cancellationToken).ConfigureAwait(false);
+            }
+
+            releaser.MarkLockedLocally(unmarkOnRelease: false);
+            OnUpdating(computed);
+            computed = await ProduceComputedFromLock(cancellationToken).ConfigureAwait(false);
+            ComputedImpl.UseNew(computed, context);
             return computed;
-
-        releaser.MarkLockedLocally(unmarkOnRelease: false);
-        OnUpdating(computed);
-        computed = await ProduceComputedFromLock(cancellationToken).ConfigureAwait(false);
-        ComputedImpl.UseNew(computed, context);
-        return computed;
+        }
+        finally {
+            releaser.Dispose();
+        }
     }
 
     protected async ValueTask<Computed> ProduceComputedFromLock(CancellationToken cancellationToken)
@@ -204,6 +218,9 @@ public abstract class State : ComputedInput, IState
         while (true) {
             computed = CreateComputed();
             try {
+                if (tryIndex != 0)
+                    OwnDisposeToken.ThrowIfCancellationRequested();
+
                 using var _ = Computed.BeginCompute(computed);
                 var computeTask = Compute(cancellationToken);
                 await computeTask.ConfigureAwait(false);
@@ -212,11 +229,18 @@ public abstract class State : ComputedInput, IState
                 break;
             }
             catch (Exception e) {
+                // A disposed state doesn't publish the disposal of its dependency - it's going away as well
+                var error = e is SourceDisposedException && OwnDisposeToken.IsCancellationRequested
+                    ? new OperationCanceledException(OwnDisposeToken)
+                    : e;
                 var delayTask = ComputedImpl.FinalizeAndTryReprocessInternalCancellation(
-                    nameof(ProduceComputedFromLock), computed, e, startedAt, ref tryIndex, Log,
+                    nameof(ProduceComputedFromLock), computed, error, startedAt, ref tryIndex, Log,
                     cancellationToken, OwnDisposeToken);
-                if (delayTask == SpecialTasks.MustThrow)
-                    throw;
+                if (delayTask == SpecialTasks.MustThrow) {
+                    if (ReferenceEquals(error, e))
+                        throw;
+                    throw error;
+                }
                 if (delayTask == SpecialTasks.MustReturn)
                     break;
                 await delayTask.ConfigureAwait(false);

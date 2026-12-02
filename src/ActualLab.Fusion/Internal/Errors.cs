@@ -1,4 +1,5 @@
 using System.Security;
+using ActualLab.Resilience;
 using ActualLab.Rpc;
 
 namespace ActualLab.Fusion.Internal;
@@ -20,6 +21,9 @@ public static class Errors
         => new InvalidOperationException("Computed.Current is null.");
     public static Exception NoComputedCaptured()
         => new InvalidOperationException($"No {nameof(Computed)} was captured.");
+
+    public static SourceDisposedException SourceDisposed(ComputedInput input)
+        => new($"{input.Category} is disposed.");
 
     public static Exception ComputedInputCategoryCannotBeSet()
         => new NotSupportedException(

@@ -36,7 +36,7 @@ public abstract class MixedStateComponent<T, TMutableState> : ComputedStateCompo
             throw Errors.AlreadyInitialized(nameof(MutableState));
 
         MutableState = mutableState ?? throw new ArgumentNullException(nameof(mutableState));
-        var mutableStateChanged = _mutableStateChanged = (_, _) => _ = UntypedState.Recompute();
+        var mutableStateChanged = _mutableStateChanged = (_, _) => _ = RecomputeState();
         mutableState.Updated += mutableStateChanged;
     }
 

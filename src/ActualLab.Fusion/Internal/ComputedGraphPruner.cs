@@ -20,7 +20,6 @@ public sealed class ComputedGraphPruner : WorkerBase
         public static RandomTimeSpan CheckPeriod { get; set; } = TimeSpan.FromMinutes(5).ToRandom(0.1);
         public static RandomTimeSpan InterBatchDelay { get; set; } = TimeSpan.FromSeconds(0.1).ToRandom(0.25);
         public static RetryDelaySeq RetryDelays { get; set; } = RetryDelaySeq.Exp(TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(10));
-        public static TimeSpan DisposedComputedInvalidationDelay { get; set; } = TimeSpan.FromSeconds(5);
         public static ILogger? Log { get; set; }
     }
 
@@ -67,7 +66,7 @@ public sealed class ComputedGraphPruner : WorkerBase
         Metrics.NodeEdgePruneCount.Add(1);
         var batchSize = Settings.BatchSize;
         var interBatchDelay = Settings.InterBatchDelay;
-        var disposedComputedInvalidationDelay = Settings.DisposedComputedInvalidationDelay;
+        var disposedComputedInvalidationDelay = ComputedDisposePolicy.InvalidationDelay;
 
         using var keyEnumerator = ComputedRegistry.Keys.GetEnumerator();
         var disposedCount = 0L;

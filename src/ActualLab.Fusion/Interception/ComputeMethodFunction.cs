@@ -129,6 +129,9 @@ public abstract class ComputeMethodFunction : ComputeFunction
                 if (delayTask == SpecialTasks.MustReturn)
                     return computed;
                 await delayTask.ConfigureAwait(false);
+                if (typedInput.IsDisposed)
+                    // Disposed during the reprocessing delay: the last (cancelled & invalidated) attempt is final
+                    return computed;
             }
         }
     }

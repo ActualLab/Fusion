@@ -49,7 +49,6 @@ public abstract class ComputedState : State, IComputedState, IGenericTimeoutHand
     {
         public static bool TryComputeSynchronously { get; set; } = true;
         public static bool FlowExecutionContext { get; set; } = false;
-        public static TimeSpan GracefulDisposeDelay { get; set; } = TimeSpan.FromSeconds(10);
     }
 
     private const string GenericTimeoutReason = nameof(ComputedState) + "." + nameof(Dispose);
@@ -128,11 +127,14 @@ public abstract class ComputedState : State, IComputedState, IGenericTimeoutHand
             Volatile.Write(ref _whenDisposed, UpdateCycleTask ?? Task.CompletedTask);
         }
         GC.SuppressFinalize(this);
+        _ = Log; // The disposal of Services (e.g. a DI scope) may follow, which makes Log a NullLogger otherwise
         DisposeTokenSource.CancelAndDisposeSilently();
         if (!ReferenceEquals(GracefulDisposeTokenSource, DisposeTokenSource))
             Timeouts.Generic.AddOrUpdateToEarlier(
                 new GenericTimeoutSlot(this, GenericTimeoutReason),
                 Timeouts.Clock.Now + GracefulDisposeDelay);
+        else
+            Terminate();
     }
 
     public override Computed? GetExistingComputed()
@@ -151,20 +153,11 @@ public abstract class ComputedState : State, IComputedState, IGenericTimeoutHand
             return Task.CompletedTask;
 
         return WhenUpdatedAndSynchronized(synchronizer, snapshot, cancellationToken);
-
-        static async Task WhenUpdatedAndSynchronized(
-            ComputedSynchronizer synchronizer,
-            StateSnapshot snapshot,
-            CancellationToken cancellationToken)
-        {
-            await snapshot.WhenUpdated().WaitAsync(cancellationToken).ConfigureAwait(false);
-            await synchronizer.WhenSynchronized(snapshot.State.Computed, cancellationToken).ConfigureAwait(false);
-        }
     }
 
     // Handles the rest of Dispose
     void IGenericTimeoutHandler.OnTimeout(object? reason)
-        => GracefulDisposeTokenSource.CancelAndDisposeSilently();
+        => Terminate();
 
     // Protected methods
 
@@ -181,10 +174,13 @@ public abstract class ComputedState : State, IComputedState, IGenericTimeoutHand
 
                 await UpdateDelayer.Delay(snapshot.RetryCount, cancellationToken).ConfigureAwait(false);
 
-                if (!snapshot.WhenUpdated().IsCompleted)
+                if (!snapshot.WhenUpdated().IsCompleted) {
+                    // Once disposed, the update would wait for SourceDisposedException instead
+                    cancellationToken.ThrowIfCancellationRequested();
                     // GracefulDisposeToken here allows Update to take some extra after DisposeToken cancellation.
                     // This, in particular, lets RPC calls to complete, cache entries to populate, etc.
                     await computed.UpdateUntyped(GracefulDisposeToken).ConfigureAwait(false);
+                }
             }
         }
         catch (Exception e) {
@@ -196,6 +192,17 @@ public abstract class ComputedState : State, IComputedState, IGenericTimeoutHand
         }
     }
 
+    // Invalidates the last published computed, which also removes it from its dependencies' dependants.
+    // The cancellation must precede the snapshot read: ProduceComputed checks it after the publication.
+    protected void Terminate()
+    {
+        GracefulDisposeTokenSource.CancelAndDisposeSilently();
+        Computed? computed;
+        lock (Lock)
+            computed = ((StateSnapshot?)UntypedSnapshot)?.Computed; // Null if disposed before Initialize
+        computed?.Invalidate(immediately: true, InvalidationSource.ComputedStateTerminate);
+    }
+
     protected Task? GetComputeTaskIfDisposed()
         => ComputedStateImpl.GetComputeTaskIfDisposed(this);
 
@@ -204,6 +211,49 @@ public abstract class ComputedState : State, IComputedState, IGenericTimeoutHand
         // This method is called inside lock (Lock)
         ComputingComputed = null;
         base.OnSetSnapshot(snapshot, prevSnapshot);
+    }
+
+    protected override async Task<Computed> ProduceComputed(
+        ComputeContext context, CancellationToken cancellationToken = default)
+    {
+        var computed = await base.ProduceComputed(context, cancellationToken).ConfigureAwait(false);
+        // A late update (e.g. the one ignoring cancellation) must not re-attach the terminated state.
+        // This happens outside the state lock: ComputedGraphPruner acquires it while holding dependency locks.
+        // IsDisposed is checked too, since UpdateCycle cancels GracefulDisposeToken when it fails as well.
+        if (IsDisposed && GracefulDisposeToken.IsCancellationRequested)
+            computed.Invalidate(immediately: true, InvalidationSource.ComputedStateTerminate);
+        return computed;
+    }
+
+    // Private methods
+
+    private async Task WhenUpdatedAndSynchronized(
+        ComputedSynchronizer synchronizer,
+        StateSnapshot snapshot,
+        CancellationToken cancellationToken)
+    {
+        var whenUpdated = snapshot.WhenUpdated();
+        if (!IsDisposed) {
+            using var cts = cancellationToken.LinkWith(DisposeToken);
+            try {
+                await whenUpdated.WaitAsync(cts.Token).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested) {
+                // Disposed
+            }
+        }
+        if (!whenUpdated.IsCompleted) {
+            // Disposed before the first update: it may still complete gracefully, otherwise it fails
+            // the same way the recompute of a disposed state does
+            using var cts = cancellationToken.CreateLinkedTokenSource();
+            var whenError = ComputedImpl.WhenSourceDisposedError(this, Log, cts.Token);
+            await Task.WhenAny(whenUpdated, whenError).ConfigureAwait(false);
+            if (!whenUpdated.IsCompleted)
+                throw await whenError.ConfigureAwait(false);
+
+            cts.Cancel();
+        }
+        await synchronizer.WhenSynchronized(Computed, cancellationToken).ConfigureAwait(false);
     }
 }
 
@@ -220,7 +270,7 @@ public abstract class ComputedState<T> : ComputedState, IState<T>
         public IUpdateDelayer? UpdateDelayer { get; init; }
         public bool TryComputeSynchronously { get; init; } = DefaultOptions.TryComputeSynchronously;
         public bool FlowExecutionContext { get; init; } = DefaultOptions.FlowExecutionContext;
-        public TimeSpan GracefulDisposeDelay { get; init; } = DefaultOptions.GracefulDisposeDelay;
+        public TimeSpan GracefulDisposeDelay { get; init; } = ComputedDisposePolicy.InvalidationDelay;
     }
 
     public override Type OutputType => typeof(T);

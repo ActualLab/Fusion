@@ -1,3 +1,4 @@
+using ActualLab.Resilience;
 using ActualLab.Rpc;
 
 namespace ActualLab.Fusion.Internal;
@@ -112,6 +113,21 @@ public static partial class ComputedImpl
         => computed is null || CallOptions.GetExisting == (context.CallOptions & CallOptions.GetExisting)
             ? TaskExt.FromDefaultResult(outputType)
             : computed.GetValuePromise();
+
+    // Recompute of a disposed input never runs its code: it takes ComputedDisposePolicy.ErrorDelay
+    // (unless the caller cancels it), and then fails with SourceDisposedException.
+    public static async Task<SourceDisposedException> WhenSourceDisposedError(
+        ComputedInput input, ILogger log, CancellationToken cancellationToken)
+    {
+        var requester = Computed.Current;
+        await Task.Delay(ComputedDisposePolicy.ErrorDelay, cancellationToken).ConfigureAwait(false);
+        var error = Errors.SourceDisposed(input);
+        if (requester?.Input.IsDisposed != true)
+            log.LogWarning(
+                "Disposed {Category} was requested by {Requester}, failing with {ErrorType}",
+                input.Category, requester?.Input.Category ?? "<no computed>", error.GetType().Name);
+        return error;
+    }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Task FinalizeAndTryReprocessInternalCancellation(

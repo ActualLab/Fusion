@@ -43,6 +43,10 @@ public abstract partial class ComputedStateComponent : StatefulComponentBase
         return Options.HasFlag(ComputedStateComponentOptions.RenderInconsistentState);
     }
 
+    // A recompute of the disposed state fails after a delay, so it must be cancelled the same way UpdateCycle is
+    protected ValueTask RecomputeState()
+        => State.Recompute(State is IComputedState computedState ? computedState.GracefulDisposeToken : default);
+
     // Private methods
 
     private Task OnInitializedFlow()
@@ -85,7 +89,7 @@ public abstract partial class ComputedStateComponent : StatefulComponentBase
         if (isInitializing || !Options.HasFlag(ComputedStateComponentOptions.RecomputeStateOnParameterChange))
             return Task.CompletedTask;
 
-        var whenComputed = State.Recompute();
+        var whenComputed = RecomputeState();
         return whenComputed.IsCompleted
             ? Task.CompletedTask
             : whenComputed.AsTask().SuppressExceptions(); // Recompute errors are exposed via State.Value/Error
@@ -105,7 +109,7 @@ public abstract partial class ComputedStateComponent : StatefulComponentBase
         if (isInitializing || !Options.HasFlag(ComputedStateComponentOptions.RecomputeStateOnParameterChange))
             return;
 
-        var whenComputed = State.Recompute();
+        var whenComputed = RecomputeState();
         if (!whenComputed.IsCompleted)
             await whenComputed.SilentAwait(false); // Recompute errors are exposed via State.Value/Error
     }

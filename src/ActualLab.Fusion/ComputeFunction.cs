@@ -47,6 +47,9 @@ public abstract class ComputeFunction(FusionHub hub, Type outputType) : ICompute
         ComputeContext context,
         CancellationToken cancellationToken = default)
     {
+        if (input.IsDisposed) // Mustn't wait for the lock, which might be held by a computation ignoring cancellation
+            throw await ComputedImpl.WhenSourceDisposedError(input, Log, cancellationToken).ConfigureAwait(false);
+
         var releaser = await InputLocks.Lock(input, cancellationToken).ConfigureAwait(false);
         try {
             var computed = ComputedRegistry.Get(input); // = input.GetExistingComputed()
@@ -54,18 +57,21 @@ public abstract class ComputeFunction(FusionHub hub, Type outputType) : ICompute
                 return computed!;
 
             if (input.IsDisposed) {
-                // We're going to await for an indefinitely long task here, and there is a chance
-                // this task is going to be GC-collected. So we need to release the async lock here
-                // to prevent a memory leak in AsyncLocks set, which is going to keep our
-                // never-released lock otherwise.
+                // Nothing is produced here, so there is no reason to keep other callers waiting
                 releaser.Dispose();
                 releaser = default;
-                // Compute takes indefinitely long for disposed compute service's methods
-                await TaskExt.NeverEnding(cancellationToken).ConfigureAwait(false);
+                throw await ComputedImpl.WhenSourceDisposedError(input, Log, cancellationToken).ConfigureAwait(false);
             }
 
             releaser.MarkLockedLocally(unmarkOnRelease: false);
             computed = await ProduceComputedImpl(input, computed, cancellationToken).ConfigureAwait(false);
+            if (computed.IsInvalidated() && input.IsDisposed) {
+                // Disposed while computing: whatever was produced, the caller gets the same disposal error
+                releaser.Dispose();
+                releaser = default;
+                throw await ComputedImpl.WhenSourceDisposedError(input, Log, cancellationToken).ConfigureAwait(false);
+            }
+
             ComputedImpl.UseNew(computed, context);
             return computed;
         }
