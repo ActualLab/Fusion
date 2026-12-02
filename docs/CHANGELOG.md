@@ -11,6 +11,50 @@ It isn't included into the NuGet package version.
 To track updates in real time, see ["Fusion/🎉Releases" on Voxt.ai](https://voxt.ai/chat/s-1KCdcYy9z2-uJVPKZsbEo).
 
 
+## 16.1.10+7bee67001 | npm: 16.1.10
+
+Release date: 2026-12-02
+
+A consistent disposal model for `ComputedState` and disposable compute services, which also fixes
+a leak of disposed states. Thanks to Wolfgang Dichler, who reported the leak.
+The npm packages are the same as 16.1.8 except for the version.
+
+### Breaking Changes
+
+- `ComputedState.DefaultOptions.GracefulDisposeDelay` and `ComputedGraphPruner.Settings.DisposedComputedInvalidationDelay`
+  are removed: use `ComputedDisposePolicy.InvalidationDelay` (10 s) instead. The pruner used to invalidate
+  the outputs of disposed compute services after 5 s, now it's 10 s.
+- A recompute of a disposed compute service (`IHasDisposeStatus.IsDisposed`) fails with `SourceDisposedException`
+  after `ComputedDisposePolicy.ErrorDelay` (20 s) instead of never completing.
+
+### Added
+
+- `ComputedDisposePolicy`: `InvalidationDelay` (how long the last value of a disposed source stays consistent)
+  and `ErrorDelay` (how long a recompute of a disposed source takes before it fails).
+- `SourceDisposedException` (`ActualLab.Resilience`): a terminal `ObjectDisposedException` thrown by a recompute
+  of a disposed state or compute service.
+- `ComputedStateComponent.RecomputeState()`: recomputes the component's state with its `GracefulDisposeToken`.
+
+### Changed
+
+- Disposed states and disposed compute services behave the same way: their last value is invalidated
+  after `InvalidationDelay` (states: at `Dispose` + `GracefulDisposeDelay`; services: once `ComputedGraphPruner`
+  finds them), and a later recompute never runs user code: it waits `ErrorDelay` with the caller's token,
+  then fails with `SourceDisposedException` and logs a warning. Callers cancelled during that wait (e.g. the
+  states of the same Blazor circuit) exit quietly, and a disposed consumer state doesn't publish the error;
+  consumers that outlive the disposed scope get the error once and keep it, since it's terminal.
+
+### Fixed
+
+- A disposed `ComputedState` stayed among the dependants of its dependencies until they got invalidated,
+  which kept e.g. Blazor Server circuits alive. Its last value is now invalidated, which detaches it.
+- `ComputedState.WhenSynchronized` no longer hangs for a state disposed before its first update.
+- Requests to a disposed state or service no longer wait for a lock held by a computation that ignores
+  cancellation, and retries after an internal cancellation stop once the source is disposed.
+- `ComputedStateComponent` and `MixedStateComponent` recompute their state with its `GracefulDisposeToken`,
+  so a recompute racing with the component's disposal exits quietly.
+
+
 ## 16.1.8+c3f1686b3 | npm: 16.1.8
 
 Release date: 2026-12-01
