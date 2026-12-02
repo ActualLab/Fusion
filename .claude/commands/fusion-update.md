@@ -123,6 +123,75 @@ each, set every `@actuallab/*` dependency to `^NPM_VER` (keep the existing range
 these use `^`). Not every project has npm deps (e.g. ActualChat syncs TS from source and has
 none) — that's fine, skip npm for those.
 
+### 3c. Sample code sync (`ActualLab.Fusion.Samples` only)
+
+`ActualLab.Fusion.Samples` mirrors this repo's `samples/` folder, so its update also syncs the
+sample code. Its `src/` must match what Fusion's `samples/` looked like **at the released
+commit**, because it builds against the released packages:
+
+- Compare `git rev-parse HEAD` (this repo) with the commit in the top changelog header. If HEAD
+  is ahead and `samples/` changed since that commit (`git diff <hash>..HEAD --stat -- samples/`),
+  the newer sample code may use unreleased APIs: sync from the released commit
+  (`git show <hash>:samples/<path>`) instead of the working tree, and say so in the summary.
+
+**Folder mapping** (Fusion → Samples):
+
+| Fusion path | Samples path | Notes |
+|---|---|---|
+| `samples/TodoApp/*` | `src/TodoApp/*` | Main web demo app |
+| `samples/HelloCart/*` | `src/HelloCart/*` | Cart demo |
+| `samples/MeshRpc/*` | `src/MeshRpc/*` | Mesh RPC demo |
+| `samples/MiniRpc/*` | `src/MiniRpc/*` | Mini RPC demo |
+| `samples/MultiServerRpc/*` | `src/MultiServerRpc/*` | Multi-server RPC demo |
+| `samples/NativeAot/*` | `src/NativeAot/*` | Native AOT demo |
+| `samples/NativeAotFull/*` | — | Fusion only: show it as **KEEP**, don't sync |
+| `samples/Directory.Build.props` | — | **Never sync**: the Samples repo has its own structure |
+
+**Files to compare:** `*.cs`, `*.razor`, `*.ts`, `*.tsx`, `*.mjs` (TodoApp's `TypeScriptUI`,
+excluding `node_modules/`), `*.props` (except the root `Directory.Build.props`). Skip `bin/`,
+`obj/`, `node_modules/`.
+
+**Never sync:**
+- `*.csproj` — Fusion's samples use `<ProjectReference>` to Fusion's sources, the Samples repo
+  uses `<PackageReference>`. If a Fusion-side `.csproj` changed in a way the sample code needs
+  (a new package, a new property), port that change by hand and mention it.
+- `*.json` (incl. `appsettings*.json`) — environment-specific settings.
+- `wwwroot/` static assets — review manually.
+
+**Known differences — show them as KEEP, never copy them:**
+- `TodoApp/Host/Program.cs` — Fusion-only fr-FR culture middleware (localization testing).
+- `TodoApp/UI/Program.cs` — Fusion-only fr-FR culture setup, `ComponentInfo.DebugLog` debug
+  logging and a commented-out benchmark snippet.
+- `TodoApp/UI/ClientStartup.cs` — Fusion-only commented `ComputedSynchronizer.DefaultCurrent` line.
+
+Global usings are kept identical on both sides (Fusion `samples/Directory.Build.props` ↔ the
+Samples repo-root `Directory.Build.props`, and the `TodoApp` / `HelloCart` ones), so any `.cs`
+file is portable. A per-file `using` that a global using covers is redundant on both sides.
+
+**Procedure:**
+1. List the files on both sides with `find ... | grep -vE '/(obj|bin|node_modules)/'`, and
+   classify each relative path:
+   - **NEW** — only in Fusion: copy it.
+   - **MODIFIED** — in both, and `diff --strip-trailing-cr` is non-empty: copy Fusion's version
+     over (unless it's a KEEP file). Working copies may mix CRLF and LF, so never judge by size,
+     and run the diff on every pair, since equal size doesn't prove equal content either.
+   - **UNCHANGED** — the diff is empty: skip.
+   - **ORPHAN** — only in Samples: leave it (it may be Samples-specific), and list it.
+   - **KEEP** — a known difference above: leave it, and list it.
+2. Show the findings table, KEEP and ORPHAN rows included, so it's visible that they were seen:
+   ```
+   | Status | Relative Path | Fusion Size | Samples Size |
+   |--------|---------------|-------------|--------------|
+   | NEW | HelloCart/v6/Program.cs | 1234 | - |
+   | MODIFIED | TodoApp/Host/Startup.cs | 5678 | 5432 |
+   | KEEP | TodoApp/UI/Program.cs | 2873 | 2363 |
+   | ORPHAN | TodoApp/UI/CustomPage.razor | - | 2345 |
+   ```
+   For MODIFIED files, summarize what changed in a line or two.
+3. Copy NEW and MODIFIED files. Ask before deleting an ORPHAN or copying anything beyond them.
+4. The build in Step 4 verifies the sync; for synced TS code also run
+   `cd src/TodoApp/TypeScriptUI && npm run build && npx tsc --noEmit`.
+
 ## Step 4 — Restore, build, and fix each project
 
 For each updated project (still one at a time):
@@ -156,6 +225,7 @@ These are **separate repositories**. Make edits in each working tree but **do no
 branch** unless the user asks. Report, per project:
 
 - old → new **NuGet** version, and old → new **npm** version (or "no npm").
+- for `ActualLab.Fusion.Samples`: the sync table (3c) and what was copied.
 - build result (✅ / ❌) and, for each fix applied, the breaking change + changelog version it
   came from.
 - anything **skipped** and why (worktree dupe, floating `*` pin, no AGENTS-Source, out of
