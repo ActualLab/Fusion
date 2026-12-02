@@ -11,6 +11,39 @@ It isn't included into the NuGet package version.
 To track updates in real time, see ["Fusion/🎉Releases" on Voxt.ai](https://voxt.ai/chat/s-1KCdcYy9z2-uJVPKZsbEo).
 
 
+## 16.1.8+c3f1686b3 | npm: 16.1.8
+
+Release date: 2026-12-01
+
+Faster startup, continued: property and field accessors no longer emit and JIT a dynamic method each
+before they're used often enough to pay off. Blazor apps benefit most: every component `[Parameter]` used to
+get one. The TypeScript packages are unchanged.
+
+### Breaking Changes
+
+- `MemberInfoExt.GetGetter` / `GetSetter` return `LazyGetter<TSource, TValue>` / `LazySetter<TSource, TValue>`
+  instead of a `Func` / `Action`. Append `.Func` / `.Action` to get the delegate right away (the old behavior),
+  or `.LazyFunc` / `.LazyAction` to get a delegate that switches to the generated one later; `Invoke` calls
+  the accessor directly. The non-generic `GetGetter(member, Type, bool)` / `GetSetter(...)` overloads are gone.
+- `ComponentParameterInfo.Getter` / `Setter` and `Commander.ChainIdSetter` are `LazyGetter` / `LazySetter` now;
+  call `Invoke` on them, or use `.LazyFunc` / `.LazyAction` where a delegate is expected.
+
+### Added
+
+- `LazyGetter` and `LazySetter`: accessors that use reflection for their first calls and build a delegate
+  after `MemberInfoExt.AccessorDelegateThreshold` calls (128 by default, 512 on Android and iOS), or
+  `FieldAccessorDelegateThreshold` calls for fields on .NET 9+ (2048 / 8192), where field reflection
+  is only 2-4x slower than a delegate. Both can also wrap an existing `Func` / `Action`.
+
+### Performance
+
+- Blazor `ComponentInfo.ShouldSetParameters` no longer builds a getter delegate per component parameter
+  on first use; in Voxt, these were 130 of the first 131 delegates built at startup.
+- `RadixHeapSet` and `Computed.RenewTimeouts` aren't marked with `AggressiveOptimization` anymore:
+  such methods are excluded from ReadyToRun images and JIT-compiled on their first call
+  (~9 ms of startup JIT on Android).
+
+
 ## 16.1.4+69367f3bf | npm: 16.1.4
 
 Release date: 2026-12-01
