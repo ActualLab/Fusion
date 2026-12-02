@@ -20,7 +20,7 @@ public static class CancellationTokenSourceExt
         var fIsDisposed =
             tCts.GetField("_disposed", BindingFlags.Instance | BindingFlags.NonPublic)
                 ?? tCts.GetField("m_disposed", BindingFlags.Instance | BindingFlags.NonPublic);
-        IsDisposedGetter = fIsDisposed!.GetGetter<CancellationTokenSource, bool>();
+        IsDisposedGetter = fIsDisposed!.GetGetter<CancellationTokenSource, bool>().Func;
     }
 #endif
 

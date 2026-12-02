@@ -53,8 +53,8 @@ public class OpenVirtualDelegateTest
     {
         WithMustAvoid(false, () => {
             var pi = typeof(IHasValue).GetProperty(nameof(IHasValue.Value))!;
-            var getter = pi.GetGetter<IHasValue, int>();
-            var setter = pi.GetSetter<IHasValue, int>();
+            var getter = pi.GetGetter<IHasValue, int>().Func;
+            var setter = pi.GetSetter<IHasValue, int>().Action;
 
             // The shortcut hands out a delegate bound straight to the accessor.
             getter.Method.Should().BeSameAs(pi.GetMethod);
@@ -72,8 +72,8 @@ public class OpenVirtualDelegateTest
     {
         WithMustAvoid(true, () => {
             var pi = typeof(IHasValue).GetProperty(nameof(IHasValue.Value))!;
-            var getter = pi.GetGetter<IHasValue, int>();
-            var setter = pi.GetSetter<IHasValue, int>();
+            var getter = pi.GetGetter<IHasValue, int>().Func;
+            var setter = pi.GetSetter<IHasValue, int>().Action;
 
             // Not the accessor itself any more - emitted codegen stands in for it.
             getter.Method.Should().NotBeSameAs(pi.GetMethod);
@@ -92,7 +92,7 @@ public class OpenVirtualDelegateTest
     {
         WithMustAvoid(true, () => {
             var pi = typeof(SealedHolder).GetProperty(nameof(SealedHolder.Value))!;
-            var getter = pi.GetGetter<SealedHolder, int>();
+            var getter = pi.GetGetter<SealedHolder, int>().Func;
 
             getter.Method.Should().BeSameAs(pi.GetMethod);
 
@@ -134,6 +134,16 @@ public class OpenVirtualDelegateTest
     {
         foreach (var name in new[] { "GetterCache", "SetterCache", "UntypedGetterCache", "UntypedSetterCache" }) {
             var cache = typeof(MemberInfoExt).GetField(name, BindingFlags.NonPublic | BindingFlags.Static)!.GetValue(null)!;
+            cache.GetType().GetMethod("Clear")!.Invoke(cache, null);
+        }
+        // Lazy accessors decide whether to use the direct delegate when they're created
+        foreach (var type in new[] {
+            typeof(LazyGetter<IHasValue, int>),
+            typeof(LazySetter<IHasValue, int>),
+            typeof(LazyGetter<SealedHolder, int>),
+        })
+        foreach (var name in new[] { "TypedCache", "UntypedCache" }) {
+            var cache = type.GetField(name, BindingFlags.NonPublic | BindingFlags.Static)!.GetValue(null)!;
             cache.GetType().GetMethod("Clear")!.Invoke(cache, null);
         }
     }

@@ -3,6 +3,7 @@ using ActualLab.Reflection;
 
 namespace ActualLab.Tests.Reflection;
 
+[Collection(nameof(RuntimeCodegen))]
 public class ActivatorExtTest(ITestOutputHelper @out) : TestBase(@out)
 {
     [Fact]

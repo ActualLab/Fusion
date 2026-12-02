@@ -12,13 +12,21 @@ namespace ActualLab.Reflection;
 [UnconditionalSuppressMessage("Trimming", "IL3050", Justification = "We assume all used fields, getters, and setters are preserved")]
 public static class MemberInfoExt
 {
-    private static readonly ConcurrentDictionary<(object, object), object> GetterCache
+    // The number of LazyGetter / LazySetter calls made via reflection before the delegate is built:
+    // a property accessor delegate costs as much to build as ~160 of such calls, i.e. as a constructor one.
+    // Mobile: JIT is much slower on Android, and there is no JIT on iOS, so a delegate doesn't help there.
+    public static int AccessorDelegateThreshold = OSInfo.IsAndroid || OSInfo.IsIOS ? 512 : 128;
+    // The same for fields: FieldInfo.GetValue / SetValue are only 2-4x slower than a delegate on .NET 9+.
+    // Older runtimes use AccessorDelegateThreshold for fields as well.
+    public static int FieldAccessorDelegateThreshold = OSInfo.IsAndroid || OSInfo.IsIOS ? 8192 : 2048;
+
+    private static readonly ConcurrentDictionary<(object, object), Delegate> GetterCache
         = new(HardwareInfo.ProcessorCountPo2, 131);
-    private static readonly ConcurrentDictionary<(object, object), object> SetterCache
+    private static readonly ConcurrentDictionary<(object, object), Delegate> SetterCache
         = new(HardwareInfo.ProcessorCountPo2, 131);
-    private static readonly ConcurrentDictionary<(object, object), object> UntypedGetterCache
+    private static readonly ConcurrentDictionary<(object, object), Delegate> UntypedGetterCache
         = new(HardwareInfo.ProcessorCountPo2, 131);
-    private static readonly ConcurrentDictionary<(object, object), object> UntypedSetterCache
+    private static readonly ConcurrentDictionary<(object, object), Delegate> UntypedSetterCache
         = new(HardwareInfo.ProcessorCountPo2, 131);
 
     public static Type ReturnType(this MemberInfo memberInfo)
@@ -31,35 +39,34 @@ public static class MemberInfoExt
         };
 
     [RequiresUnreferencedCode(UnreferencedCode.Reflection)]
-    public static Func<TType, TValue> GetGetter<TType, TValue>(
+    public static LazyGetter<TType, TValue> GetGetter<TType, TValue>(
         this MemberInfo propertyOrField, bool isValueUntyped = false)
-        => (Func<TType, TValue>)GetGetter(propertyOrField, typeof(TType), isValueUntyped);
+        => LazyGetter<TType, TValue>.Get(propertyOrField, isValueUntyped);
 
     [RequiresUnreferencedCode(UnreferencedCode.Reflection)]
-    public static Func<object?, TValue> GetGetter<TValue>(
+    public static LazyGetter<object?, TValue> GetGetter<TValue>(
         this MemberInfo propertyOrField, bool isValueUntyped = false)
-        => (Func<object?, TValue>)GetGetter(propertyOrField, typeof(object), isValueUntyped);
+        => LazyGetter<object?, TValue>.Get(propertyOrField, isValueUntyped);
 
     [RequiresUnreferencedCode(UnreferencedCode.Reflection)]
-    public static Func<object?, object?> GetGetter(this MemberInfo propertyOrField)
-        => (Func<object?, object?>)GetGetter(propertyOrField, typeof(object), true);
+    public static LazyGetter<object?, object?> GetGetter(this MemberInfo propertyOrField)
+        => LazyGetter<object?, object?>.Get(propertyOrField, true);
 
     [RequiresUnreferencedCode(UnreferencedCode.Reflection)]
-    public static Action<TType, TValue> GetSetter<TType, TValue>(
+    public static LazySetter<TType, TValue> GetSetter<TType, TValue>(
         this MemberInfo propertyOrField, bool isValueUntyped = false)
-        => (Action<TType, TValue>)GetSetter(propertyOrField, typeof(TType), isValueUntyped);
+        => LazySetter<TType, TValue>.Get(propertyOrField, isValueUntyped);
 
     [RequiresUnreferencedCode(UnreferencedCode.Reflection)]
-    public static Action<object?, TValue> GetSetter<TValue>(
+    public static LazySetter<object?, TValue> GetSetter<TValue>(
         this MemberInfo propertyOrField, bool isValueUntyped = false)
-        => (Action<object?, TValue>)GetSetter(propertyOrField, typeof(object), isValueUntyped);
+        => LazySetter<object?, TValue>.Get(propertyOrField, isValueUntyped);
 
     [RequiresUnreferencedCode(UnreferencedCode.Reflection)]
-    public static Action<object?, object?> GetSetter(this MemberInfo propertyOrField)
-        => (Action<object?, object?>)GetSetter(propertyOrField, typeof(object), true);
+    public static LazySetter<object?, object?> GetSetter(this MemberInfo propertyOrField)
+        => LazySetter<object?, object?>.Get(propertyOrField, true);
 
-    [RequiresUnreferencedCode(UnreferencedCode.Reflection)]
-    public static object GetGetter(this MemberInfo propertyOrField, Type sourceType, bool isValueUntyped = false)
+    internal static Delegate GetGetterDelegate(MemberInfo propertyOrField, Type sourceType, bool isValueUntyped)
     {
         var key = (propertyOrField, sourceType);
         return isValueUntyped
@@ -77,7 +84,7 @@ public static class MemberInfoExt
             });
     }
 
-    public static object GetSetter(this MemberInfo propertyOrField, Type sourceType, bool isValueUntyped = false)
+    internal static Delegate GetSetterDelegate(MemberInfo propertyOrField, Type sourceType, bool isValueUntyped)
     {
         var key = (propertyOrField, sourceType);
         return isValueUntyped
@@ -94,6 +101,12 @@ public static class MemberInfoExt
                 return CreateSetter(sourceType, propertyOrField, valueType);
             });
     }
+
+    internal static bool CanUsePropertyAccessorDelegate(
+        MethodInfo accessor, PropertyInfo property, Type sourceType, Type valueType)
+        => CanUseAccessorDelegate(
+            accessor, property.DeclaringType!, sourceType, valueType, property.PropertyType,
+            MustAvoidOpenVirtualDelegates);
 
     // Private methods
 

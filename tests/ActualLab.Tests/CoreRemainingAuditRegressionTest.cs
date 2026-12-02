@@ -94,7 +94,7 @@ public class CoreRemainingAuditRegressionTest
         try {
             RuntimeCodegen.Mode = RuntimeCodegenMode.DynamicMethods;
             var property = typeof(UntypedValueSource).GetProperty(nameof(UntypedValueSource.Value))!;
-            var setter = property.GetSetter<object, object>(true);
+            var setter = property.GetSetter<object, object>(true).Action;
             var target = new UntypedValueSource();
 
             setter(target, 3);

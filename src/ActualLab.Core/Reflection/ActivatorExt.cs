@@ -24,9 +24,6 @@ public static class ActivatorExt
     // Mobile: JIT is much slower on Android, and there is no JIT on iOS, so a delegate doesn't help there.
     public static int ConstructorDelegateThreshold = OSInfo.IsAndroid || OSInfo.IsIOS ? 512 : 128;
 
-#if NET8_0_OR_GREATER
-    private static readonly bool MustCreateConstructorInvokerPerCall = Environment.Version.Major < 12;
-#endif
     private static readonly ConcurrentDictionary<object, ConstructorEntry> Ctor0Cache = new();
     private static readonly ConcurrentDictionary<(object, object), ConstructorEntry> Ctor1Cache = new();
     private static readonly ConcurrentDictionary<(object, object, object), ConstructorEntry> Ctor2Cache = new();
@@ -356,10 +353,7 @@ public static class ActivatorExt
             // Nothing can be emitted without dynamic code support, so the invoker can be reused there
             if (!RuntimeFeature.IsDynamicCodeSupported)
                 return (_invoker ??= ConstructorInvoker.Create(_ctor)).Invoke(arguments.AsSpan());
-            // A new invoker per call is intentional: ConstructorInfo.Invoke and a reused invoker emit
-            // and JIT a dynamic method on their second call, i.e. exactly what we're trying to avoid here.
-            // .NET 12 is going to reverse this: see IntrinsicInvokeHelper in dotnet/runtime.
-            if (MustCreateConstructorInvokerPerCall)
+            if (RuntimeCodegen.MustCreateInvokerPerCall)
                 return ConstructorInvoker.Create(_ctor).Invoke(arguments.AsSpan());
 #endif
 #if NETSTANDARD2_0

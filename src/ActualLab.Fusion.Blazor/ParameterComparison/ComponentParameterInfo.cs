@@ -14,6 +14,6 @@ public sealed class ComponentParameterInfo
     public bool IsCapturingUnmatchedValues { get; init; }
     public string? CascadingParameterName { get; init; }
     public ParameterComparer Comparer { get; init; } = null!;
-    public Func<IComponent, object> Getter => field ??= Property.GetGetter<IComponent, object>(true);
-    public Action<IComponent, object> Setter => field ??= Property.GetSetter<IComponent, object>(true);
+    public LazyGetter<IComponent, object> Getter => field ??= Property.GetGetter<IComponent, object>(true);
+    public LazySetter<IComponent, object> Setter => field ??= Property.GetSetter<IComponent, object>(true);
 }

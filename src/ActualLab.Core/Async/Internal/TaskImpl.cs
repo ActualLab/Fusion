@@ -27,7 +27,7 @@ public static class TaskImpl
 #if !USE_UNSAFE_ACCESSORS
         StateFlagsSetter = typeof(Task)
             .GetField("m_stateFlags", BindingFlags.Instance | BindingFlags.NonPublic)!
-            .GetSetter<Task, int>();
+            .GetSetter<Task, int>().Action;
         AddContinuation = (Func<Task, object, bool, bool>)typeof(Task)
             .GetMethod("AddTaskContinuation", BindingFlags.Instance | BindingFlags.NonPublic)!
             .CreateDelegate(typeof(Func<Task, object, bool, bool>));

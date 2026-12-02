@@ -849,7 +849,11 @@ Extension methods for `ILGenerator` providing casting helpers.
 
 ###### `MemberInfoExt`
 
-Extension methods for `MemberInfo` providing cached getter/setter delegate creation for properties and fields.
+Extension methods for `MemberInfo` providing cached `LazyGetter` / `LazySetter` accessors for properties and fields.
+
+###### `LazyGetter<TSource, TValue>`, `LazySetter<TSource, TValue>`, `LazyAccessor`
+
+Property/field accessors that use reflection for their first calls and build a getter/setter delegate only after `MemberInfoExt.AccessorDelegateThreshold` (or `FieldAccessorDelegateThreshold`) calls; `Func` / `Action` build it right away.
 
 ###### `MethodInfoExt`
 

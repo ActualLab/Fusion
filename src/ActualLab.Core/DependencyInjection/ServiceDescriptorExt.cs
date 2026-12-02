@@ -25,7 +25,7 @@ public static class ServiceDescriptorExt
 #else // !USE_UNSAFE_ACCESSORS
 
     private static readonly Func<ServiceDescriptor, Type?> ImplementationTypeGetter;
-    private static readonly Action<ServiceDescriptor, object?> ImplementationFactorySetter;
+    private static readonly LazySetter<ServiceDescriptor, object?> ImplementationFactorySetter;
 
     [UnconditionalSuppressMessage("Trimming", "IL2026", Justification = "See DynamicDependency below")]
     [DynamicDependency(DynamicallyAccessedMemberTypes.All, typeof(ServiceDescriptor))]
@@ -38,7 +38,7 @@ public static class ServiceDescriptorExt
             .CreateDelegate(typeof(Func<ServiceDescriptor, Type?>));
         ImplementationFactorySetter = type
             .GetField("_implementationFactory", bfInstanceNonPublic)!
-            .GetSetter();
+            .GetSetter<ServiceDescriptor, object?>(true);
     }
 
     public static Type? GetImplementationType(this ServiceDescriptor descriptor)

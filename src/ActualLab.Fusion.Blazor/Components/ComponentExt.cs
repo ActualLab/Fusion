@@ -156,13 +156,13 @@ public static class ComponentExt
         var fRenderHandle = tComponentBase.GetField("_renderHandle", bfInstanceNonPublic)!;
         var mStateHasChanged = tComponentBase.GetMethod("StateHasChanged", bfInstanceNonPublic)!;
 
-        IsInitializedGetter = fInitialized.GetGetter<ComponentBase, bool>();
-        IsInitializedSetter = fInitialized.GetSetter<ComponentBase, bool>();
-        HasPendingQueuedRenderGetter = fHasPendingQueuedRender.GetGetter<ComponentBase, bool>();
-        HasPendingQueuedRenderSetter = fHasPendingQueuedRender.GetSetter<ComponentBase, bool>();
+        IsInitializedGetter = fInitialized.GetGetter<ComponentBase, bool>().LazyFunc;
+        IsInitializedSetter = fInitialized.GetSetter<ComponentBase, bool>().LazyAction;
+        HasPendingQueuedRenderGetter = fHasPendingQueuedRender.GetGetter<ComponentBase, bool>().LazyFunc;
+        HasPendingQueuedRenderSetter = fHasPendingQueuedRender.GetSetter<ComponentBase, bool>().LazyAction;
         // RenderFragmentGetter = fRenderFragment.GetGetter<ComponentBase, RenderFragment>();
         // RenderFragmentSetter = fRenderFragment.GetSetter<ComponentBase, RenderFragment>();
-        RenderHandleGetter = fRenderHandle.GetGetter<ComponentBase, RenderHandle>();
+        RenderHandleGetter = fRenderHandle.GetGetter<ComponentBase, RenderHandle>().Func;
         StateHasChangedInvoker = (Action<ComponentBase>)mStateHasChanged.CreateDelegate(typeof(Action<ComponentBase>));
 
         GetOptionalComponentStateGetter = RuntimeCodegen.Mode == RuntimeCodegenMode.DynamicMethods

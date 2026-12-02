@@ -34,10 +34,10 @@ public class MemberInfoExtTest
             action = () => mi.GetSetter<MemberInfoExtTest, bool>(true);
             action.Should().Throw<InvalidCastException>();
 
-            var getter = mi.GetGetter<MemberInfoExtTest, bool>();
-            var untypedGetter = mi.GetGetter<object, object>(true);
-            var setter = mi.GetSetter<MemberInfoExtTest, bool>();
-            var untypedSetter = mi.GetSetter<object, object>(true);
+            var getter = mi.GetGetter<MemberInfoExtTest, bool>().Func;
+            var untypedGetter = mi.GetGetter<object, object>(true).Func;
+            var setter = mi.GetSetter<MemberInfoExtTest, bool>().Action;
+            var untypedSetter = mi.GetSetter<object, object>(true).Action;
 
             if (getter is null || untypedGetter is null || setter is null || untypedSetter is null) {
                 getter.Should().NotBeNull();
@@ -83,10 +83,10 @@ public class MemberInfoExtTest
             action = () => mi.GetSetter<MemberInfoExtTest, bool>(true);
             action.Should().Throw<InvalidCastException>();
 
-            var getter = mi.GetGetter<MemberInfoExtTest, bool>();
-            var untypedGetter = mi.GetGetter<object, object>(true);
-            var setter = mi.GetSetter<MemberInfoExtTest, bool>();
-            var untypedSetter = mi.GetSetter<object, object>(true);
+            var getter = mi.GetGetter<MemberInfoExtTest, bool>().Func;
+            var untypedGetter = mi.GetGetter<object, object>(true).Func;
+            var setter = mi.GetSetter<MemberInfoExtTest, bool>().Action;
+            var untypedSetter = mi.GetSetter<object, object>(true).Action;
 
             if (getter is null || untypedGetter is null || setter is null || untypedSetter is null) {
                 getter.Should().NotBeNull();
@@ -144,10 +144,10 @@ public class MemberInfoExtTest
             _ = mi.GetSetter<MemberInfoExtTest, Task>(true);
             _ = mi.GetSetter<MemberInfoExtTest, Task<bool>>(true);
 
-            var getter = mi.GetGetter<MemberInfoExtTest, Task>();
-            var untypedGetter = mi.GetGetter<object, object>(true);
-            var setter = mi.GetSetter<MemberInfoExtTest, Task<bool>>();
-            var untypedSetter = mi.GetSetter<object, object>(true);
+            var getter = mi.GetGetter<MemberInfoExtTest, Task>().Func;
+            var untypedGetter = mi.GetGetter<object, object>(true).Func;
+            var setter = mi.GetSetter<MemberInfoExtTest, Task<bool>>().Action;
+            var untypedSetter = mi.GetSetter<object, object>(true).Action;
 
             if (getter is null || untypedGetter is null || setter is null || untypedSetter is null) {
                 getter.Should().NotBeNull();
@@ -208,10 +208,10 @@ public class MemberInfoExtTest
             _ = mi.GetSetter<MemberInfoExtTest, Task>(true);
             _ = mi.GetSetter<MemberInfoExtTest, Task<bool>>(true);
 
-            var getter = mi.GetGetter<MemberInfoExtTest, Task>();
-            var untypedGetter = mi.GetGetter<object, object>(true);
-            var setter = mi.GetSetter<MemberInfoExtTest, Task<bool>>();
-            var untypedSetter = mi.GetSetter<object, object>(true);
+            var getter = mi.GetGetter<MemberInfoExtTest, Task>().Func;
+            var untypedGetter = mi.GetGetter<object, object>(true).Func;
+            var setter = mi.GetSetter<MemberInfoExtTest, Task<bool>>().Action;
+            var untypedSetter = mi.GetSetter<object, object>(true).Action;
 
             if (getter is null || untypedGetter is null || setter is null || untypedSetter is null) {
                 getter.Should().NotBeNull();
