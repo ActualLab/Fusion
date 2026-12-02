@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using ActualLab.Reflection;
 
 namespace ActualLab.Tests.Reflection;
@@ -130,6 +131,190 @@ public class ActivatorExtTest(ITestOutputHelper @out) : TestBase(@out)
         act.Should().Throw<InvalidOperationException>().WithMessage("Constructor failed.");
     }
 
+    [Fact]
+    public void CreateInstanceShouldCreateDelegateOnlyAfterThreshold()
+    {
+        // arrange
+        var threshold = ActivatorExt.ConstructorDelegateThreshold;
+        var created = new ConcurrentBag<Type>();
+        var oldOnCreateDelegate = RuntimeCodegen.OnCreateDelegate;
+        RuntimeCodegen.OnCreateDelegate = (member, _) => created.Add(member.DeclaringType!);
+        int CreateCount() => created.Count(t => t == typeof(T1));
+        try {
+            // act & assert
+            for (var i = 0; i < threshold; i++)
+                typeof(T1).CreateInstance(i).Should().Be(new T1(i));
+            CreateCount().Should().Be(Debugger.IsAttached ? 1 : 0);
+
+            typeof(T1).CreateInstance(-1).Should().Be(new T1(-1));
+            typeof(T1).CreateInstance(-2).Should().Be(new T1(-2));
+            var expectedCount = MustCreateDelegates || Debugger.IsAttached ? 1 : 0;
+            CreateCount().Should().Be(expectedCount);
+        }
+        finally {
+            RuntimeCodegen.OnCreateDelegate = oldOnCreateDelegate;
+        }
+    }
+
+    [Fact]
+    public void GetConstructorDelegateShouldCreateDelegateImmediately()
+    {
+        // act
+        typeof(T2).CreateInstance(1);
+        var f1 = typeof(T2).GetConstructorDelegate(typeof(int));
+        var f2 = typeof(T2).GetConstructorDelegate(typeof(int));
+
+        // assert
+        f1.Should().BeOfType<Func<int, T2>>().Which.Invoke(1).Should().Be(new T2(1));
+        f2.Should().BeSameAs(f1);
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(1000)]
+    public void RegisterConstructorDelegateShouldWinAfterPriorCalls(int callCount)
+    {
+        // arrange
+        var type = callCount == 1 ? typeof(L1) : typeof(L2);
+        for (var i = 0; i < callCount; i++)
+            type.CreateInstance(i).GetType().Should().Be(type);
+        object registered = callCount == 1 ? new L1(-1) : new L2(-1);
+
+        // act
+        if (registered is L1 l1)
+            ActivatorExt.RegisterConstructorDelegate((int _) => l1);
+        else
+            ActivatorExt.RegisterConstructorDelegate((int _) => (L2)registered);
+
+        // assert
+        type.CreateInstance(1).Should().BeSameAs(registered);
+    }
+
+    [Fact]
+    public void CreateInstanceShouldNotWrapExceptionsOnAnyCall()
+    {
+        for (var i = 0; i < ActivatorExt.ConstructorDelegateThreshold + 5; i++) {
+            // act
+            var act = () => typeof(ThrowingCtor1).CreateInstance(i);
+
+            // assert
+            act.Should().Throw<InvalidOperationException>()
+                .Which.StackTrace.Should().Contain(nameof(ThrowingCtor1));
+        }
+    }
+
+    [Fact]
+    public void CreateInstanceShouldConvertArgumentsOnAnyCall()
+    {
+        for (var i = 0; i < ActivatorExt.ConstructorDelegateThreshold + 5; i++) {
+            // act & assert
+            ((C<object>)typeof(C<object>).CreateInstance("s")).Value.Should().Be("s");
+            ((C<object>)typeof(C<object>).CreateInstance(i)).Value.Should().Be(i);
+            ((C<object>)typeof(C<object>).CreateInstance((int?)null)).Value.Should().BeNull();
+            ((C<object>)typeof(C<object>).CreateInstance((int?)i)).Value.Should().Be(i);
+            ((C<string>)typeof(C<string>).CreateInstance((string)null!)).Value.Should().BeNull();
+            ((C<int?>)typeof(C<int?>).CreateInstance((int?)null)).Value.Should().BeNull();
+            ((C<int?>)typeof(C<int?>).CreateInstance((int?)i)).Value.Should().Be(i);
+            ((C<DayOfWeek>)typeof(C<DayOfWeek>).CreateInstance(DayOfWeek.Friday)).Value.Should().Be(DayOfWeek.Friday);
+            ((C<IReadOnlyList<int>>)typeof(C<IReadOnlyList<int>>).CreateInstance(new[] { i })).Value.Should().Equal(i);
+            ((C<(string, int)>)typeof(C<(string, int)>).CreateInstance(("s", i))).Value.Should().Be(("s", i));
+            ((S1)typeof(S1).CreateInstance(i)).A.Should().Be(i);
+        }
+    }
+
+    [Fact]
+    public void CreateInstanceShouldBehaveTheSameOnEveryCallWhenArgumentNeedsWidening()
+    {
+        // GetConstructor(int) finds .ctor(long), which reflection can call and the dynamic method can't
+
+        // act
+        var outcomes = Enumerable.Range(0, ActivatorExt.ConstructorDelegateThreshold + 5)
+            .Select(i => {
+                try {
+                    return typeof(C<long>).CreateInstance(i).GetType();
+                }
+                catch (Exception e) {
+                    return e.GetType();
+                }
+            })
+            .Distinct();
+
+        // assert
+        outcomes.Should().ContainSingle();
+    }
+
+    [Fact]
+    public void TypeMissingShouldBeHandledTheSameOnEveryCall()
+    {
+        // act
+        var outcomes = Enumerable.Range(0, ActivatorExt.ConstructorDelegateThreshold + 5)
+            .Select(_ => {
+                try {
+                    return ((C<object>)typeof(C<object>).CreateInstance(Type.Missing)).Value;
+                }
+                catch (Exception e) {
+                    return e.GetType();
+                }
+            })
+            .Distinct();
+
+        // assert - the interpreted expression invokes the constructor via reflection, which throws here
+        outcomes.Should().ContainSingle();
+    }
+
+    [Fact]
+    public void CreateInstanceShouldNotCallArgumentEquals()
+    {
+        for (var i = 0; i < ActivatorExt.ConstructorDelegateThreshold + 5; i++) {
+            // act
+            var arg = new ThrowingEquals();
+            var result = (C<object>)typeof(C<object>).CreateInstance<object>(arg);
+
+            // assert
+            result.Value.Should().BeSameAs(arg);
+        }
+    }
+
+    [Fact]
+    public void MissingConstructorShouldThrowFromCreateInstanceOnly()
+    {
+        typeof(R1).GetConstructorDelegate(typeof(string)).Should().BeNull();
+        for (var i = 0; i < ActivatorExt.ConstructorDelegateThreshold + 5; i++) {
+            // act & assert
+            Assert.Throws<MissingMethodException>(() => typeof(R1).CreateInstance("s"));
+            Assert.Throws<MissingMethodException>(() => typeof(R1).CreateInstance());
+        }
+    }
+
+    [Fact]
+    public async Task CreateInstanceShouldWorkConcurrently()
+    {
+        // arrange
+        var callCount = ActivatorExt.ConstructorDelegateThreshold * 4;
+
+        // act
+        var tasks = Enumerable.Range(0, 8)
+            .Select(_ => Task.Run(() => Enumerable.Range(0, callCount)
+                .Select(i => typeof(T3).CreateInstance(i, "s"))
+                .ToArray()));
+        var results = await Task.WhenAll(tasks);
+
+        // assert
+        foreach (var result in results)
+            result.Should().Equal(Enumerable.Range(0, callCount).Select(i => new T3(i, "s")));
+        typeof(T3).GetConstructorDelegate(typeof(int), typeof(string))
+            .Should().BeSameAs(typeof(T3).GetConstructorDelegate(typeof(int), typeof(string)));
+    }
+
+    // Private methods
+
+    private static bool MustCreateDelegates
+#if NET8_0_OR_GREATER
+        => RuntimeCodegen.Mode != RuntimeCodegenMode.InterpretedExpressions;
+#else
+        => true;
+#endif
+
     // Nested types
 
     public readonly record struct S0(int Unused = 0);
@@ -158,6 +343,28 @@ public class ActivatorExtTest(ITestOutputHelper @out) : TestBase(@out)
 
     public record H1(int A);
     public record H2(int A);
+
+    public record T1(int A);
+    public record T2(int A);
+    public record T3(int A, string B);
+    public record L1(int A);
+    public record L2(int A);
+    public record C<T>(T Value);
+
+    public sealed class ThrowingEquals
+    {
+        public override bool Equals(object? obj)
+            => throw new InvalidOperationException("Equals must not be called.");
+
+        public override int GetHashCode()
+            => 0;
+    }
+
+    public sealed class ThrowingCtor1
+    {
+        public ThrowingCtor1(int a)
+            => throw new InvalidOperationException("Constructor failed.");
+    }
 
     public sealed class Registered;
 

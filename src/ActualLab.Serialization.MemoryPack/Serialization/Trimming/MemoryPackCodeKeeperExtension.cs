@@ -31,7 +31,8 @@ public sealed class MemoryPackCodeKeeperExtension(CodeKeeper.IExtension? next) :
             return;
 
         CodeKeeper.Keep<MemoryPackSerialized<T>>();
-        CodeKeeper.Keep<MemoryPackByteSerializer<T>>();
+        // CodeKeeper.Keep<MemoryPackByteSerializer<T>>(); // Rooted via MemoryPackByteSerializer.TypedFactory
+        CodeKeeper.Keep<MemoryPackByteSerializer.TypedFactory<T>>();
         // MemoryPackSerialization.Register<T> instantiates these via MakeGenericType
         CodeKeeper.Keep<MemoryPackSerializedMemoryPackFormatter<T>>();
         CodeKeeper.Keep<UniSerializedMemoryPackFormatter<T>>();

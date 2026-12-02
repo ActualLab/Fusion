@@ -1,4 +1,5 @@
 using System.Globalization;
+using ActualLab.Caching;
 using ActualLab.Interception.Serialization;
 using ActualLab.Rpc.Caching;
 using ActualLab.Rpc.Diagnostics;
@@ -74,9 +75,12 @@ public abstract class RpcOutboundCall(RpcOutboundContext context)
         => FactoryCache.GetOrAdd(
             (callTypeId, methodDef.UnwrappedReturnType),
             static key => {
-                var type = RpcCallTypes.Resolve(key.CallTypeId)
-                    .OutboundCallType
-                    .MakeGenericType(key.ReturnType);
+                var callType = RpcCallTypes.Resolve(key.CallTypeId);
+                if (callType.OutboundCallFactoryType is { } factoryType)
+                    return GenericInstanceCache.Get<Func<RpcOutboundContext, RpcOutboundCall>>(
+                        factoryType, key.ReturnType);
+
+                var type = callType.OutboundCallType.MakeGenericType(key.ReturnType);
                 return (Func<RpcOutboundContext, RpcOutboundCall>)type
                     .GetConstructorDelegate(typeof(RpcOutboundContext))!;
             });

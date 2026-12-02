@@ -92,10 +92,14 @@ public class RpcProxyCodeKeeperExtension : ProxyCodeKeeper.IExtension
             return;
 
         CodeKeeper.KeepSerializable<TUnwrapped>();
-        CodeKeeper.Keep<RpcOutboundCall<TUnwrapped>>();
-        CodeKeeper.Keep<RpcInboundCall<TUnwrapped>>();
+        // CodeKeeper.Keep<RpcOutboundCall<TUnwrapped>>(); // Rooted via RpcCallType.OutboundCallFactory
+        // CodeKeeper.Keep<RpcInboundCall<TUnwrapped>>(); // Rooted via RpcCallType.InboundCallFactory
         CodeKeeper.Keep<RpcInboundNotFoundCall<TUnwrapped>>();
         CodeKeeper.Keep<RpcMiddlewareContext<TUnwrapped>>();
+
+        // RpcCallType: call factories
+        CodeKeeper.Keep<RpcCallType.InboundCallFactory<TUnwrapped>>();
+        CodeKeeper.Keep<RpcCallType.OutboundCallFactory<TUnwrapped>>();
 
         // RpcMethodDef: invoker factories
         CodeKeeper.Keep<RpcMethodDef.InboundCallServerInvokerFactory<TUnwrapped>>();

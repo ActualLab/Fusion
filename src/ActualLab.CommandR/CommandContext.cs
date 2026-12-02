@@ -1,7 +1,7 @@
 using System.Runtime.ExceptionServices;
+using ActualLab.Caching;
 using ActualLab.CommandR.Internal;
 using ActualLab.CommandR.Operations;
-using ActualLab.OS;
 
 namespace ActualLab.CommandR;
 
@@ -11,8 +11,6 @@ namespace ActualLab.CommandR;
 /// </summary>
 public abstract class CommandContext(ICommander commander) : IHasServices, IAsyncDisposable
 {
-    private static readonly ConcurrentDictionary<Type, Type> CommandContextTypeCache = new(HardwareInfo.ProcessorCountPo2, 131);
-
     protected static readonly AsyncLocal<CommandContext?> CurrentLocal = new();
 
     private Operation? _operation;
@@ -40,19 +38,15 @@ public abstract class CommandContext(ICommander commander) : IHasServices, IAsyn
 
     // Static methods
 
-    [UnconditionalSuppressMessage("Trimming", "IL2072", Justification = "We assume all command handling code is preserved")]
-    [UnconditionalSuppressMessage("Trimming", "IL3050", Justification = "We assume all command handling code is preserved")]
     public static CommandContext New(
         ICommander commander, ICommand command, bool isOutermost)
     {
         if (!isOutermost && (command is IOutermostCommand || Current?.UntypedCommand is IDelegatingCommand))
             isOutermost = true;
 
-        var tCommandResult = command.GetResultType();
-        var tContext = CommandContextTypeCache.GetOrAdd(
-            tCommandResult,
-            static t => typeof(CommandContext<>).MakeGenericType(t));
-        return (CommandContext)tContext.CreateInstance(commander, command, isOutermost);
+        return GenericInstanceCache
+            .GetUnsafe<Func<ICommander, ICommand, bool, CommandContext>>(typeof(NewFactory<>), command.GetResultType())
+            .Invoke(commander, command, isOutermost);
     }
 
     public static CommandContext<TResult> New<TResult>(
@@ -124,6 +118,18 @@ public abstract class CommandContext(ICommander commander) : IHasServices, IAsyn
     public abstract void SetResult(Exception exception);
 
     public abstract bool TryComplete(CancellationToken cancellationToken);
+
+    // Nested types
+
+    /// <summary>
+    /// Factory that creates <see cref="CommandContext{TResult}"/> constructor delegates.
+    /// </summary>
+    public sealed class NewFactory<T> : GenericInstanceFactory, IGenericInstanceFactory<T>
+    {
+        public override object Generate()
+            => (Func<ICommander, ICommand, bool, CommandContext>)(
+                static (commander, command, isOutermost) => new CommandContext<T>(commander, command, isOutermost));
+    }
 }
 
 /// <summary>

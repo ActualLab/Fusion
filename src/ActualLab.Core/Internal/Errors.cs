@@ -5,6 +5,11 @@ namespace ActualLab.Internal;
 /// </summary>
 public static class Errors
 {
+    public static Exception ConstructorNotFound(Type type, Type[] argumentTypes)
+        => new MissingMethodException(
+            $"'{type}' has no public constructor matching ({argumentTypes.ToDelimitedString()}). "
+            + "If the app is trimmed, make sure the constructor is preserved.");
+
     public static Exception ConstructorNotRooted(Type type, Exception innerException)
         => new MissingMethodException(
             $"Type '{type}' has no public parameterless constructor at runtime. "

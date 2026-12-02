@@ -1,3 +1,4 @@
+using ActualLab.Caching;
 using ActualLab.Rpc.Infrastructure;
 using ActualLab.Rpc.Internal;
 
@@ -46,6 +47,13 @@ public static class RpcCallTypes
         if (!typeof(RpcOutboundCall).IsAssignableFrom(oct) || !oct.IsGenericType || oct.GetGenericArguments().Length != 1)
             throw ActualLab.Internal.Errors.InternalError("OutboundCallType must be an open generic descendant of RpcOutboundCall<>.");
 
+        if (callType.InboundCallFactoryType is { } icft && !IsFactoryType(icft))
+            throw ActualLab.Internal.Errors.InternalError(
+                "InboundCallFactoryType must be an open generic descendant of GenericInstanceFactory.");
+        if (callType.OutboundCallFactoryType is { } ocft && !IsFactoryType(ocft))
+            throw ActualLab.Internal.Errors.InternalError(
+                "OutboundCallFactoryType must be an open generic descendant of GenericInstanceFactory.");
+
         if (Get(callType.Id) is not null) return false;
 
         lock (StaticLock) {
@@ -55,4 +63,11 @@ public static class RpcCallTypes
             return true;
         }
     }
+
+    // Private methods
+
+    private static bool IsFactoryType(Type type)
+        => typeof(GenericInstanceFactory).IsAssignableFrom(type)
+            && type.IsGenericTypeDefinition
+            && type.GetGenericArguments().Length == 1;
 }

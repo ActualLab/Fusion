@@ -1,4 +1,3 @@
-using System.Linq.Expressions;
 using ActualLab.CommandR.Interception;
 using ActualLab.Interception;
 using ActualLab.Interception.Trimming;
@@ -59,8 +58,8 @@ public class CommanderProxyCodeKeeperExtension : ProxyCodeKeeper.IExtension
         if (CodeKeeper.AlwaysTrue)
             return;
 
-        CodeKeeper.Keep<CommandContext<TUnwrapped>>();
+        // CodeKeeper.Keep<CommandContext<TUnwrapped>>(); // Rooted via CommandContext.NewFactory
+        CodeKeeper.Keep<CommandContext.NewFactory<TUnwrapped>>();
         CodeKeeper.Keep<CommandContextExt.TypedCallFactory<TUnwrapped>>();
-        CodeKeeper.Keep<Expression<Func<ICommander, ICommand, bool, CommandContext<string>>>>();
     }
 }

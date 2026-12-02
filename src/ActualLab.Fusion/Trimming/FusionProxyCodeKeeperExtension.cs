@@ -48,7 +48,8 @@ public class FusionProxyCodeKeeperExtension : ProxyCodeKeeper.IExtension
         if (CodeKeeper.AlwaysTrue)
             return;
 
-        CodeKeeper.Keep(typeof(Completion<>).MakeGenericType(typeof(TArg)));
+        // CodeKeeper.Keep(typeof(Completion<>).MakeGenericType(typeof(TArg))); // Rooted via Completion.NewFactory
+        CodeKeeper.Keep(typeof(Completion.NewFactory<>).MakeGenericType(typeof(TArg)));
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
@@ -60,12 +61,19 @@ public class FusionProxyCodeKeeperExtension : ProxyCodeKeeper.IExtension
         if (CodeKeeper.AlwaysTrue)
             return;
 
-        CodeKeeper.Keep<ComputeMethodFunction<TUnwrapped>>();
-        CodeKeeper.Keep<ConsolidatingComputeMethodFunction<TUnwrapped>>();
-        CodeKeeper.Keep<RemoteComputeMethodFunction<TUnwrapped>>();
+        // CodeKeeper.Keep<ComputeMethodFunction<TUnwrapped>>(); // Rooted via ComputeMethodFunctionFactory
+        // Rooted via ConsolidatingComputeMethodFunctionFactory:
+        // CodeKeeper.Keep<ConsolidatingComputeMethodFunction<TUnwrapped>>();
+        // CodeKeeper.Keep<RemoteComputeMethodFunction<TUnwrapped>>(); // Rooted via RemoteComputeMethodFunctionFactory
         CodeKeeper.Keep<ComputeFunctionExt.CompleteProduceValuePromiseFactory<TUnwrapped>>();
         CodeKeeper.Keep<ComputeFunctionExt.CompleteProduceValuePromiseWithSynchronizerFactory<TUnwrapped>>();
-        CodeKeeper.Keep<RpcOutboundComputeCall<TUnwrapped>>();
-        CodeKeeper.Keep<RpcInboundComputeCall<TUnwrapped>>();
+        // CodeKeeper.Keep<RpcOutboundComputeCall<TUnwrapped>>(); // Rooted via RpcComputeCallType.OutboundCallFactory
+        // CodeKeeper.Keep<RpcInboundComputeCall<TUnwrapped>>(); // Rooted via RpcComputeCallType.InboundCallFactory
+        CodeKeeper.Keep<ComputeMethodDef.ComputeMethodFunctionFactory<TUnwrapped>>();
+        CodeKeeper.Keep<ComputeMethodDef.ConsolidatingComputeMethodFunctionFactory<TUnwrapped>>();
+        CodeKeeper.Keep<ComputeMethodDef.RemoteComputeMethodFunctionFactory<TUnwrapped>>();
+        CodeKeeper.Keep<RpcComputeCallType.InboundCallFactory<TUnwrapped>>();
+        CodeKeeper.Keep<RpcComputeCallType.OutboundCallFactory<TUnwrapped>>();
+        CodeKeeper.Keep<RpcInvalidateCallType.InboundCallFactory<TUnwrapped>>();
     }
 }

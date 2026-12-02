@@ -1,3 +1,4 @@
+using ActualLab.Caching;
 using ActualLab.Fusion.Client.Interception;
 using ActualLab.Fusion.Internal;
 using ActualLab.Interception;
@@ -90,25 +91,21 @@ public sealed class ComputeMethodDef : MethodDef
             ")",
             IsValid ? "" : " - invalid");
 
-    [UnconditionalSuppressMessage("AOT", "IL3050", Justification = "We assume compute method code is preserved")]
     public ComputeMethodFunction CreateComputeMethodFunction(FusionHub hub)
     {
-        var functionType = ComputedOptions.IsConsolidating
-            ? typeof(ConsolidatingComputeMethodFunction<>)
-            : typeof(ComputeMethodFunction<>);
-        return (ComputeMethodFunction)functionType
-            .MakeGenericType(UnwrappedReturnType)
-            .CreateInstance(hub, this);
+        var factoryType = ComputedOptions.IsConsolidating
+            ? typeof(ConsolidatingComputeMethodFunctionFactory<>)
+            : typeof(ComputeMethodFunctionFactory<>);
+        return GenericInstanceCache
+            .GetUnsafe<Func<FusionHub, ComputeMethodDef, ComputeMethodFunction>>(factoryType, UnwrappedReturnType)
+            .Invoke(hub, this);
     }
 
-    [UnconditionalSuppressMessage("AOT", "IL3050", Justification = "We assume compute method code is preserved")]
     public RemoteComputeMethodFunction CreateRemoteComputeMethodFunction(FusionHub hub, RpcMethodDef rpcMethodDef)
-    {
-        var functionType = typeof(RemoteComputeMethodFunction<>);
-        return (RemoteComputeMethodFunction)functionType
-            .MakeGenericType(UnwrappedReturnType)
-            .CreateInstance(hub, this, rpcMethodDef);
-    }
+        => GenericInstanceCache
+            .GetUnsafe<Func<FusionHub, ComputeMethodDef, RpcMethodDef, RemoteComputeMethodFunction>>(
+                typeof(RemoteComputeMethodFunctionFactory<>), UnwrappedReturnType)
+            .Invoke(hub, this, rpcMethodDef);
 
     [UnconditionalSuppressMessage("Trimming", "IL2067",
         Justification = "ConsolidationComparerType is annotated with PublicConstructors")]
@@ -130,5 +127,39 @@ public sealed class ComputeMethodDef : MethodDef
             throw Errors.ConsolidationComparerMustHaveParameterlessConstructor(comparerType, methodInfo);
 
         return ConsolidationComparerCache.GetOrAdd(comparerType, static t => t.CreateInstance());
+    }
+
+    // Nested types
+
+    /// <summary>
+    /// Factory that creates <see cref="ComputeMethodFunction{T}"/> constructor delegates.
+    /// </summary>
+    public sealed class ComputeMethodFunctionFactory<T> : GenericInstanceFactory, IGenericInstanceFactory<T>
+    {
+        public override object Generate()
+            => (Func<FusionHub, ComputeMethodDef, ComputeMethodFunction>)(
+                static (hub, methodDef) => new ComputeMethodFunction<T>(hub, methodDef));
+    }
+
+    /// <summary>
+    /// Factory that creates <see cref="ConsolidatingComputeMethodFunction{T}"/> constructor delegates.
+    /// </summary>
+    public sealed class ConsolidatingComputeMethodFunctionFactory<T>
+        : GenericInstanceFactory, IGenericInstanceFactory<T>
+    {
+        public override object Generate()
+            => (Func<FusionHub, ComputeMethodDef, ComputeMethodFunction>)(
+                static (hub, methodDef) => new ConsolidatingComputeMethodFunction<T>(hub, methodDef));
+    }
+
+    /// <summary>
+    /// Factory that creates <see cref="RemoteComputeMethodFunction{T}"/> constructor delegates.
+    /// </summary>
+    public sealed class RemoteComputeMethodFunctionFactory<T> : GenericInstanceFactory, IGenericInstanceFactory<T>
+    {
+        public override object Generate()
+            => (Func<FusionHub, ComputeMethodDef, RpcMethodDef, RemoteComputeMethodFunction>)(
+                static (hub, methodDef, rpcMethodDef)
+                    => new RemoteComputeMethodFunction<T>(hub, methodDef, rpcMethodDef));
     }
 }

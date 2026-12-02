@@ -34,7 +34,7 @@ public static class RuntimeCodegen
 #endif
     });
 
-    // Fires on every delegate cache miss in ActivatorExt and MemberInfoExt - i.e. exactly where
+    // Fires whenever ActivatorExt or MemberInfoExt create a delegate - i.e. exactly where
     // a pre-registered delegate would have avoided the codegen. Set it to profile what to register.
     public static Action<MemberInfo, Type[]>? OnCreateDelegate { get; set; }
     public static RuntimeCodegenMode NativeMode => DefaultModeLazy.Value;

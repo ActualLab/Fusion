@@ -1,5 +1,6 @@
 using System.Buffers;
 using MessagePack;
+using ActualLab.Caching;
 using ActualLab.OS;
 using ActualLab.Serialization.Internal;
 
@@ -134,10 +135,23 @@ public class MessagePackByteSerializer : IByteSerializer
 
     private MessagePackByteSerializer GetTypedSerializer(Type serializedType)
         => _typedSerializerCache.GetOrAdd(serializedType,
-            static (type1, self) => (MessagePackByteSerializer)typeof(MessagePackByteSerializer<>)
-                .MakeGenericType(type1)
-                .CreateInstance(self.Options, type1, self.Root),
+            static (type1, self) => GenericInstanceCache
+                .GetUnsafe<Func<MessagePackSerializerOptions, Type, IByteSerializer, MessagePackByteSerializer>>(
+                    typeof(TypedFactory<>), type1)
+                .Invoke(self.Options, type1, self.Root),
             this);
+
+    // Nested types
+
+    /// <summary>
+    /// Factory that creates <see cref="MessagePackByteSerializer{T}"/> constructor delegates.
+    /// </summary>
+    public sealed class TypedFactory<T> : GenericInstanceFactory, IGenericInstanceFactory<T>
+    {
+        public override object Generate()
+            => (Func<MessagePackSerializerOptions, Type, IByteSerializer, MessagePackByteSerializer>)(
+                static (options, type, root) => new MessagePackByteSerializer<T>(options, type, root));
+    }
 }
 
 /// <summary>

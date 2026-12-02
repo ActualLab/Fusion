@@ -78,7 +78,8 @@ public static class CodeKeeper
         Keep<UniSerialized<T>>();
         if (SerializationFeatures.IsMessagePackByteSerializerEnabled) {
             Keep<MessagePackSerialized<T>>();
-            Keep<MessagePackByteSerializer<T>>();
+            // Keep<MessagePackByteSerializer<T>>(); // Rooted via MessagePackByteSerializer.TypedFactory
+            Keep<MessagePackByteSerializer.TypedFactory<T>>();
             MessagePackSerializer.Serialize<T>(default!, MessagePackByteSerializer.DefaultOptions);
             MessagePackSerializer.Deserialize<T>(default(ReadOnlyMemory<byte>), MessagePackByteSerializer.DefaultOptions);
         }
