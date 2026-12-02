@@ -11,6 +11,39 @@ It isn't included into the NuGet package version.
 To track updates in real time, see ["Fusion/🎉Releases" on Voxt.ai](https://voxt.ai/chat/s-1KCdcYy9z2-uJVPKZsbEo).
 
 
+## 16.1.4+69367f3bf | npm: 16.1.4
+
+Release date: 2026-12-01
+
+Faster startup: Fusion no longer emits and JITs a dynamic method for every constructor it calls once
+or a few times at startup, which mattered most on Android. The TypeScript packages are unchanged.
+
+### Breaking Changes
+
+- **NativeAOT only:** if your app roots `MessagePackByteSerializer<T>` or `MemoryPackByteSerializer<T>`
+  by hand for a struct `T`, root `MessagePackByteSerializer.TypedFactory<T>` (or
+  `MemoryPackByteSerializer.TypedFactory<T>`) instead &mdash; otherwise the first (de)serialization of `T` throws
+  `NotSupportedException`. `CodeKeeper.KeepSerializable<T>` and the proxy-generated roots already do this.
+- `ActivatorExt.CreateInstance` throws `MissingMethodException` rather than `NullReferenceException`
+  when the type has no matching constructor. `GetConstructorDelegate` still returns `null` there.
+
+### Added
+
+- `ActivatorExt.ConstructorDelegateThreshold`: how many times `CreateInstance` calls a constructor via
+  reflection before it builds a delegate for it. 128 by default, 512 on Android and iOS.
+- `RpcCallType.InboundCallFactoryType` and `OutboundCallFactoryType`: optional factories creating
+  the call objects of a custom call type. A call type without them keeps working as before.
+
+### Performance
+
+- `ActivatorExt.CreateInstance` doesn't build a constructor delegate until a constructor is called
+  `ConstructorDelegateThreshold` times. On .NET 11, building one costs ~25 us, and a reflection call ~0.2 us.
+  Without dynamic code support (NativeAOT, iOS), it never builds one: reflection is faster there.
+- Compute method functions, RPC calls, MessagePack / MemoryPack typed serializers, `CommandContext.New`
+  and `Completion.New` create their generic instances with typed factories instead of runtime-generated
+  constructor delegates. In a test client with 60 compute methods, constructor delegates created at startup
+  dropped from 176 to 12, and JIT time from ~315 to ~230 ms; `Completion.New` takes ~11 ns instead of ~90.
+
 ## 16.1.1+0a8f02f72 | npm: 16.1.1
 
 Release date: 2026-11-30
