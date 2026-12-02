@@ -11,7 +11,7 @@ It isn't included into the NuGet package version.
 To track updates in real time, see ["Fusion/🎉Releases" on Voxt.ai](https://voxt.ai/chat/s-1KCdcYy9z2-uJVPKZsbEo).
 
 
-## 16.1.10+7bee67001 | npm: 16.1.10
+## 16.1.13+ebeae6258 | npm: 16.1.13
 
 Release date: 2026-12-02
 
@@ -22,14 +22,14 @@ The npm packages are the same as 16.1.8 except for the version.
 ### Breaking Changes
 
 - `ComputedState.DefaultOptions.GracefulDisposeDelay` and `ComputedGraphPruner.Settings.DisposedComputedInvalidationDelay`
-  are removed: use `ComputedDisposePolicy.InvalidationDelay` (10 s) instead. The pruner used to invalidate
+  are removed: use `ComputedSourceDisposePolicy.InvalidationDelay` (10 s) instead. The pruner used to invalidate
   the outputs of disposed compute services after 5 s, now it's 10 s.
 - A recompute of a disposed compute service (`IHasDisposeStatus.IsDisposed`) fails with `SourceDisposedException`
-  after `ComputedDisposePolicy.ErrorDelay` (20 s) instead of never completing.
+  after `ComputedSourceDisposePolicy.ErrorDelay` (20 s) instead of never completing.
 
 ### Added
 
-- `ComputedDisposePolicy`: `InvalidationDelay` (how long the last value of a disposed source stays consistent)
+- `ComputedSourceDisposePolicy`: `InvalidationDelay` (how long the last value of a disposed source stays consistent)
   and `ErrorDelay` (how long a recompute of a disposed source takes before it fails).
 - `SourceDisposedException` (`ActualLab.Resilience`): a terminal `ObjectDisposedException` thrown by a recompute
   of a disposed state or compute service.
