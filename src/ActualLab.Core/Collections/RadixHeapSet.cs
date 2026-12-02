@@ -52,9 +52,6 @@ public class RadixHeapSet<T> : IEnumerable<(long Priority, T Value)>
         }
     }
 
-#if NET5_0_OR_GREATER
-    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
-#endif
     public bool Add(long priority, T value)
     {
         var index = GetBucketIndex(priority);
@@ -65,9 +62,6 @@ public class RadixHeapSet<T> : IEnumerable<(long Priority, T Value)>
         return true;
     }
 
-#if NET5_0_OR_GREATER
-    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
-#endif
     public void AddOrUpdate(long priority, T value)
     {
         var index = GetBucketIndex(priority);
@@ -83,9 +77,6 @@ public class RadixHeapSet<T> : IEnumerable<(long Priority, T Value)>
         bucket.Add(value, priority);
     }
 
-#if NET5_0_OR_GREATER
-    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
-#endif
     public bool AddOrUpdateToLower(long priority, T value)
     {
         var index = GetBucketIndex(priority);
@@ -113,9 +104,6 @@ public class RadixHeapSet<T> : IEnumerable<(long Priority, T Value)>
         return true;
     }
 
-#if NET5_0_OR_GREATER
-    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
-#endif
     public bool AddOrUpdateToHigher(long priority, T value)
     {
         var index = GetBucketIndex(priority);
@@ -143,9 +131,6 @@ public class RadixHeapSet<T> : IEnumerable<(long Priority, T Value)>
         return true;
     }
 
-#if NET5_0_OR_GREATER
-    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
-#endif
     public bool Remove(T value, out long priority)
     {
         if (!_bucketIndexes.Remove(value, out var index)) {
@@ -323,9 +308,6 @@ public class RadixHeapSet<T> : IEnumerable<(long Priority, T Value)>
         return bucket;
     }
 
-#if NET5_0_OR_GREATER
-    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
-#endif
     private int GetBucketIndex(long priority)
     {
         if (priority < MinPriority)

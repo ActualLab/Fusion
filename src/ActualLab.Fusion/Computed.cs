@@ -482,9 +482,6 @@ public abstract partial class Computed : IComputed, IGenericTimeoutHandler
         }
     }
 
-#if NET5_0_OR_GREATER
-    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
-#endif
     protected internal void RenewTimeouts(bool isNew)
     {
         if (ConsistencyState == ConsistencyState.Invalidated)
