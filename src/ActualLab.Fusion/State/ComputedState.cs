@@ -270,7 +270,7 @@ public abstract class ComputedState<T> : ComputedState, IState<T>
         public IUpdateDelayer? UpdateDelayer { get; init; }
         public bool TryComputeSynchronously { get; init; } = DefaultOptions.TryComputeSynchronously;
         public bool FlowExecutionContext { get; init; } = DefaultOptions.FlowExecutionContext;
-        public TimeSpan GracefulDisposeDelay { get; init; } = ComputedDisposePolicy.InvalidationDelay;
+        public TimeSpan GracefulDisposeDelay { get; init; } = ComputedSourceDisposePolicy.InvalidationDelay;
     }
 
     public override Type OutputType => typeof(T);

@@ -4,7 +4,7 @@ namespace ActualLab.Fusion;
 /// Global settings describing how computed values produced by disposed
 /// <see cref="ComputedState"/>-s and compute services (see <see cref="IHasDisposeStatus"/>) behave.
 /// </summary>
-public static class ComputedDisposePolicy
+public static class ComputedSourceDisposePolicy
 {
     // How long the last output of a disposed source stays consistent. It's the default
     // ComputedState's GracefulDisposeDelay, and ComputedGraphPruner invalidates the outputs

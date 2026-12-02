@@ -66,7 +66,7 @@ public sealed class ComputedGraphPruner : WorkerBase
         Metrics.NodeEdgePruneCount.Add(1);
         var batchSize = Settings.BatchSize;
         var interBatchDelay = Settings.InterBatchDelay;
-        var disposedComputedInvalidationDelay = ComputedDisposePolicy.InvalidationDelay;
+        var disposedComputedInvalidationDelay = ComputedSourceDisposePolicy.InvalidationDelay;
 
         using var keyEnumerator = ComputedRegistry.Keys.GetEnumerator();
         var disposedCount = 0L;

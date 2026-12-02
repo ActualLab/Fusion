@@ -271,7 +271,7 @@ public record Options : StateOptions<T>, IComputedStateOptions
     public IUpdateDelayer? UpdateDelayer { get; init; }  // Default: from DI
     public bool TryComputeSynchronously { get; init; }   // Default: true
     public bool FlowExecutionContext { get; init; }      // Default: false
-    public TimeSpan GracefulDisposeDelay { get; init; }  // Default: ComputedDisposePolicy.InvalidationDelay (10 seconds)
+    public TimeSpan GracefulDisposeDelay { get; init; }  // Default: ComputedSourceDisposePolicy.InvalidationDelay (10 seconds)
 }
 ```
 
@@ -280,7 +280,7 @@ public record Options : StateOptions<T>, IComputedStateOptions
 | `UpdateDelayer` | From DI | Controls delay between invalidation and recomputation |
 | `TryComputeSynchronously` | `true` | Try to compute first value synchronously on creation |
 | `FlowExecutionContext` | `false` | Whether to flow `ExecutionContext` to update cycle |
-| `GracefulDisposeDelay` | `ComputedDisposePolicy.InvalidationDelay` (10 seconds) | Extra time for pending operations after `Dispose()`; once it ends, the last value is invalidated |
+| `GracefulDisposeDelay` | `ComputedSourceDisposePolicy.InvalidationDelay` (10 seconds) | Extra time for pending operations after `Dispose()`; once it ends, the last value is invalidated |
 
 ## Update Delayers
 

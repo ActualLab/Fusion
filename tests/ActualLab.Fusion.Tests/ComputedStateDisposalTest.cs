@@ -652,9 +652,9 @@ public class ComputedStateDisposalTest(ITestOutputHelper @out) : SimpleFusionTes
 
     private static Disposable<TimeSpan> SetErrorDelay(TimeSpan errorDelay)
     {
-        var oldErrorDelay = ComputedDisposePolicy.ErrorDelay;
-        ComputedDisposePolicy.ErrorDelay = errorDelay;
-        return Disposable.New(oldErrorDelay, static x => ComputedDisposePolicy.ErrorDelay = x);
+        var oldErrorDelay = ComputedSourceDisposePolicy.ErrorDelay;
+        ComputedSourceDisposePolicy.ErrorDelay = errorDelay;
+        return Disposable.New(oldErrorDelay, static x => ComputedSourceDisposePolicy.ErrorDelay = x);
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]

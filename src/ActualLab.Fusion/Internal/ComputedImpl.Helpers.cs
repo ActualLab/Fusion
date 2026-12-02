@@ -114,13 +114,13 @@ public static partial class ComputedImpl
             ? TaskExt.FromDefaultResult(outputType)
             : computed.GetValuePromise();
 
-    // Recompute of a disposed input never runs its code: it takes ComputedDisposePolicy.ErrorDelay
+    // Recompute of a disposed input never runs its code: it takes ComputedSourceDisposePolicy.ErrorDelay
     // (unless the caller cancels it), and then fails with SourceDisposedException.
     public static async Task<SourceDisposedException> WhenSourceDisposedError(
         ComputedInput input, ILogger log, CancellationToken cancellationToken)
     {
         var requester = Computed.Current;
-        await Task.Delay(ComputedDisposePolicy.ErrorDelay, cancellationToken).ConfigureAwait(false);
+        await Task.Delay(ComputedSourceDisposePolicy.ErrorDelay, cancellationToken).ConfigureAwait(false);
         var error = Errors.SourceDisposed(input);
         if (requester?.Input.IsDisposed != true)
             log.LogWarning(
