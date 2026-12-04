@@ -134,7 +134,7 @@ describe('Fusion-over-RPC glue fixes', () => {
     });
 
     // F6
-    it('excludes stage-3 compute calls from $sys.Reconnect while regular in-flight calls reconcile', async () => {
+    it('reports compute calls that have their result in $sys.Reconnect and keeps them on a same-peer reconnect', async () => {
         const [clientConn1, serverConn1] = createMessageChannelPair();
         const clientPeer = new RpcClientPeer(clientHub, 'ws://test');
         clientPeer.connectWith(clientConn1);
@@ -142,7 +142,7 @@ describe('Fusion-over-RPC glue fixes', () => {
         const serverPeer: RpcServerPeer = server.hub.acceptRpcConnection(serverConn1);
         await delay(10);
 
-        // Stage-3 compute call: result resolved, kept registered.
+        // A compute call that has its result: kept registered until invalidated
         const computeCall = clientPeer.call('CounterService.getCount:2', ['x'], {
             callTypeId: 1,
             outboundCallFactory: (id, m) => new RpcOutboundComputeCall(id, m),
@@ -169,9 +169,10 @@ describe('Fusion-over-RPC glue fixes', () => {
         // if it waited for the handshake before reconciling.
         expect(serverReplies.some(f => f.includes('TooLateToReconnect'))).toBe(false);
         expect(reportedIds()).toContain(hangingCall.callId);
-        expect(reportedIds()).not.toContain(computeCall.callId);
-        // The invalidate-on-reconnect behavior is preserved.
-        expect(computeCall.whenInvalidated.isCompleted).toBe(true);
+        expect(reportedIds()).toContain(computeCall.callId);
+        // The server still knows the call, so the client keeps its result
+        expect(computeCall.whenInvalidated.isCompleted).toBe(false);
+        expect(clientPeer.outboundCalls.get(computeCall.callId)).toBe(computeCall);
 
         clientConn1.close();
         clientConn2.close();

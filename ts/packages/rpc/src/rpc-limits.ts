@@ -38,6 +38,10 @@ export class RpcLimits {
     /** Max time to wait for the server's handshake response after WS opens. */
     handshakeTimeoutMs = 10_000;
 
+    /** Max time to wait for the `$sys.Reconnect` reply. When it's exceeded, the client
+     *  treats every call as unknown to the server, as if the reconciliation failed. */
+    reconnectCallTimeoutMs = 10_000;
+
     /** If a connection lived less than this before dropping, a graceful close
      *  still counts as a failed attempt — the client keeps its growing
      *  `_tryIndex` instead of resetting it, so a crash-looping server sees
@@ -48,9 +52,9 @@ export class RpcLimits {
     /** Max completed inbound calls retained for duplicate-frame dedup
      *  (a resent call id re-sends the computed result instead of
      *  re-executing the handler). Deviation from .NET, which unregisters a
-     *  call once its result is sent: TS clients blind-resend on reconnect,
-     *  so completed calls are retained — bounded by this limit (oldest
-     *  evicted first) to cap memory on long-lived connections. */
+     *  call once its result is sent: a client resends every call when
+     *  `$sys.Reconnect` fails, so completed calls are retained — bounded by
+     *  this limit (oldest evicted first) to cap memory on long-lived connections. */
     completedInboundCallsLimit = 1000;
 
     /** How often each peer's maintenance loop scans outbound calls for

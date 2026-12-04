@@ -34,7 +34,8 @@
 //     $sys-c.Invalidate system call instead (equivalent wire effect).
 //   - RpcOutboundComputeCall.SetError → SetInvalidatedUnsafe — .NET invalidates
 //     the local computed when an error or reroute occurs.  TS resolves
-//     whenInvalidated on disconnect via rejectAll().
+//     whenInvalidated via RpcOutboundCall.onDisconnect (peer stop, or a reconnect
+//     the server doesn't know the call after).
 
 import {
     RpcHub,
@@ -247,6 +248,9 @@ export class FusionHub extends RpcHub {
                         // $sys.Ok after this wrapper returns, so defer past that turn —
                         // a client drops an Invalidate that precedes its result.
                         setTimeout(() => {
+                            // Unregistered even if the send below is dropped (C# ProcessStage2): a client
+                            // that reconnects then gets the call reported as unknown and invalidates it.
+                            peer.inboundCalls.remove(callId);
                             const conn = peer.wireConnection;
                             if (conn !== undefined)
                                 this.systemCallSender.invalidate(

@@ -105,14 +105,25 @@ resulting cancellation-shaped error is **never cached** as a computed value.
 
 ### Reconnection Behavior
 
-On disconnect, compute call replicas are **self-invalidated** rather than re-sent.
-This is because:
+A disconnect doesn't invalidate anything: compute call replicas keep their values, the same way
+the .NET client's do. On reconnect, what happens to each call depends on the server:
 
-- The server's invalidation tracking for that call is lost on disconnect
-- Re-sending would get a duplicate `$sys.Ok` that is ignored
-- Self-invalidation forces a fresh recompute that establishes new invalidation tracking
+- **The same server peer** (the handshake reports the same peer id): the client sends
+  `$sys.Reconnect` with the calls it has and how far each got. A call the server still knows keeps
+  its result, and the server sends its `Invalidate` when it's due, so nothing is recomputed. A call
+  the server doesn't know any more &mdash; e.g. because it was invalidated during the outage &mdash;
+  is invalidated if it has a result, and re-sent otherwise.
+- **A different server peer** (a restarted or another server): every replica that has a result is
+  invalidated, since nothing would invalidate it any more, and every in-flight call is re-sent.
 
-Regular (non-compute) in-flight calls are re-sent transparently on reconnect.
+Regular (non-compute) in-flight calls follow the same rules, so a server that still runs one doesn't
+get it twice. If `$sys.Reconnect` fails or gets no reply within `RpcLimits.reconnectCallTimeoutMs`,
+every call is handled as one the server doesn't know.
+
+Keeping results relies on the server unregistering a compute call once its invalidation is due, so
+that a call invalidated during the outage is reported as unknown. .NET servers do; a TS-hosted
+server (`FusionHub` from `@actuallab/fusion-rpc`) does so since the release that made TS clients keep
+results, so upgrade TS-hosted servers before or together with their TS clients.
 
 
 ## Server-Side Usage
