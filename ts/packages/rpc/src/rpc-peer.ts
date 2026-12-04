@@ -21,6 +21,10 @@
 //     test (50ms), server (250ms), client (1s) with 1.5x growth, max 10s.
 //
 // Ported from .NET:
+//   - Reconnect protocol (OutboundCalls.Reconnect) — see `_reconnect`: outbound
+//     calls survive a disconnect; on reconnect `$sys.Reconnect` reports them by
+//     stage, and only the ones the server doesn't know are resent (or, for a
+//     compute call that has its result, invalidated).
 //   - Handshake exchange — run() sends $sys.Handshake on connect, waits for the
 //     server's response.  RpcServerPeer._onHandshakeReceived() auto-replies.
 //     Like .NET's OnRun() handshake sequence.
@@ -44,10 +48,6 @@
 //     OutboundCalls.Maintain) — background loops that run while connected,
 //     checking timeouts and managing object lifetimes.  TS has simpler keep-alive
 //     timer; no shared/remote object tracking, no call timeout monitoring.
-//   - Reconnect protocol (OutboundCalls.Reconnect) — stage-based call resumption
-//     after reconnection.  TS uses transparent reconnect: outbound calls survive
-//     disconnect, are re-sent on reconnect (stage-3 compute calls self-invalidate
-//     on peer change instead of being re-sent).
 //   - peerChangedToken / CancellationTokenSource — .NET threads a cancellation
 //     token through all inbound calls that gets cancelled when the remote peer
 //     changes identity.  TS clears the inbound tracker on peer change;
@@ -98,6 +98,7 @@ import {
     RpcInboundCall,
     RpcInboundCallTracker,
 } from './rpc-call-tracker.js';
+import { RpcCallStage } from './rpc-call-stage.js';
 import { RpcSystemCalls, type RpcMessage } from './rpc-message.js';
 import { deserializeMessage } from './rpc-serialization.js';
 import type { RpcHub } from './rpc-hub.js';
@@ -120,6 +121,12 @@ import {
 // setTimeouts but the slack is fine — we want a yield, not zero latency.
 function yieldToEventLoop(): Promise<void> {
     return new Promise<void>(resolve => setTimeout(resolve, 0));
+}
+
+// The `$sys.Reconnect` outcome: the calls the server reported as known. A call that
+// wasn't reported, or that the server doesn't know, is handled as unknown.
+interface RpcReconciliation {
+    knownIds: Set<number>;
 }
 
 /** WebSocket close code sent by the server when the client's wire format is unsupported. */
@@ -896,6 +903,9 @@ export class RpcClientPeer extends RpcPeer {
      *  the connection attempt. Initialized from `hub.limits` at construction;
      *  set directly to override on a single peer. */
     handshakeTimeoutMs: number;
+    /** Max time to wait for the `$sys.Reconnect` reply - see `RpcLimits.reconnectCallTimeoutMs`.
+     *  Initialized from `hub.limits` at construction; set directly to override on a single peer. */
+    reconnectCallTimeoutMs: number;
     /** A connection that lived less than this before dropping does NOT reset
      *  `_tryIndex`, so a crash-looping server sees growing reconnect delays.
      *  Initialized from `hub.limits` at construction; override per peer. */
@@ -936,6 +946,7 @@ export class RpcClientPeer extends RpcPeer {
         super(hub, url);
         this.connectTimeoutMs = hub.limits.connectTimeoutMs;
         this.handshakeTimeoutMs = hub.limits.handshakeTimeoutMs;
+        this.reconnectCallTimeoutMs = hub.limits.reconnectCallTimeoutMs;
         this.prematureDisconnectTimeoutMs = hub.limits.prematureDisconnectTimeoutMs;
         this.clientId = guidToBase64Url(this.id);
         const resolver = RpcWireFormatResolver.Default;
@@ -947,8 +958,8 @@ export class RpcClientPeer extends RpcPeer {
     /** One-shot connection for tests — no reconnection loop, no handshake.
      *  @param conn Rpc connection
      *  @param isPeerChanged Whether to treat this as a peer-identity change
-     *  (default `true` — no handshake was exchanged, so stage-3 compute calls
-     *  self-invalidate and remote/shared objects are disposed). Pass `false`
+     *  (default `true` — no handshake was exchanged, so compute calls that have
+     *  their result are invalidated and remote/shared objects are disposed). Pass `false`
      *  to simulate a same-peer reconnect in tests. */
     connectWith(conn: RpcConnection, isPeerChanged = true): void {
         const sentCalls = this.outboundCalls.getSentCalls();
@@ -971,9 +982,12 @@ export class RpcClientPeer extends RpcPeer {
             this.nextOwnHandshakeIndex());
         this._isConnected = true;
         this.connectionStateChanged.trigger(RpcConnectionState.Connected);
+        // Like the run loop's: a reconcile in flight ends when this connection does
+        const closedController = new AbortController();
+        conn.closed.add(() => closedController.abort());
         if (whenHandshake === undefined) {
             // Peer change: the resend is blind, so it needs no remote index.
-            void this._reconnect(sentCalls, true);
+            void this._reconnect(sentCalls, true, closedController.signal);
             return;
         }
 
@@ -987,7 +1001,7 @@ export class RpcClientPeer extends RpcPeer {
         conn.closed.add(() => whenClosed.resolve());
         void Promise.race([whenHandshake, whenClosed]).then(() => {
             this._pendingHandshake = undefined;
-            return this._reconnect(sentCalls, false);
+            return this._reconnect(sentCalls, false, closedController.signal);
         });
     }
 
@@ -1269,21 +1283,15 @@ export class RpcClientPeer extends RpcPeer {
      * connection are deliberately NOT passed in — `AllowReconnect`/`AllowResend`
      * don't apply to them, and entering `Connected` already sends them.
      *
-     * On peer change (different server hubId) or with binary wire format —
-     * we blind-resend every eligible call.
-     *
-     * On a same-peer reconnect with JSON transport, first call
-     * `$sys.Reconnect` to ask the server which call IDs it no longer
-     * recognizes (e.g. inbound tracker was cleared, or the call never
-     * reached the server). Only those get resent; the rest stay in the
-     * tracker awaiting their $sys.Ok. This prevents duplicate server-side
-     * invocation of in-flight streaming calls on every transient
-     * reconnect — mirrors .NET `RpcOutboundCallTracker.Reconnect` at
-     * src/ActualLab.Rpc/Infrastructure/RpcCallTrackers.cs:209-279.
-     *
-     * Stage-3 compute calls (result already resolved, awaiting invalidation)
-     * are always self-invalidated — TS doesn't track compute-call stages
-     * across reconnect, so the safest behavior is to force a fresh compute.
+     * On a same-peer reconnect, `$sys.Reconnect` first asks the server which
+     * of them it no longer knows; only those are handled below, the rest are
+     * left to the server: it resends a missing result, and keeps tracking the
+     * invalidation of a compute call the client already has the result for.
+     * On a peer change, or when that reconciliation fails, every call is
+     * handled as unknown: an in-flight call is resent, and a compute call
+     * that has its result is invalidated, since nothing will invalidate it
+     * any more. Mirrors .NET `RpcOutboundCallTracker.Reconnect` +
+     * `RpcOutboundComputeCall.GetReconnectStage`.
      */
     private async _reconnect(
         sentCalls: RpcOutboundCall[],
@@ -1291,6 +1299,8 @@ export class RpcClientPeer extends RpcPeer {
         closedSignal?: AbortSignal
     ): Promise<void> {
         if (this._connection === undefined) return;
+
+        const isClosed = (): boolean => closedSignal?.aborted === true || !this._isConnected;
 
         // Handle remote and shared objects on reconnect.
         // On peer change, the remote server is gone — both remote objects
@@ -1334,40 +1344,36 @@ export class RpcClientPeer extends RpcPeer {
             call.sentAt = monotonicClock.nowMs();
         }
 
-        // Reconcile with the server on same-peer reconnects. On peer change
-        // we skip the round-trip (the new peer knows nothing) and blind-resend.
-        //
-        // Wire format: the `completedStages` dict uses plain JS-object shape
-        // with string keys and base64-encoded `Uint8Array` values. This is
-        // JSON-compatible with .NET's `System.Text.Json` serialization of
-        // `Dictionary<int, byte[]>` and also works for TS-to-TS msgpack
-        // (serializes as map<str, str>). Full .NET-msgpack interop for
-        // $sys.Reconnect — which uses `map<int, bin>` — is a future
-        // enhancement; the JSON path covers ActualChat's primary use case.
-        let unknownIds: Set<number> | null = null;
-        let isReconciled = false;
+        // Reconcile with the server on same-peer reconnects (the wire shape of
+        // `$sys.Reconnect` is described in `_reconcileReconnect`). On peer change
+        // we skip the round-trip: the new peer knows nothing, so every call is unknown to it.
+        let reconciliation: RpcReconciliation | null = null;
         if (!isPeerChanged && eligible.length > 0) {
-            unknownIds = await this._reconcileReconnect(eligible, closedSignal);
-            isReconciled = unknownIds !== null;
+            reconciliation = await this._reconcileReconnect(eligible, closedSignal);
+            // Disconnected meanwhile: the calls wait for the next reconnect, like .NET's
+            // Resend, which starts with ThrowIfCancellationRequested on the reader token
+            if (isClosed())
+                return;
         }
+        const isReconciled = reconciliation !== null;
 
         // Yield-batched resend. Eligible can be hundreds after a long
         // disconnect; chunking prevents a sync spike on the main thread.
         const YIELD_BATCH = 20;
         let resentSinceYield = 0;
         for (const call of eligible) {
-            if (!call.removeOnOk && call.result.isCompleted) {
-                // Stage-3 compute call: always self-invalidate to force a
-                // fresh recompute — TS has no cross-reconnect compute-state
-                // tracking (unlike .NET's Reliable reconnection).
-                call.onDisconnect();
-                this.outboundCalls.remove(call.callId);
+            if (reconciliation?.knownIds.has(call.callId) === true) {
+                // The server knows the call: it sends the result or the invalidation itself
                 continue;
             }
-            if (unknownIds !== null && !unknownIds.has(call.callId)) {
-                // Server reports this call is still in flight on its side —
-                // skip the resend. The pending result promise continues to
-                // await the original call's $sys.Ok.
+            if (call.completedStage & RpcCallStage.Unregistered) {
+                // Completed or invalidated while $sys.Reconnect was in flight
+                continue;
+            }
+            if (!call.removeOnOk && call.result.isCompleted) {
+                // A compute call with a result nobody tracks the invalidation of any more
+                call.onDisconnect();
+                this.outboundCalls.remove(call.callId);
                 continue;
             }
             if (!(call.remoteExecutionMode & 4)) {
@@ -1390,15 +1396,17 @@ export class RpcClientPeer extends RpcPeer {
             if (resentSinceYield >= YIELD_BATCH) {
                 resentSinceYield = 0;
                 await yieldToEventLoop();
+                if (isClosed())
+                    return;
             }
         }
     }
 
     /**
      * Ask the server which call IDs in `eligible` it no longer recognizes
-     * via `$sys.Reconnect:3`. Returns the set of call IDs that need to be
-     * resent, or `null` if the reconciliation failed: the caller then
-     * resends everything that allows it.
+     * via `$sys.Reconnect:3`. Returns the IDs it reported and the server knows,
+     * or `null` if the reconciliation failed or timed out: the caller then
+     * handles every call as unknown.
      *
      * Wire format of the `completedStages` argument is chosen per wire format:
      *   - JSON (json5np): plain object `{"<stage>": "<base64-of-bytes>"}` —
@@ -1408,7 +1416,11 @@ export class RpcClientPeer extends RpcPeer {
      *     native msgpack `map<int, bin>`, matching .NET MessagePack-CSharp's
      *     default for `Dictionary<int, byte[]>`.
      */
-    private async _reconcileReconnect(eligible: RpcOutboundCall[], closedSignal?: AbortSignal): Promise<Set<number> | null> {
+    private async _reconcileReconnect(
+        eligible: RpcOutboundCall[],
+        closedSignal?: AbortSignal,
+    ): Promise<RpcReconciliation | null> {
+        let reconnectCall: RpcOutboundCall | undefined;
         try {
             // Group by completedStage, sort IDs, compress per-stage.
             const byStage = new Map<number, number[]>();
@@ -1444,7 +1456,7 @@ export class RpcClientPeer extends RpcPeer {
             // the remote handshake we just received), not ours — this
             // matches .NET's protocol, where the server validates
             // `ownHandshake.Index == handshakeIndex`.
-            const reconnectCall = this.call(
+            reconnectCall = this.call(
                 RpcSystemCalls.reconnect,
                 [this._remoteHandshakeIndex, stagesArg],
                 {
@@ -1452,12 +1464,22 @@ export class RpcClientPeer extends RpcPeer {
                     signal: closedSignal,
                 },
             );
-            const result = await reconnectCall.result;
+            const result = await withTimeout(reconnectCall.result.promise, this.reconnectCallTimeoutMs);
             const bytes = _toBytes(result);
             if (bytes === null) return null;
-            return new Set(IncreasingSeqCompressor.deserialize(bytes));
+
+            const unknownIds = new Set(IncreasingSeqCompressor.deserialize(bytes));
+            const knownIds = new Set<number>();
+            for (const ids of byStage.values())
+                for (const id of ids)
+                    if (!unknownIds.has(id))
+                        knownIds.add(id);
+            return { knownIds };
         } catch {
-            // Reconciliation failed — resend everything.
+            // Reconciliation failed or timed out — every call is handled as unknown.
+            // A late reply must not resolve anything, so the call is dropped.
+            if (reconnectCall !== undefined)
+                this.outboundCalls.remove(reconnectCall.callId);
             return null;
         }
     }

@@ -14,6 +14,7 @@ import {
     RpcClientPeer,
     RpcError,
     RpcRefBuilder,
+    RpcSystemCalls,
     defineRpcService,
     type RpcConnectionState,
     type WebSocketLike,
@@ -57,6 +58,7 @@ interface IReconnectMatrixTester {
   Compute(callKey: number, delay: number, invalidationDelay: number): Promise<number>;
   GetComputeInvocationCount(callKey: number): Promise<number>;
   GetInvalidationCount(callKey: number): Promise<number>;
+  Invalidate(callKey: number): Promise<boolean>;
 }
 interface IReconnectMatrixRpcTester {
   Rpc(callKey: number, delay: number): Promise<number>;
@@ -67,6 +69,7 @@ const MatrixComputeDef = defineComputeService('IReconnectMatrixTester', {
     Compute: { args: [0, 0, 0] },
     GetComputeInvocationCount: { args: [0], callTypeId: 0 },
     GetInvalidationCount: { args: [0], callTypeId: 0 },
+    Invalidate: { args: [0], callTypeId: 0 },
 });
 const MatrixRpcDef = defineRpcService('IReconnectMatrixRpcTester', {
     Rpc: { args: [0, 0] },
@@ -78,7 +81,57 @@ const MatrixRpcDef = defineRpcService('IReconnectMatrixRpcTester', {
 // ---------------------------------------------------------------------------
 
 function assert(condition: boolean, label: string): void {
-    if (!condition) throw new Error(`Assertion failed: ${label}`);
+    if (condition)
+        return;
+
+    if (rpcTrace.length !== 0)
+        console.error(`RPC trace:\n  ${rpcTrace.join('\n  ')}`);
+    throw new Error(`Assertion failed: ${label}`);
+}
+
+// What the peer sent and received, printed when an assertion fails.
+const rpcTrace: string[] = [];
+
+function traceRpc(hub: FusionHub, peer: RpcClientPeer): void {
+    const startedAt = performance.now();
+    const add = (line: string): void => {
+        rpcTrace.push(`${(performance.now() - startedAt).toFixed(0).padStart(5)}ms ${line}`);
+    };
+    const handler = hub.systemCallHandler;
+    const handle = handler.handle.bind(handler);
+    handler.handle = (message, args, p) => {
+        add(`<- ${message.Method}#${message.RelatedId ?? 0} ${formatArgs(args)}`);
+        handle(message, args, p);
+    };
+    const sender = hub.systemCallSender;
+    const cancel = sender.cancel.bind(sender);
+    sender.cancel = (conn, wireFormat, relatedId) => {
+        add(`-> ${RpcSystemCalls.cancel}#${relatedId}`);
+        cancel(conn, wireFormat, relatedId);
+    };
+    const call = peer.call.bind(peer);
+    peer.call = (method, args, options) => {
+        const outboundCall = call(method, args, options);
+        add(`-> ${method}#${outboundCall.callId} ${formatArgs(args ?? [])}`);
+        return outboundCall;
+    };
+    peer.connectionStateChanged.add(state => {
+        const calls = [...peer.outboundCalls.values()]
+            .map(c => `#${c.callId}:${c.method}@${c.completedStage}`)
+            .join(', ');
+        add(`state=${state} calls=[${calls}]`);
+    });
+}
+
+function formatArgs(args: unknown[]): string {
+    return JSON.stringify(args, (_, value: unknown): unknown => {
+        if (value instanceof Uint8Array)
+            return `bin[${[...value].join(',')}]`;
+        if (value instanceof Map)
+            return Object.fromEntries(value as Map<unknown, unknown>);
+
+        return value;
+    });
 }
 
 function timeout(ms: number, label: string): Promise<never> {
@@ -391,22 +444,18 @@ async function testAutoReconnect(hub: FusionHub, peer: RpcClientPeer): Promise<v
     await Promise.race([reconnectPromise, timeout(10_000, 'Auto-reconnection timeout')]);
     await delay(200); // Wait for handshake exchange to complete
 
-    // 5. Verify the captured computed was invalidated on reconnect
-    //    (invalidateAll() during reconnect resolves whenInvalidated, triggering invalidation)
-    await Promise.race([
-        captured.whenInvalidated(),
-        timeout(1_000, 'Expected captured computed to be invalidated on reconnect'),
-    ]);
+    // 5. A reconnect to the same server keeps the computed: the server still tracks its invalidation
+    assert(captured.isConsistent, 'Computed should stay consistent across a same-server reconnect');
 
     // 6. Verify basic RPC calls work after reconnection
     const addResult = await basicSvc.Add(10, 20);
     assert(addResult === 30, `Add(10,20) after reconnect expected 30, got ${addResult}`);
 
-    // 7. Re-fetch counter value — should still be 100
+    // 7. Re-fetch counter value — the same computed, no recompute
     const captured2 = await Computed.capture(() => svc.GetCounter('reconnKey'));
-    assert(captured2.value === 100, `GetCounter after reconnect expected 100, got ${captured2.value}`);
+    assert(captured2 === captured, 'GetCounter after reconnect should return the computed it had before');
 
-    // 8. Verify compute invalidation still works after reconnection
+    // 8. Verify the server's invalidation still reaches it after reconnection
     await svc.Increment('reconnKey');
     await Promise.race([
         captured2.whenInvalidated(),
@@ -638,6 +687,7 @@ async function testServerRestart(hub: FusionHub, peer: RpcClientPeer): Promise<v
 
 async function testReconnectMatrix(hub: FusionHub, peer: RpcClientPeer, cell: string): Promise<void> {
     const callKey = 1;
+    traceRpc(hub, peer);
     switch (cell) {
     case 'F1': await runF1(hub, peer, callKey); break;
     case 'F2': await runF2(hub, peer, callKey); break;
@@ -712,17 +762,20 @@ async function runF2(hub: FusionHub, peer: RpcClientPeer, callKey: number): Prom
 }
 
 // F3: DC@stage 1 → server reaches S-ResultReady during outage → RC.
+// The server invalidates only on an explicit Invalidate call (invalidationDelay -1): with a timer,
+// a slow reconnect let the invalidation land before the capture, which then recomputed.
 async function runF3(hub: FusionHub, peer: RpcClientPeer, callKey: number): Promise<void> {
     const svc = hub.addClient<IReconnectMatrixTester>(peer, MatrixComputeDef);
-    const task = svc.Compute(callKey, 200, 400);
+    const task = svc.Compute(callKey, 200, -1);
     await delay(50);
     await disconnectAndAwaitReconnect(peer, 300);
 
     const result = await Promise.race([task, timeout(5_000, 'Compute timeout')]);
     assert(result === callKey, `F3 result ${result} !== ${callKey}`);
 
-    const computed = await Computed.capture(() => svc.Compute(callKey, 200, 400));
+    const computed = await Computed.capture(() => svc.Compute(callKey, 200, -1));
     assert(computed.isConsistent, 'F3 captured computed should be consistent');
+    assert(await svc.Invalidate(callKey), 'F3 server should know the computed to invalidate');
     await Promise.race([
         computed.whenInvalidated(),
         timeout(5_000, 'F3 invalidation timeout'),
@@ -749,17 +802,21 @@ async function runF4(hub: FusionHub, peer: RpcClientPeer, callKey: number): Prom
 }
 
 // F5: DC@stage 2 (result received) → RC; server still S-ResultReady.
+// The server invalidates only on an explicit Invalidate call (invalidationDelay -1), see F3.
+// The computed survives the reconnect, so the invalidation must come from the server.
 async function runF5(hub: FusionHub, peer: RpcClientPeer, callKey: number): Promise<void> {
     const svc = hub.addClient<IReconnectMatrixTester>(peer, MatrixComputeDef);
     const result = await Promise.race([
-        svc.Compute(callKey, 200, 400),
+        svc.Compute(callKey, 200, -1),
         timeout(5_000, 'Compute timeout'),
     ]);
     assert(result === callKey, `F5 result ${result} !== ${callKey}`);
-    const computed = await Computed.capture(() => svc.Compute(callKey, 200, 400));
+    const computed = await Computed.capture(() => svc.Compute(callKey, 200, -1));
     assert(computed.isConsistent, 'F5 captured computed should be consistent');
 
     await disconnectAndAwaitReconnect(peer, 100);
+    assert(computed.isConsistent, 'F5 computed should stay consistent across the reconnect');
+    assert(await svc.Invalidate(callKey), 'F5 server should know the computed to invalidate');
 
     await Promise.race([
         computed.whenInvalidated(),
@@ -784,6 +841,7 @@ async function runF6(hub: FusionHub, peer: RpcClientPeer, callKey: number): Prom
         computed.whenInvalidated(),
         timeout(5_000, 'F6 invalidation timeout'),
     ]);
+    await assertCompute(svc, callKey, 1);
 }
 
 // R1: DC@stage 0 (peer disconnected first) → RC@stage 1.

@@ -12,8 +12,11 @@ import {
     RpcHub,
     RpcClientPeer,
     RpcClientPeerReconnectDelayer,
+    RpcCallStage,
     RpcInboundCall,
     RpcInboundCallTracker,
+    RpcOutboundCall,
+    RpcOutboundCallTracker,
     RpcStream,
     RpcWebSocketConnection,
     RpcMessageChannelConnection,
@@ -216,6 +219,49 @@ describe('RPC peer audit fixes (R5, R8, R9, R13, R16)', () => {
 
         expect(tracker.get(1)).toBeUndefined(); // oldest completed call is evicted
         expect(tracker.get(2)).toBeDefined();
+        expect(tracker.get(3)).toBeDefined();
+        expect(tracker.size).toBe(2);
+    });
+
+    it('calls dropped by rejectAll, invalidateAll or clear are marked Unregistered', () => {
+        const tracker = new RpcOutboundCallTracker();
+        const calls = [1, 2, 3].map(id => new RpcOutboundCall(id, 'm'));
+        for (const call of calls) {
+            tracker.register(call);
+            call.result.promise.catch(() => undefined);
+        }
+        tracker.rejectAll(new Error('stop'));
+        expect(calls.every(c => (c.completedStage & RpcCallStage.Unregistered) !== 0)).toBe(true);
+
+        const computeLike = Object.assign(new RpcOutboundCall(4, 'm'), { removeOnOk: false });
+        computeLike.result.resolve(0);
+        tracker.register(computeLike);
+        tracker.rejectAll(new Error('stop')); // Keeps a call awaiting invalidation
+        expect(computeLike.completedStage & RpcCallStage.Unregistered).toBe(0);
+        tracker.invalidateAll();
+        expect(computeLike.completedStage & RpcCallStage.Unregistered).not.toBe(0);
+
+        const cleared = new RpcOutboundCall(5, 'm');
+        tracker.register(cleared);
+        tracker.clear();
+        expect(cleared.completedStage & RpcCallStage.Unregistered).not.toBe(0);
+    });
+
+    it('R9: a removed completed call no longer counts toward the completed-calls limit', () => {
+        const tracker = new RpcInboundCallTracker();
+        tracker.completedCallsLimit = 2;
+        const complete = (id: number): void => {
+            const call = new RpcInboundCall(id, 'm', []);
+            tracker.getOrRegister(call);
+            call.setResult(() => { /* no-op resend */ });
+            tracker.markCompleted(call);
+        };
+        complete(1);
+        complete(2);
+        tracker.remove(2); // E.g. an inbound compute call unregistered on invalidation
+        complete(3);
+
+        expect(tracker.get(1)).toBeDefined();
         expect(tracker.get(3)).toBeDefined();
         expect(tracker.size).toBe(2);
     });

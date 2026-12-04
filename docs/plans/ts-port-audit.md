@@ -882,6 +882,7 @@ Confidence: confirmed (absent in TS).
 ### F6. Every reconnect (including transient same-peer) invalidates all stage-3 compute calls — refetch storm
 
 Status: **closed** — fixed 2026-07-15 (batch fusionrpc3; completed compute calls are excluded from `$sys.Reconnect` reporting; invalidate-on-reconnect stays as the documented simplification, full stage-based keep-alive remains a possible follow-up).
+Superseded 2026-12-03: the "Alternative" below is implemented - completed compute calls are reported in `$sys.Reconnect` again, and only the ones the server doesn't know (or all of them, on a peer change) are invalidated, as in C#.
 
 Confidence: confirmed (deliberate, test-codified deviation — but with a wasteful protocol interaction).
 

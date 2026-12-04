@@ -70,8 +70,9 @@ refreshes itself whenever the server-side data changes.
    `@computeMethod` and `ComputedState<T>` — and React re-renders.
 
 An `Invalidate` that arrives *before* the result retries the call transparently (up to 3 attempts
-while connected). On disconnect, compute replicas self-invalidate instead of being re-sent, since
-the server's tracking for them is gone; regular in-flight calls are re-sent as usual.
+while connected). A reconnect to the same server keeps the replicas: the server still tracks their
+invalidation. A reconnect to a different (e.g. restarted) server invalidates them, and in-flight
+calls are re-sent.
 
 ## API surface
 

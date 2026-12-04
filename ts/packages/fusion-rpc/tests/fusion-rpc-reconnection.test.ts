@@ -88,7 +88,7 @@ describe('Fusion RPC Reconnection', () => {
         clientHub.close();
     });
 
-    it('should NOT invalidate stage-3 compute calls on disconnect', async () => {
+    it('should NOT invalidate compute calls that have their result on disconnect', async () => {
         const [clientConn, serverConn] = createMessageChannelPair();
 
         const clientPeer = new RpcClientPeer(clientHub, 'ws://test');
@@ -111,14 +111,14 @@ describe('Fusion RPC Reconnection', () => {
         const result = await outboundCall.result.promise;
         expect(result).toBe(0);
 
-        // Disconnect — stage-3 compute call should survive
+        // Disconnect — compute call with a result should survive
         clientConn.close();
         await delay(10);
 
         expect(outboundCall.whenInvalidated.isCompleted).toBe(false);
     });
 
-    it('should invalidate stage-3 compute calls on reconnect', async () => {
+    it('should invalidate compute calls that have their result on reconnect to a different peer', async () => {
         const [clientConn1, serverConn1] = createMessageChannelPair();
 
         const clientPeer = new RpcClientPeer(clientHub, 'ws://test');
@@ -141,12 +141,12 @@ describe('Fusion RPC Reconnection', () => {
         const result = await outboundCall.result.promise;
         expect(result).toBe(0);
 
-        // Disconnect — stage-3 compute call survives
+        // Disconnect — compute call with a result survives
         clientConn1.close();
         await delay(10);
         expect(outboundCall.whenInvalidated.isCompleted).toBe(false);
 
-        // Reconnect — triggers invalidation
+        // Reconnect to a new server peer — triggers invalidation
         const [clientConn2, serverConn2] = createMessageChannelPair();
         clientPeer.connectWith(clientConn2);
         serverHubA.acceptRpcConnection(serverConn2);
@@ -155,7 +155,7 @@ describe('Fusion RPC Reconnection', () => {
         expect(outboundCall.whenInvalidated.isCompleted).toBe(true);
     });
 
-    it('should invalidate stage-3 compute calls on peer stop', async () => {
+    it('should invalidate compute calls that have their result on peer stop', async () => {
         const [clientConn, serverConn] = createMessageChannelPair();
 
         const clientPeer = new RpcClientPeer(clientHub, 'ws://test');
@@ -204,7 +204,7 @@ describe('Fusion RPC Reconnection', () => {
         const resultA = await callA.result.promise;
         expect(resultA).toBe(0);
 
-        // Disconnect from A — stage-3 compute call survives
+        // Disconnect from A — compute call with a result survives
         clientConnA.close();
         await delay(10);
         expect(callA.whenInvalidated.isCompleted).toBe(false);
@@ -217,7 +217,7 @@ describe('Fusion RPC Reconnection', () => {
         const sB = new MutableState(999);
         storeB.set('x', sB);
 
-        // Connect to server B — invalidates stage-3 compute calls from A
+        // Connect to server B — invalidates compute calls that have their result from A
         const [clientConnB, serverConnB] = createMessageChannelPair();
         clientPeer.connectWith(clientConnB);
         serverHubB.acceptRpcConnection(serverConnB);
@@ -336,7 +336,7 @@ describe('Fusion RPC Reconnection', () => {
         const v1 = await call1.result.promise;
         expect(v1).toBe(0);
 
-        // Disconnect — stage-3 compute call survives
+        // Disconnect — compute call with a result survives
         clientConn1.close();
         await delay(10);
         expect(call1.whenInvalidated.isCompleted).toBe(false);
@@ -414,7 +414,7 @@ describe('Fusion RPC Reconnection', () => {
         await delay(10);
         expect(captured.isConsistent).toBe(true);
 
-        // Reconnect — triggers invalidation
+        // Reconnect to a new server peer — triggers invalidation
         const [clientConn2, serverConn2] = createMessageChannelPair();
         clientPeer.connectWith(clientConn2);
         serverHubA.acceptRpcConnection(serverConn2);

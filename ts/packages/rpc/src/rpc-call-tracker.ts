@@ -27,13 +27,6 @@
 //   between RpcOutboundCallTracker.HandleDisconnect, a per-outage watcher that owns
 //   ConnectTimeout, and Maintain, which owns RunTimeout while connected; TS runs both
 //   rules from one timer.)
-//   - CompletedStage / RpcCallStage — supports Reliable call type's stage-based
-//     reconnection protocol where the server tells the client which stage each
-//     call reached, avoiding re-execution of completed stages.  TS replays entire
-//     calls on reconnect (simpler, adequate for browser client).
-//   - Reconnect() protocol — outbound tracker sends $sys.Reconnect with compressed
-//     call IDs grouped by stage; server responds with "unknown" IDs that need
-//     re-sending.  Not ported; TS uses full replay.
 //   - Abort()'s final-error latch — .NET latches the error before its (single) sweep, so a
 //     call registered afterwards is completed by Register rather than left pending. TS does a
 //     single-pass rejectAll() without the latch; the exposure is much smaller, since close()
@@ -108,13 +101,17 @@ export class RpcOutboundCall {
      * src/ActualLab.Rpc/Infrastructure/RpcOutboundCall.cs.
      */
     getReconnectStage(isPeerChanged: boolean): number | null {
+        if (this.completedStage & RpcCallStage.Unregistered)
+            return null;
+
         const mode = this.remoteExecutionMode;
         if (!(mode & RpcRemoteExecutionMode.AllowReconnect)) return null;
         if (isPeerChanged && !(mode & RpcRemoteExecutionMode.AllowResend)) return null;
         return this.completedStage;
     }
 
-    /** Called when the connection is lost. Subclasses can override to resolve invalidation promises. */
+    /** Called when the call is dropped without a result to wait for: it's rejected, timed out or cancelled,
+     *  or it's a compute call that gets no invalidation any more. Compute calls resolve `whenInvalidated` here. */
     onDisconnect(): void {
         // no-op by default
     }
@@ -170,28 +167,32 @@ export class RpcOutboundCallTracker {
     }
 
     /** Reject all pending calls with the given error.
-     *  Stage-3 compute calls (result resolved, awaiting invalidation) are kept in the tracker. */
+     *  Compute calls that have their result (awaiting invalidation) are kept in the tracker. */
     rejectAll(error: Error): void {
         for (const [id, call] of this._calls) {
             if (!call.removeOnOk && call.result.isCompleted) {
-                // Stage-3 compute call — keep it for later invalidation on reconnect/stop
+                // A compute call awaiting invalidation - close() invalidates it via invalidateAll
                 continue;
             }
             call.result.reject(error);
             call.onDisconnect();
             this._calls.delete(id);
+            call.completedStage |= RpcCallStage.Unregistered;
         }
     }
 
-    /** Invalidate all remaining stage-3 calls (on reconnect or peer stop). */
+    /** Invalidate all remaining calls awaiting invalidation (on peer stop). */
     invalidateAll(): void {
         for (const call of this._calls.values()) {
             call.onDisconnect();
+            call.completedStage |= RpcCallStage.Unregistered;
         }
         this._calls.clear();
     }
 
     clear(): void {
+        for (const call of this._calls.values())
+            call.completedStage |= RpcCallStage.Unregistered;
         this._calls.clear();
     }
 }
@@ -248,7 +249,7 @@ export class RpcInboundCall {
 /** Manages inbound calls by their RelatedId. */
 export class RpcInboundCallTracker {
     private _calls = new Map<number, RpcInboundCall>();
-    private _completedIds: number[] = [];
+    private _completedIds = new Set<number>(); // In completion order
 
     /** Cap on retained completed calls — see `RpcLimits.completedInboundCallsLimit`. */
     completedCallsLimit = 1000;
@@ -274,16 +275,19 @@ export class RpcInboundCallTracker {
 
     // Keeps the completed `call` registered for duplicate-frame dedup, evicting
     // the oldest completed calls beyond `completedCallsLimit`. Deviation from
-    // .NET (which unregisters a call once its result is sent): TS peers
-    // blind-resend after reconnect, so a completed call must stay resolvable
-    // to avoid re-executing the handler — but only within a bounded window.
+    // .NET (which unregisters a call once its result is sent): a client resends
+    // every call when `$sys.Reconnect` fails, so a completed call must stay
+    // resolvable to avoid re-executing the handler — but only within a bounded window.
     markCompleted(call: RpcInboundCall): void {
         if (this._calls.get(call.callId) !== call)
             return;
 
-        this._completedIds.push(call.callId);
-        while (this._completedIds.length > this.completedCallsLimit) {
-            const id = this._completedIds.shift()!;
+        this._completedIds.add(call.callId);
+        for (const id of this._completedIds) {
+            if (this._completedIds.size <= this.completedCallsLimit)
+                break;
+
+            this._completedIds.delete(id);
             this._calls.delete(id);
         }
     }
@@ -294,12 +298,15 @@ export class RpcInboundCallTracker {
 
     remove(callId: number): RpcInboundCall | undefined {
         const call = this._calls.get(callId);
-        if (call !== undefined) this._calls.delete(callId);
+        if (call !== undefined) {
+            this._calls.delete(callId);
+            this._completedIds.delete(callId);
+        }
         return call;
     }
 
     clear(): void {
         this._calls.clear();
-        this._completedIds.length = 0;
+        this._completedIds.clear();
     }
 }

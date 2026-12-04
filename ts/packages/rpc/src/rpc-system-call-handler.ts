@@ -67,10 +67,10 @@ export class RpcSystemCallHandler {
             // at src/ActualLab.Rpc/Infrastructure/RpcSystemCalls.cs:51-85.
             //
             // Validates `handshakeIndex` against this peer's own handshake
-            // (stale generation → TooLateToReconnect error). Does not perform
-            // per-stage re-processing of compute calls (TS has no compute-
-            // invalidation tracking on the inbound side); a known call id is
-            // re-sent its result if already computed, else reported "unknown".
+            // (stale generation → TooLateToReconnect error). A known call at
+            // stage 0 gets its result re-sent if already computed; a known
+            // compute call at stage 1 needs nothing, since its invalidation is
+            // sent over whatever connection is current when it's due.
             this._handleReconnect(relatedId, args, peer);
             break;
         }
@@ -293,42 +293,81 @@ export class RpcSystemCallHandler {
 
         // args[1]: completedStagesData — shape depends on wire format.
         //    JSON:    { [stage: string]: base64-string }
-        //    msgpack: Map-like with int keys and Uint8Array values (unsupported in TS).
-        let unknownIds: number[] = [];
+        //    msgpack: { [stage]: Uint8Array } (or a Map with the same content)
+        // Anything this can't read fails the call rather than reporting the calls as known:
+        // the client then treats every call as unknown, while "known" would leave it
+        // with results the server may have invalidated already.
+        let unknownIds: number[];
         try {
             const stagesRaw = args[1];
-            if (stagesRaw && typeof stagesRaw === 'object' && !Array.isArray(stagesRaw)) {
-                const unknownSet = new Set<number>();
-                for (const [stageKey, rawValue] of Object.entries(stagesRaw as Record<string, unknown>)) {
-                    const bytes = _toBytes(rawValue);
-                    if (bytes === null) continue;
-                    const completedStage = parseInt(stageKey, 10) || 0;
-                    const callIds = IncreasingSeqCompressor.deserialize(bytes);
-                    for (const callId of callIds) {
-                        const call = peer.inboundCalls.get(callId);
-                        if (call === undefined)
-                            unknownSet.add(callId);
-                        else if (completedStage < 1)
-                            // Known call the client has no result for — re-send it
-                            // if already computed (an in-flight call sends on
-                            // completion). At stage >= 1 the client already has
-                            // the result, so nothing is re-sent. Mirrors C#
-                            // RpcInboundCall.TryReprocess.
-                            call.resendResult();
-                    }
+            const entries = stagesRaw instanceof Map
+                ? [...(stagesRaw as Map<unknown, unknown>).entries()]
+                : isPlainObject(stagesRaw)
+                    ? Object.entries(stagesRaw)
+                    : undefined;
+            if (entries === undefined)
+                throw new Error(`invalid completed stages: ${describeValue(stagesRaw)}`);
+
+            const unknownSet = new Set<number>();
+            for (const [stageKey, rawValue] of entries) {
+                const bytes = _toBytes(rawValue);
+                if (bytes === null)
+                    throw new Error(`invalid call ids of stage ${String(stageKey)}`);
+
+                const completedStage = parseStage(stageKey);
+                const callIds = IncreasingSeqCompressor.deserialize(bytes);
+                for (const callId of callIds) {
+                    const call = peer.inboundCalls.get(callId);
+                    if (call === undefined)
+                        unknownSet.add(callId);
+                    else if (completedStage < 1)
+                        // Known call the client has no result for — re-send it
+                        // if already computed (an in-flight call sends on
+                        // completion). At stage >= 1 the client already has
+                        // the result, so nothing is re-sent. Mirrors C#
+                        // RpcInboundCall.TryReprocess.
+                        call.resendResult();
                 }
-                unknownIds = [...unknownSet].sort((a, b) => a - b);
             }
-        } catch {
-            // If parsing fails, report all as unknown (safest behavior — client
-            // will resend everything).
-            // Client handles this via its own try/catch around the reconcile call.
+            unknownIds = [...unknownSet].sort((a, b) => a - b);
+        } catch (e) {
+            peer.hub.systemCallSender.error(
+                conn, peer.wireFormat, relatedId,
+                new Error(`Malformed $sys.Reconnect: ${e instanceof Error ? e.message : String(e)}`));
+            return;
         }
 
         const responseBytes = IncreasingSeqCompressor.serialize(unknownIds);
         const responseValue = peer.wireFormat.isBinary ? responseBytes : base64Encode(responseBytes);
         peer.hub.systemCallSender.ok(conn, peer.wireFormat, relatedId, responseValue);
     }
+}
+
+// A dictionary decoded from JSON or msgpack - not a Uint8Array, an array or a class instance
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+    if (value === null || typeof value !== 'object')
+        return false;
+
+    const proto: unknown = Object.getPrototypeOf(value);
+    return proto === Object.prototype || proto === null;
+}
+
+function parseStage(key: unknown): number {
+    if (typeof key === 'number' && Number.isSafeInteger(key) && key >= 0)
+        return key;
+    if (typeof key === 'string' && /^\d{1,9}$/.test(key))
+        return Number(key);
+
+    throw new Error(`invalid stage: ${describeValue(key)}`);
+}
+
+function describeValue(value: unknown): string {
+    if (value === null)
+        return 'null';
+    if (typeof value === 'object')
+        return Object.prototype.toString.call(value); // E.g. "[object Uint8Array]"
+
+    return typeof value === 'string' ? JSON.stringify(value) : typeof value;
 }
 
 // A polymorphic .NET payload ($sys.Ok/I/B with needsPolymorphism) prefixes the

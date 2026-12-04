@@ -191,7 +191,7 @@ describe('Fusion RPC run() reconnection', () => {
         expect(r2).toBe(42);
     }, 10_000);
 
-    it('should invalidate stage-3 compute calls on reconnect via run()', async () => {
+    it('should invalidate compute calls that have their result on reconnect to a restarted server via run()', async () => {
         const store = new Map<string, MutableState<number>>();
         const serverRef = { hub: createServerHub('server-1', store) };
         hubs.push(serverRef.hub);
@@ -219,7 +219,7 @@ describe('Fusion RPC run() reconnection', () => {
         const result = await outboundCall.result.promise;
         expect(result).toBe(0);
 
-        // Stage-3: result resolved, awaiting invalidation
+        // The result is resolved, the call awaits invalidation
         expect(outboundCall.whenInvalidated.isCompleted).toBe(false);
 
         // --- Server restart ---
@@ -230,11 +230,11 @@ describe('Fusion RPC run() reconnection', () => {
         serverRef.hub = createServerHub('server-2', store2);
         hubs.push(serverRef.hub);
 
-        // Wait for reconnection — invalidateAll() fires in run() loop
+        // Wait for reconnection — the peer changed, so _reconnect invalidates the call
         await peer.whenConnected();
         await delay(10);
 
-        // Stage-3 compute call should be invalidated
+        // The compute call should be invalidated
         expect(outboundCall.whenInvalidated.isCompleted).toBe(true);
     }, 10_000);
 
