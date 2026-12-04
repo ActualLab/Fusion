@@ -19,6 +19,34 @@ APIs, so custom formatters and resolvers must be ported. The wire format doesn't
 - **`ActualLab.Rpc.TypeScript.Generator`** loads your contracts with its own MessagePack, so use the
   generator package of the same Fusion version.
 
+## SignalR and MagicOnion
+
+A process loads a single `MessagePack.dll`, and libraries built on MessagePack 2.x or 3.x fail next to v4
+with `MissingMethodException`:
+
+- **SignalR's MessagePack hub protocol** (`Microsoft.AspNetCore.SignalR.Protocols.MessagePack`) is built on
+  MessagePack 2.x. Copy [`MessagePackV4HubProtocol`](https://github.com/ActualLab/Fusion.Samples/blob/master/src/RpcBenchmark/Shared/MessagePackV4HubProtocol.cs) into your app: it's aspnetcore's `messagepack` hub
+  protocol ported to v4. Register it instead of `AddMessagePackProtocol()`, on the server:
+
+  ```cs
+  services.AddSignalR()
+      .Services.TryAddEnumerable(ServiceDescriptor.Singleton<IHubProtocol, MessagePackV4HubProtocol>());
+  ```
+
+  and on the client:
+
+  ```cs
+  var builder = new HubConnectionBuilder().WithUrl(url);
+  builder.Services.TryAddEnumerable(ServiceDescriptor.Singleton<IHubProtocol, MessagePackV4HubProtocol>());
+  var connection = builder.Build();
+  ```
+
+  The message envelope is unchanged, but arguments are serialized with your MessagePack v4 options (by default
+  `MessagePackByteSerializer.DefaultOptions`) rather than the stock protocol's contractless resolver, so
+  update the server and its clients together.
+- **MagicOnion** (7.12.0) is built on MessagePack 3.x and has no workaround yet: keep the services that
+  use it on Fusion v16.1 until MagicOnion supports MessagePack v4.
+
 ## Step 1: Port your MessagePack formatters and resolvers
 
 MessagePack's [migration guide](https://github.com/Cysharp/MessagePack-CSharp/blob/master/doc/migrating_v3-v4.md)

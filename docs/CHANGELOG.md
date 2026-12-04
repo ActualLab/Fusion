@@ -31,6 +31,10 @@ be ported. See [Migrating from v16.1 to v16.2](Migration/To-v16.2.md).
 - On .NET Standard and .NET 5-8, `System.Collections.Immutable` and `System.IO.Pipelines` 8.0+ and
   `System.Text.Json` 8.0.5+ are required.
 - `ActualLab.Rpc.TypeScript.Generator` must be the same Fusion version as your contracts.
+- SignalR's MessagePack hub protocol (`Microsoft.AspNetCore.SignalR.Protocols.MessagePack`, built on MessagePack 2.x)
+  and MagicOnion (built on 3.x) fail with `MissingMethodException` next to MessagePack v4. For SignalR, use
+  [`MessagePackV4HubProtocol`](https://github.com/ActualLab/Fusion.Samples/blob/master/src/RpcBenchmark/Shared/MessagePackV4HubProtocol.cs), aspnetcore's protocol ported to v4, instead of `AddMessagePackProtocol()`
+  (see [the migration guide](Migration/To-v16.2.md#signalr-and-magiconion)); MagicOnion has no workaround yet.
 - NativeAOT: MessagePack v4 can't close generic formatters there, so `ActualLab.Generators` emits
   `ActualLabMessagePackFormatterFactory` with the closed formatters of ActualLab's generic types your contracts
   use (see [Serialization Roots](PartAOT.md#serialization-roots)); ALG0005 now asks to declare closed generic
