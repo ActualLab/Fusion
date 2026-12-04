@@ -689,6 +689,8 @@ public abstract class RpcPeer : WorkerBase, IHasId<Guid>
             if (newState.Error is not null && Options.TerminalErrorDetector.Invoke(this, newState.Error)) {
                 terminalError = newState.Error;
                 connectionState.TrySetFinal(terminalError);
+                // Same as in RpcPeerConnectionState.MarkTerminated: nobody has to await the final state
+                _ = connectionState.WhenNext().Exception;
             }
             return connectionState;
         }
