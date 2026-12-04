@@ -11,6 +11,32 @@ It isn't included into the NuGet package version.
 To track updates in real time, see ["Fusion/🎉Releases" on Voxt.ai](https://voxt.ai/chat/s-1KCdcYy9z2-uJVPKZsbEo).
 
 
+## 16.1.17+1b4dc24a6 | npm: 16.1.17
+
+Release date: 2026-12-03
+
+`ComputedSynchronizer` now actually waits for the remote dependencies of regular computed values
+and computed states, and `RpcStream` fails with `RpcRerouteException` when its peer's route changes.
+The npm packages are the same as 16.1.13 except for the version.
+
+### Breaking Changes
+
+- `Synchronize`, `WhenSynchronized` and `IsSynchronized` on a regular computed value (e.g. a client-side
+  compute method calling remote ones) and on a `ComputedState` now wait for its remote dependencies.
+  They used to return at once with a value built from a cached or default remote result, so code calling
+  them may now wait: with `ComputedSynchronizer.Precise` that is until the connection is restored,
+  `ComputedSynchronizer.Safe` caps each pass at 5 s. A `ComputedState` counts as synchronized only once
+  it has a value and its computed value's dependencies are synchronized.
+- Remote `RpcStream` enumeration throws `RpcRerouteException` once the route of the stream's peer changes
+  (reroutable refs only; static routes are unaffected). Streams aren't rerouted: they are pinned to the peer
+  they came from. A stream that ended before the route changed still ends normally.
+
+### Fixed
+
+- `Computed.CopyDependenciesTo` never advanced the buffer's count, so every caller saw no dependencies;
+  `ComputedImpl.CopyAllDependenciesTo` now also returns each transitive dependency once.
+- `Synchronize` no longer hangs when a remote dependency is invalidated before it synchronizes.
+
 ## 16.1.13+ebeae6258 | npm: 16.1.13
 
 Release date: 2026-12-02
