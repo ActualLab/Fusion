@@ -31,19 +31,23 @@ public static class MeshFusionBuilderExt
         return fusion;
     }
 
+    // Mesh peers connect to the host URL of their route's target node: its Endpoint unless hostUrlResolver says
+    // otherwise. No target means "wait for the next route generation", which RpcWebSocketClient does on an empty URL.
+    // Mesh refs are backend refs, so the servers must expose the backend RPC endpoint.
     public static FusionBuilder AddMeshWebSocketClient(
         this FusionBuilder fusion,
-        Func<MeshNode, RpcClientPeer, Uri> uriFactory,
+        Func<MeshNode, string>? hostUrlResolver = null,
         Func<IServiceProvider, RpcWebSocketClientOptions>? optionsFactory = null)
     {
+        hostUrlResolver ??= static node => node.Endpoint;
         fusion.Rpc.AddWebSocketClient(c => {
             var options = optionsFactory?.Invoke(c) ?? RpcWebSocketClientOptions.Default;
-            var defaultUriResolver = options.ConnectionUriResolver;
+            var defaultHostUrlResolver = options.HostUrlResolver;
             var meshHub = c.GetRequiredService<MeshHub>();
             return options with {
-                ConnectionUriResolver = peer => peer.Route is MeshRpcRoute route
-                    ? meshHub.RpcRefs.GetConnectTarget(route) is { } node ? uriFactory.Invoke(node, peer) : null
-                    : defaultUriResolver.Invoke(peer),
+                HostUrlResolver = peer => peer.Route is MeshRpcRoute route
+                    ? meshHub.RpcRefs.GetConnectTarget(route) is { } node ? hostUrlResolver.Invoke(node) : ""
+                    : defaultHostUrlResolver.Invoke(peer),
             };
         });
         return fusion;
