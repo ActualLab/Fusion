@@ -1,0 +1,107 @@
+# Migrating from v16.1 to v16.2
+
+v16.2 moves Fusion to MessagePack for C# v4, on every target framework: .NET Standard and
+.NET 5-7 used MessagePack 2.x, .NET 8+ used 3.x. MessagePack v4 has new formatter and resolver
+APIs, so custom formatters and resolvers must be ported. The wire format doesn't change.
+
+## Compatibility
+
+- **MessagePack payloads are compatible both ways.** MessagePack v4 writes the bytes v3 wrote,
+  and Fusion's resolvers accept nil in non-nullable members and missing required members, as v3
+  did, so v16.1 peers and stored MessagePack data keep working. The bytes differ only in the key
+  order of map-form (`[MessagePackObject(true)]`) types with inherited members, e.g. `SessionInfo`:
+  v4 writes the base type's members first, and readers match keys by name.
+- **Object construction differs** where the payload omits a member: v4 reads an `init` member it
+  doesn't find as `default`, not its initializer, and fills a collection created by a member
+  initializer instead of replacing it (see MessagePack's guide).
+- **On .NET Standard and .NET 5-8**, MessagePack v4 (built for .NET Standard there) brings `System.Collections.Immutable` and
+  `System.IO.Pipelines` 8.0+ and `System.Text.Json` 8.0.5+.
+- **`ActualLab.Rpc.TypeScript.Generator`** loads your contracts with its own MessagePack, so use the
+  generator package of the same Fusion version.
+
+## Step 1: Port your MessagePack formatters and resolvers
+
+MessagePack's [migration guide](https://github.com/Cysharp/MessagePack-CSharp/blob/master/doc/migrating_v3-v4.md)
+covers your own formatters, resolvers and `[Union]` attributes (now `[UnionTag]`). What changes in
+Fusion's own API:
+
+| Before | Now |
+|--------|-----|
+| `DefaultMessagePackResolver` | `DefaultMessagePackFormatterFactory`: add your factories to its `Factories` |
+| `DefaultMessagePackResolver.Resolvers` | `DefaultMessagePackFormatterFactory.Factories` |
+| `DefaultMessagePackResolver.Formatters` | MessagePack's `SourceGeneratedFormatterFactory.Instance.RegisterOpenGeneric(...)` |
+| `KeyedMessagePackResolver` / `StringKeyMessagePackResolver` | `KeyedMessagePackFormatterFactory` / `StringKeyMessagePackFormatterFactory` |
+| `MessagePackByteSerializer.DefaultResolver` (an `IFormatterResolver`) | the same property, now a `MessagePackFormatterResolver`; `NewResolver(factory)` creates one with Fusion's settings |
+| `XxxMessagePackFormatter` / `XxxMessagePackFormatter<T>` | `XxxMessagePackFormatter<TWriteBuffer, TReadBuffer>` / `<TWriteBuffer, TReadBuffer, T>` |
+
+Also:
+
+- **Formatters of generic types.** MessagePack's source generator doesn't register a type-level
+  `[MessagePackFormatter]` of a generic type, so ActualLab's generic types (`Option<T>`,
+  `ApiArray<T>`, `PropertyBag<TSchema>`, ...) lost the attribute: their formatters are registered
+  with `SourceGeneratedFormatterFactory`, so every MessagePack chain built on
+  `MessagePackFormatterFactory.Default` serves them, not only Fusion's serializer
+  (`DefaultAot` doesn't close generic formatters, see [Step 3](#step-3-nativeaot)).
+- **`ApiList<T>`, `ApiSet<T>` and `ApiMap<TKey, TValue>`** lost `[MessagePackObject]`: with it,
+  MessagePack v4 serializes a collection as an object. They are still written as an array or a map.
+- **A type MessagePack can't serialize** throws `InvalidOperationException` (was
+  `MessagePackSerializationException`).
+- **Keyed MessagePack** (`msgpack6k` / `msgpack6ck`) no longer reflects into MessagePack's
+  internals: `StringKeyObjectMessagePackFormatter` writes the maps v3 wrote, keyed by member name.
+
+## Step 2: `Ulid` needs a formatter of your own
+
+`Ulid.MessagePack` is built for MessagePack v2 and doesn't work with v4. To send `Ulid` with
+MessagePack, add a formatter that writes the same 16-byte binary, and a factory that serves it:
+
+```cs
+public sealed partial class UlidMessagePackFormatter<TWriteBuffer, TReadBuffer>
+    : IMessagePackFormatter<TWriteBuffer, TReadBuffer, Ulid>
+{
+    public void Initialize(MessagePackFormatterResolver resolver)
+    { }
+
+    public void Serialize(ref TWriteBuffer buffer, ref SerializeState state, Ulid value)
+    {
+        Span<byte> bytes = stackalloc byte[16];
+        value.TryWriteBytes(bytes);
+        buffer.WriteBinary(bytes);
+    }
+
+    public void Deserialize(ref TReadBuffer buffer, ref DeserializeState state, ref Ulid value)
+        => value = new Ulid(buffer.ReadBinary());
+}
+
+// MessagePack's source generator adds the Type-based overload to a partial factory
+public sealed partial class UlidMessagePackFormatterFactory : MessagePackFormatterFactory
+{
+    public static readonly UlidMessagePackFormatterFactory Instance = new();
+
+#if NET9_0_OR_GREATER
+    public override object? CreateFormatter<TWriteBuffer, TReadBuffer>(Type type)
+#else
+    public object? CreateFormatter<TWriteBuffer, TReadBuffer>(Type type)
+        where TWriteBuffer : struct, IWriteBuffer
+        where TReadBuffer : struct, IReadBuffer
+#endif
+        => type == typeof(Ulid) ? new UlidMessagePackFormatter<TWriteBuffer, TReadBuffer>() : null;
+}
+```
+
+Register it at startup, before the first `Ulid` is serialized &ndash; the resolvers cache the
+formatter of each type on first use:
+
+```cs
+// using ActualLab.Serialization.Internal;
+DefaultMessagePackFormatterFactory.Factories = [
+    UlidMessagePackFormatterFactory.Instance, .. DefaultMessagePackFormatterFactory.Factories];
+```
+
+## Step 3: NativeAOT
+
+MessagePack v4 doesn't close generic formatters under NativeAOT, and only its .NET 9+ build creates
+formatters without `MakeGenericType`, so NativeAOT with MessagePack needs .NET 9+. `ACTUALLAB_SERIALIZATION_ROOTS`
+now makes `ActualLab.Generators` emit a formatter factory for the closed generic types an assembly
+uses. A closed generic `[MessagePackObject]` type is served only by the assembly declaring it:
+warning `ALG0005` names the ones to declare there with `[MessagePackSerializable(typeof(...))]`
+(see [Serialization Roots](../PartAOT.md#serialization-roots)).

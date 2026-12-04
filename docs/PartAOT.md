@@ -269,30 +269,33 @@ inspecting its types; such an assembly gets no generated proxies.
 Serializers create the formatter of a closed generic type like `Option<int>`, `List<Moment>` or
 `PageRef<long>` with `MakeGenericType`. NativeAOT can do that only for instantiations it compiled,
 and it compiles none of them for value-type arguments on its own. So `ActualLab.Generators` can
-also emit one `[ModuleInitializer]` per assembly, `ActualLabSerializationRoots`, that keeps the
-closed formatters and converters of every closed generic type the assembly uses:
+also emit, once per assembly, the code that covers every closed generic type the assembly uses:
 
 - in the signatures of its non-private methods, which include RPC service methods;
 - in the data members of its serializable types (`[DataContract]` or `[MessagePackObject]`),
   and of the serializable types those reference;
 - in the public members of the types its `JsonSerializerContext`s list.
 
-For MessagePack, these are the formatters named by `[MessagePackFormatter]`, the ones MessagePack's
-source generator creates for generic `[MessagePackObject]` types, and MessagePack's own array,
-`List<T>`, `Dictionary<TKey, TValue>` and `Nullable<T>` formatters. An assembly-level attribute
-suppresses IL3050 on the resolver MessagePack's source generator creates (under its default name),
-since its `MakeGenericType` calls are what these roots cover. For System.Text.Json, these are the
-converters the `[JsonConverter]` factories of generic types create.
+For MessagePack, it's `ActualLabMessagePackFormatterFactory`: a formatter factory that creates the
+formatters of these types with plain constructor calls, registered in MessagePack's
+`SourceGeneratedFormatterFactory` from a `[ModuleInitializer]` (MessagePack v4 itself refuses to
+close a generic formatter under NativeAOT). It covers ActualLab's generic types (`Option<T>`,
+`ApiArray<T>`, `PropertyBag<TSchema>`, ...) and MessagePack's own array, `List<T>`,
+`Dictionary<TKey, TValue>` and `Nullable<T>`. For System.Text.Json, `ActualLabSerializationRoots`
+roots the converters the `[JsonConverter]` factories of generic types create.
 
 What isn't covered:
 
 - a closed generic type that is serialized but appears in none of the places above, e.g. one
-  passed to a serializer directly: use it in a signature or data member, or keep its formatter
-  with `CodeKeeper.Keep<TFormatter>()`;
-- a nested generic `[MessagePackObject]` type: MessagePack names its formatter differently, so
-  warning `ALG0005` asks you to move it out or keep its formatter yourself;
-- types the generated code can't root: `dynamic`, pointers, file-local types, and the types of
-  other source generators. `[Obsolete(error: true)]` types are rooted by name.
+  passed to a serializer directly: use it in a signature or data member, or serve it with a
+  formatter factory of your own;
+- a closed generic `[MessagePackObject]` type: MessagePack's source generator serves only the ones
+  the assembly declaring the type uses in its own `[MessagePackObject]` members or declares with
+  `[MessagePackSerializable(typeof(...))]` on a partial class, and its formatters are internal.
+  Warning `ALG0005` names the ones to declare there; ActualLab's libraries declare the common ones,
+  e.g. `PageRef<string>`, `PageRef<int>`, `PageRef<long>` and `PageRef<Guid>`;
+- types the generated code can't name: `dynamic`, pointers, file-local types, the types of
+  other source generators, and `[Obsolete(error: true)]` types.
 
 The roots are opt-in: only an app needs them, and only in the assemblies that declare its contracts
 and serializable types. Define `ACTUALLAB_SERIALIZATION_ROOTS` there; ActualLab's own libraries do.

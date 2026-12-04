@@ -6,7 +6,7 @@ namespace ActualLab.Serialization.Internal;
 /// A lightweight wrapper around a byte array representing raw MessagePack-serialized data.
 /// </summary>
 [StructLayout(LayoutKind.Auto)]
-[DataContract, MessagePackFormatter(typeof(MessagePackDataMessagePackFormatter))]
+[DataContract, MessagePackFormatter(typeof(MessagePackDataMessagePackFormatter<,>))]
 public readonly record struct MessagePackData(
     [property: DataMember(Order = 0), Key(0)] byte[] Data)
 {

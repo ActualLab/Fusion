@@ -15,7 +15,6 @@ public interface IMutableBox : IBox
 /// A serializable mutable box that wraps a single value of type <typeparamref name="T"/>.
 /// </summary>
 [DataContract]
-[MessagePackFormatter(typeof(MutableBoxMessagePackFormatter<>))]
 [method: JsonConstructor, SerializationConstructor]
 public sealed partial class MutableBox<T>(T value) : IMutableBox
 {

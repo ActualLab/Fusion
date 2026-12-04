@@ -15,15 +15,10 @@
     <NoWarn>$(NoWarn);SYSLIB1037</NoWarn>
   </PropertyGroup>
 
-  <!-- System.IO.Pipelines is in Microsoft.NETCore.App on net9+; older targets need the package -->
-  <ItemGroup Condition="$(TargetFramework.StartsWith('net8'))">
+  <!-- System.IO.Pipelines is in Microsoft.NETCore.App on net9+; older targets need the package,
+       and MessagePack v4 needs its 8.0+ version -->
+  <ItemGroup Condition="!($(TargetFramework.StartsWith('net11')) or $(TargetFramework.StartsWith('net10')) or $(TargetFramework.StartsWith('net9')))">
     <PackageReference Include="System.IO.Pipelines" VersionOverride="$(MicrosoftExtensionsVersion8)" />
-  </ItemGroup>
-  <ItemGroup Condition="$(TargetFramework.StartsWith('net7'))">
-    <PackageReference Include="System.IO.Pipelines" VersionOverride="$(MicrosoftExtensionsVersion7)" />
-  </ItemGroup>
-  <ItemGroup Condition="$(TargetFramework.StartsWith('net6')) or $(TargetFramework.StartsWith('net5')) or $(TargetFramework.StartsWith('netcoreapp')) or $(TargetFramework.StartsWith('netstandard'))">
-    <PackageReference Include="System.IO.Pipelines" VersionOverride="$(MicrosoftExtensionsVersion6)" />
   </ItemGroup>
 
   <ItemGroup>

@@ -12,7 +12,7 @@ namespace ActualLab.Compliance;
 /// protects logs and error messages, not sinks that serialize.
 /// </summary>
 [StructLayout(LayoutKind.Auto)]
-[DataContract, MessagePackFormatter(typeof(SanitizedStringMessagePackFormatter<>))]
+[DataContract]
 [JsonConverter(typeof(SanitizedStringJsonConverter))]
 [TypeConverter(typeof(SanitizedStringTypeConverter))]
 public readonly struct SanitizedString<TSanitizer>(string? value)

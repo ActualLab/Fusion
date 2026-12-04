@@ -11,7 +11,7 @@ namespace ActualLab.Time;
 /// </summary>
 [StructLayout(LayoutKind.Sequential, Pack = 8)] // Important!
 // [StructLayout(LayoutKind.Auto)]
-[DataContract, MessagePackFormatter(typeof(MomentMessagePackFormatter))]
+[DataContract, MessagePackFormatter(typeof(MomentMessagePackFormatter<,>))]
 [JsonConverter(typeof(MomentJsonConverter))]
 [TypeConverter(typeof(MomentTypeConverter))]
 public readonly partial struct Moment(long epochOffsetTicks)

@@ -30,7 +30,6 @@ public static class ApiArray
 [CollectionBuilder(typeof(ApiArray), "New")]
 [JsonConverter(typeof(ApiArrayJsonConverter))]
 [DataContract]
-[MessagePackFormatter(typeof(ApiArrayMessagePackFormatter<>))]
 public readonly partial struct ApiArray<T>(T[] items)
     : IReadOnlyList<T>, IEquatable<ApiArray<T>>
 {

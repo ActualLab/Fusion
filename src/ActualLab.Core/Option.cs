@@ -51,7 +51,6 @@ public interface IOption
 
 [StructLayout(LayoutKind.Sequential)] // Important! Pack = 0 -> Pack = Max(sizeof(bool), sizeof(Value))
 [DataContract]
-[MessagePackFormatter(typeof(OptionMessagePackFormatter<>))]
 [DebuggerDisplay("{" + nameof(DebugValue) + "}")]
 [method: JsonConstructor, SerializationConstructor]
 [method: MethodImpl(MethodImplOptions.AggressiveInlining)]

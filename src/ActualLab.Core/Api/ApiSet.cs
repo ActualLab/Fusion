@@ -16,7 +16,7 @@ public static class ApiSet
 /// <summary>
 /// A serializable hash set with sorted enumeration, intended for use in API contracts.
 /// </summary>
-[DataContract, MessagePackObject]
+[DataContract]
 public sealed partial class ApiSet<T> : HashSet<T>, IEnumerable<T>
 
 {

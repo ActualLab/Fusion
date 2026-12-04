@@ -1,30 +1,43 @@
 using MessagePack;
-using MessagePack.Formatters;
 
 namespace ActualLab.Serialization.Internal;
 
-public sealed class BoxMessagePackFormatter<T> : IMessagePackFormatter<Box<T>?>
+public sealed partial class BoxMessagePackFormatter<TWriteBuffer, TReadBuffer, T>
+    : IMessagePackFormatter<TWriteBuffer, TReadBuffer, Box<T>?>
 {
-    public void Serialize(ref MessagePackWriter writer, Box<T>? value, MessagePackSerializerOptions options)
+    private IMessagePackFormatter<TWriteBuffer, TReadBuffer, T> _formatter = null!;
+
+    public void Initialize(MessagePackFormatterResolver resolver)
+        => _formatter = resolver.GetFormatter<TWriteBuffer, TReadBuffer, T>();
+
+    public void Serialize(ref TWriteBuffer buffer, ref SerializeState state, Box<T>? value)
     {
         if (value is null) {
-            writer.WriteNil();
+            buffer.WriteNil();
             return;
         }
-        writer.WriteArrayHeader(1);
-        options.Resolver.GetFormatterWithVerify<T>().Serialize(ref writer, value.Value, options);
+
+        buffer.WriteArrayHeader(1);
+        state.Enter();
+        _formatter.Serialize(ref buffer, ref state, value.Value);
+        state.Exit();
     }
 
-    public Box<T>? Deserialize(ref MessagePackReader reader, MessagePackSerializerOptions options)
+    public void Deserialize(ref TReadBuffer buffer, ref DeserializeState state, ref Box<T>? value)
     {
-        if (reader.TryReadNil())
-            return null;
+        if (buffer.TryReadNil()) {
+            value = null;
+            return;
+        }
 
-        var count = reader.ReadArrayHeader();
+        var count = buffer.ReadArrayHeader(ref state);
         if (count != 1)
             throw new MessagePackSerializationException($"Expected 1 item for Box<>, but got {count}.");
 
-        var value = options.Resolver.GetFormatterWithVerify<T>().Deserialize(ref reader, options);
-        return new Box<T>(value);
+        var item = default(T)!;
+        state.Enter();
+        _formatter.Deserialize(ref buffer, ref state, ref item);
+        state.Exit();
+        value = new Box<T>(item);
     }
 }

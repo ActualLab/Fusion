@@ -8,7 +8,7 @@ namespace ActualLab;
 /// <summary>
 /// Represents a unique identifier for a host, auto-generated with a machine-prefixed value.
 /// </summary>
-[DataContract, MessagePackFormatter(typeof(HostIdMessagePackFormatter))]
+[DataContract, MessagePackFormatter(typeof(HostIdMessagePackFormatter<,>))]
 [method: JsonConstructor, SerializationConstructor]
 public partial record HostId(
     [property: DataMember(Order = 0), Key(0)] string Id

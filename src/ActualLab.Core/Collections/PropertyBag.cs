@@ -15,7 +15,6 @@ namespace ActualLab.Collections;
 #endif
 [StructLayout(LayoutKind.Auto)]
 [DataContract]
-[MessagePackFormatter(typeof(PropertyBagMessagePackFormatter<>))]
 public readonly partial struct PropertyBag<TSchema> : IEquatable<PropertyBag<TSchema>>
     where TSchema : TypeSchema
 {

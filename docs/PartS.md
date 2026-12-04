@@ -233,7 +233,6 @@ otherwise, so `UniSerialized<T>` can be serialized only through an ActualLab ser
 <!-- snippet: PartS_UniSerializedStructure -->
 ```cs
 [JsonConverter(typeof(UniSerializedJsonConverter))]
-[MessagePackFormatter(typeof(UniSerializedMessagePackFormatter<>))]
 public readonly struct UniSerialized<T>
 {
     public T Value { get; init; }

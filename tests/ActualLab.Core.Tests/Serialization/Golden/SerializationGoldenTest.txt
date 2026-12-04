@@ -754,8 +754,8 @@ RedisSubKey.Value | NewtonsoftJson.TypeDecorating | /* @type . */ {"Key":"key","
 RedisSubKey.Value | NewtonsoftJson.TypeDecorating:RoundTrip | ok
 ArgumentList.IntString | MemoryPack | !error: MemoryPackSerializationException
 ArgumentList.IntString | MemoryPack.TypeDecorating | !error: MemoryPackSerializationException
-ArgumentList.IntString | MessagePack | !error: MessagePackSerializationException
-ArgumentList.IntString | MessagePack.TypeDecorating | !error: MessagePackSerializationException
+ArgumentList.IntString | MessagePack | !error: InvalidOperationException
+ArgumentList.IntString | MessagePack.TypeDecorating | !error: InvalidOperationException
 ArgumentList.IntString | Nerdbank | 80
 ArgumentList.IntString | Nerdbank:RoundTrip | !error: MessagePackSerializationException
 ArgumentList.IntString | SystemJson | {"type":{},"length":2}
@@ -766,8 +766,8 @@ ArgumentList.IntString | NewtonsoftJson | !error: JsonSerializationException
 ArgumentList.IntString | NewtonsoftJson.TypeDecorating | !error: JsonSerializationException
 PluginSetInfo.Empty | MemoryPack | !error: MemoryPackSerializationException
 PluginSetInfo.Empty | MemoryPack.TypeDecorating | !error: MemoryPackSerializationException
-PluginSetInfo.Empty | MessagePack | !error: MessagePackSerializationException
-PluginSetInfo.Empty | MessagePack.TypeDecorating | !error: MessagePackSerializationException
+PluginSetInfo.Empty | MessagePack | !error: InvalidOperationException
+PluginSetInfo.Empty | MessagePack.TypeDecorating | !error: InvalidOperationException
 PluginSetInfo.Empty | Nerdbank | 83aa496e666f42795479706580af54797065734279426173655479706580d9225479706573427942617365547970654f7264657265644279446570656e64656e637980
 PluginSetInfo.Empty | Nerdbank:RoundTrip | ok
 PluginSetInfo.Empty | SystemJson | {"infoByType":{},"typesByBaseType":{},"typesByBaseTypeOrderedByDependency":{}}
@@ -780,8 +780,8 @@ PluginSetInfo.Empty | NewtonsoftJson.TypeDecorating | /* @type . */ {"InfoByType
 PluginSetInfo.Empty | NewtonsoftJson.TypeDecorating:RoundTrip | ok
 PluginInfo.Value | MemoryPack | !error: MemoryPackSerializationException
 PluginInfo.Value | MemoryPack.TypeDecorating | !error: MemoryPackSerializationException
-PluginInfo.Value | MessagePack | !error: MessagePackSerializationException
-PluginInfo.Value | MessagePack.TypeDecorating | !error: MessagePackSerializationException
+PluginInfo.Value | MessagePack | !error: InvalidOperationException
+PluginInfo.Value | MessagePack.TypeDecorating | !error: InvalidOperationException
 PluginInfo.Value | Nerdbank | 88a454797065d92453797374656d2e496e7433322c2053797374656d2e507269766174652e436f72654c6962a9416e636573746f727391d92553797374656d2e4f626a6563742c2053797374656d2e507269766174652e436f72654c6962aa496e746572666163657390aa4361737461626c65546f90ac4361706162696c6974696573919192aa4361706162696c69747991c427d92453797374656d2e496e7433322c2053797374656d2e507269766174652e436f72654c696201ac446570656e64656e6369657390af416c6c446570656e64656e6369657390b64f726465724279446570656e64656e6379496e64657800
 PluginInfo.Value | Nerdbank:RoundTrip | ok
 PluginInfo.Value | SystemJson | {"type":"System.Int32, System.Private.CoreLib","ancestors":["System.Object, System.Private.CoreLib"],"interfaces":[],"castableTo":[],"capabilities":{"rawItems":[{"key":"Capability","serialized":{"json":"/* @type System.Int32, System.Private.CoreLib */ 1"}}]},"dependencies":[],"allDependencies":[],"orderByDependencyIndex":0}

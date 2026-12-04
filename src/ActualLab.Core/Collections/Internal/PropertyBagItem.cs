@@ -12,7 +12,6 @@ namespace ActualLab.Collections.Internal;
 /// </summary>
 [StructLayout(LayoutKind.Auto)]
 [DataContract]
-[MessagePackFormatter(typeof(PropertyBagItemMessagePackFormatter<>))]
 [method: JsonConstructor, SerializationConstructor]
 public partial record struct PropertyBagItem<TSchema>(
     [property: DataMember(Order = 0), Key(0)] string Key,

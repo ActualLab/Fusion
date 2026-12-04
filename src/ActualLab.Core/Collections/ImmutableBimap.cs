@@ -8,7 +8,6 @@ namespace ActualLab.Collections;
 /// lookup dictionaries between two key types.
 /// </summary>
 [DataContract]
-[MessagePackFormatter(typeof(ImmutableBimapMessagePackFormatter<,>))]
 public partial record ImmutableBimap<TFrom, TTo>
     where TFrom : notnull
     where TTo : notnull

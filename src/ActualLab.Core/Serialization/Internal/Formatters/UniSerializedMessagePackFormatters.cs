@@ -1,6 +1,5 @@
-using System.Buffers;
 using MessagePack;
-using MessagePack.Formatters;
+using SerializerFoundation;
 
 namespace ActualLab.Serialization.Internal;
 
@@ -8,14 +7,18 @@ namespace ActualLab.Serialization.Internal;
 /// A MessagePack formatter for <see cref="UniSerialized{T}"/>: a single-item array holding
 /// the value serialized by the current MessagePack serializer.
 /// </summary>
-public sealed class UniSerializedMessagePackFormatter<T> : IMessagePackFormatter<UniSerialized<T>>
+public sealed partial class UniSerializedMessagePackFormatter<TWriteBuffer, TReadBuffer, T>
+    : IMessagePackFormatter<TWriteBuffer, TReadBuffer, UniSerialized<T>>
 {
-    public void Serialize(ref MessagePackWriter writer, UniSerialized<T> value, MessagePackSerializerOptions options)
-        => UniSerializedMessagePackFormat.Write(ref writer, GetSerializer(), value.Value);
+    public void Initialize(MessagePackFormatterResolver resolver)
+    { }
 
-    public UniSerialized<T> Deserialize(ref MessagePackReader reader, MessagePackSerializerOptions options)
-        => UniSerializedMessagePackFormat.TryRead<T>(ref reader, options, GetSerializer(), out var value)
-            ? new UniSerialized<T> { Value = value }
+    public void Serialize(ref TWriteBuffer buffer, ref SerializeState state, UniSerialized<T> value)
+        => UniSerializedMessagePackFormat.Write(ref buffer, GetSerializer(), value.Value);
+
+    public void Deserialize(ref TReadBuffer buffer, ref DeserializeState state, ref UniSerialized<T> value)
+        => value = UniSerializedMessagePackFormat.TryRead(ref buffer, ref state, GetSerializer(), out T v)
+            ? new UniSerialized<T> { Value = v }
             : default;
 
     private static IByteSerializer GetSerializer()
@@ -26,21 +29,33 @@ public sealed class UniSerializedMessagePackFormatter<T> : IMessagePackFormatter
 /// A MessagePack formatter for <see cref="TypeDecoratingUniSerialized{TSchema,T}"/>: a single-item array
 /// holding the value serialized by the type-decorating counterpart of the current MessagePack serializer.
 /// </summary>
-public sealed class TypeDecoratingUniSerializedMessagePackFormatter<TSchema, T>
-    : IMessagePackFormatter<TypeDecoratingUniSerialized<TSchema, T>>
+public sealed class TypeDecoratingUniSerializedMessagePackFormatter<TWriteBuffer, TReadBuffer, TSchema, T>
+    : IMessagePackFormatter<TWriteBuffer, TReadBuffer, TypeDecoratingUniSerialized<TSchema, T>>
+    where TWriteBuffer : struct, IWriteBuffer
+#if NET9_0_OR_GREATER
+    , allows ref struct
+#endif
+    where TReadBuffer : struct, IReadBuffer
+#if NET9_0_OR_GREATER
+    , allows ref struct
+#endif
     where TSchema : TypeSchema
 {
-    public void Serialize(
-        ref MessagePackWriter writer,
-        TypeDecoratingUniSerialized<TSchema, T> value,
-        MessagePackSerializerOptions options)
-        => UniSerializedMessagePackFormat.Write(ref writer, GetSerializer(), value.Value);
+    public void Initialize(MessagePackFormatterResolver resolver)
+    { }
 
-    public TypeDecoratingUniSerialized<TSchema, T> Deserialize(
-        ref MessagePackReader reader,
-        MessagePackSerializerOptions options)
-        => UniSerializedMessagePackFormat.TryRead<T>(ref reader, options, GetSerializer(), out var value)
-            ? new TypeDecoratingUniSerialized<TSchema, T> { Value = value }
+    public void Serialize(
+        ref TWriteBuffer buffer,
+        ref SerializeState state,
+        TypeDecoratingUniSerialized<TSchema, T> value)
+        => UniSerializedMessagePackFormat.Write(ref buffer, GetSerializer(), value.Value);
+
+    public void Deserialize(
+        ref TReadBuffer buffer,
+        ref DeserializeState state,
+        ref TypeDecoratingUniSerialized<TSchema, T> value)
+        => value = UniSerializedMessagePackFormat.TryRead(ref buffer, ref state, GetSerializer(), out T v)
+            ? new TypeDecoratingUniSerialized<TSchema, T> { Value = v }
             : default;
 
     private static IByteSerializer GetSerializer()
@@ -51,44 +66,48 @@ public sealed class TypeDecoratingUniSerializedMessagePackFormatter<TSchema, T>
 }
 
 /// <summary>
-/// The envelope <see cref="UniSerializedMessagePackFormatter{T}"/> and its type-decorating variant share.
+/// The envelope <see cref="UniSerializedMessagePackFormatter{TWriteBuffer,TReadBuffer,T}"/>
+/// and its type-decorating variant share.
 /// </summary>
 public static class UniSerializedMessagePackFormat
 {
-    public static void Write<T>(ref MessagePackWriter writer, IByteSerializer serializer, T value)
+    public static void Write<TWriteBuffer, T>(ref TWriteBuffer buffer, IByteSerializer serializer, T value)
+        where TWriteBuffer : struct, IWriteBuffer
+#if NET9_0_OR_GREATER
+        , allows ref struct
+#endif
     {
-        using var buffer = serializer.Write(value, typeof(T));
-        writer.WriteArrayHeader(1);
-        writer.Write(buffer.WrittenSpan);
+        using var data = serializer.Write(value, typeof(T));
+        buffer.WriteArrayHeader(1);
+        buffer.WriteBinary(data.WrittenSpan);
     }
 
-    public static bool TryRead<T>(
-        ref MessagePackReader reader,
-        MessagePackSerializerOptions options,
+    public static bool TryRead<TReadBuffer, T>(
+        ref TReadBuffer buffer,
+        ref DeserializeState state,
         IByteSerializer serializer,
         out T value)
+        where TReadBuffer : struct, IReadBuffer
+#if NET9_0_OR_GREATER
+        , allows ref struct
+#endif
     {
         value = default!;
-        if (reader.TryReadNil())
+        if (buffer.TryReadNil())
             return false;
 
-        options.Security.DepthStep(ref reader);
-        try {
-            var count = reader.ReadArrayHeader();
-            for (var i = 0; i < count; i++) {
-                if (i != 0) {
-                    reader.Skip();
-                    continue;
-                }
-
-                var bytes = reader.ReadBytes()?.ToArray();
-                if (bytes is not null)
-                    value = (T)serializer.Read(bytes, typeof(T), out _)!;
+        var count = buffer.ReadArrayHeader(ref state);
+        for (var i = 0; i < count; i++) {
+            if (i != 0) {
+                buffer.Skip();
+                continue;
             }
-            return true;
+            if (buffer.TryReadNil())
+                continue;
+
+            var bytes = buffer.ReadBinary();
+            value = (T)serializer.Read(bytes, typeof(T), out _)!;
         }
-        finally {
-            reader.Depth--;
-        }
+        return true;
     }
 }

@@ -85,7 +85,7 @@ what a plain `string` member produces:
 | System.Text.Json | `SanitizedStringJsonConverter` |
 | Newtonsoft.Json | `SanitizedStringNewtonsoftJsonConverter` (`ActualLab.Serialization.NewtonsoftJson`) |
 | MemoryPack | `SanitizedStringMemoryPackFormatter` (`ActualLab.Serialization.MemoryPack`) |
-| MessagePack | `SanitizedStringMessagePackFormatter<>` |
+| MessagePack | `SanitizedStringMessagePackFormatter<,,>` |
 | Nerdbank.MessagePack | `SanitizedStringNerdbankConverter<>` (`ActualLab.Serialization.NerdbankMessagePack`) |
 | `TypeConverter` (config binding, ASP.NET model binding, …) | `SanitizedStringTypeConverter` |
 

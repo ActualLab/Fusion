@@ -1,5 +1,5 @@
 using MessagePack;
-using MessagePack.Formatters;
+using SerializerFoundation;
 
 namespace ActualLab.Compliance.Internal;
 
@@ -7,14 +7,30 @@ namespace ActualLab.Compliance.Internal;
 /// MessagePack formatter for <see cref="SanitizedString{TSanitizer}"/> - writes the raw value
 /// exactly as a <see cref="string"/> would be written.
 /// </summary>
-public sealed class SanitizedStringMessagePackFormatter<TSanitizer> : IMessagePackFormatter<SanitizedString<TSanitizer>>
+public sealed class SanitizedStringMessagePackFormatter<TWriteBuffer, TReadBuffer, TSanitizer>
+    : IMessagePackFormatter<TWriteBuffer, TReadBuffer, SanitizedString<TSanitizer>>
+    where TWriteBuffer : struct, IWriteBuffer
+#if NET9_0_OR_GREATER
+    , allows ref struct
+#endif
+    where TReadBuffer : struct, IReadBuffer
+#if NET9_0_OR_GREATER
+    , allows ref struct
+#endif
     where TSanitizer : Sanitizer
 {
-    public void Serialize(
-        ref MessagePackWriter writer, SanitizedString<TSanitizer> value, MessagePackSerializerOptions options)
-        => options.Resolver.GetFormatterWithVerify<string>().Serialize(ref writer, value.Value, options);
+    private IMessagePackFormatter<TWriteBuffer, TReadBuffer, string?> _stringFormatter = null!;
 
-    public SanitizedString<TSanitizer> Deserialize(
-        ref MessagePackReader reader, MessagePackSerializerOptions options)
-        => new(options.Resolver.GetFormatterWithVerify<string>().Deserialize(ref reader, options));
+    public void Initialize(MessagePackFormatterResolver resolver)
+        => _stringFormatter = resolver.GetFormatter<TWriteBuffer, TReadBuffer, string?>();
+
+    public void Serialize(ref TWriteBuffer buffer, ref SerializeState state, SanitizedString<TSanitizer> value)
+        => _stringFormatter.Serialize(ref buffer, ref state, value.Value);
+
+    public void Deserialize(ref TReadBuffer buffer, ref DeserializeState state, ref SanitizedString<TSanitizer> value)
+    {
+        var s = default(string);
+        _stringFormatter.Deserialize(ref buffer, ref state, ref s);
+        value = new(s!);
+    }
 }

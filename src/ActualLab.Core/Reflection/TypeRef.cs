@@ -16,7 +16,7 @@ namespace ActualLab.Reflection;
 /// A serializable reference to a <see cref="Type"/> by its assembly-qualified name.
 /// </summary>
 [StructLayout(LayoutKind.Auto)]
-[DataContract, MessagePackFormatter(typeof(TypeRefMessagePackFormatter))]
+[DataContract, MessagePackFormatter(typeof(TypeRefMessagePackFormatter<,>))]
 [JsonConverter(typeof(TypeRefJsonConverter))]
 [TypeConverter(typeof(TypeRefTypeConverter))]
 public readonly partial struct TypeRef : IEquatable<TypeRef>, IComparable<TypeRef>, ISerializable

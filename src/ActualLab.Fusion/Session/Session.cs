@@ -12,7 +12,7 @@ namespace ActualLab.Fusion;
 /// <summary>
 /// Represents an authenticated user session identified by a unique string <see cref="Id"/>.
 /// </summary>
-[DataContract, MessagePackFormatter(typeof(SessionMessagePackFormatter))]
+[DataContract, MessagePackFormatter(typeof(SessionMessagePackFormatter<,>))]
 [JsonConverter(typeof(SessionJsonConverter))]
 [TypeConverter(typeof(SessionTypeConverter))]
 public sealed partial class Session : IHasId<string>,

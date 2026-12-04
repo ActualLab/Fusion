@@ -10,7 +10,7 @@ namespace ActualLab.Text;
 /// and Base64/hex string conversion support.
 /// </summary>
 [StructLayout(LayoutKind.Auto)]
-[DataContract, MessagePackFormatter(typeof(ByteStringMessagePackFormatter))]
+[DataContract, MessagePackFormatter(typeof(ByteStringMessagePackFormatter<,>))]
 [JsonConverter(typeof(ByteStringJsonConverter))]
 [TypeConverter(typeof(ByteStringTypeConverter))]
 public readonly partial struct ByteString : IEquatable<ByteString>, IComparable<ByteString>, ISerializable

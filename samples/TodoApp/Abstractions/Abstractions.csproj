@@ -23,6 +23,20 @@
   <ItemGroup>
     <PackageReference Include="ActualLab.Rpc.TypeScript.Generator" PrivateAssets="all" />
   </ItemGroup>
+  <!-- The package's generator runs on the ActualLab.* and MessagePack it ships with, which may be binary
+       incompatible with this source tree, so the targets run the generator built from it -->
+  <PropertyGroup>
+    <_LocalRpcTypeScriptGeneratorProject>..\..\..\src\ActualLab.Rpc.TypeScript.Generator\ActualLab.Rpc.TypeScript.Generator.csproj</_LocalRpcTypeScriptGeneratorProject>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="$(_LocalRpcTypeScriptGeneratorProject)" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+  <Target Name="_UseLocalRpcTypeScriptGenerator" BeforeTargets="GenerateActualLabRpcTypeScript">
+    <MSBuild Projects="$(_LocalRpcTypeScriptGeneratorProject)" Targets="GetTargetPath"
+             Properties="TargetFramework=$(TargetFramework)">
+      <Output TaskParameter="TargetOutputs" PropertyName="ActualLabRpcTypeScriptGeneratorPath" />
+    </MSBuild>
+  </Target>
 
   <!-- Source generators -->
   <ItemGroup>

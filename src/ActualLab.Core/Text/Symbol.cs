@@ -12,7 +12,7 @@ namespace ActualLab.Text;
 #pragma warning disable MA0001, MA0021, CA1307, CA1721
 
 [StructLayout(LayoutKind.Auto)]
-[DataContract, MessagePackFormatter(typeof(SymbolMessagePackFormatter))]
+[DataContract, MessagePackFormatter(typeof(SymbolMessagePackFormatter<,>))]
 [JsonConverter(typeof(SymbolJsonConverter))]
 [TypeConverter(typeof(SymbolTypeConverter))]
 public readonly partial struct Symbol : IEquatable<Symbol>, IComparable<Symbol>, IConvertibleTo<string>, ISerializable

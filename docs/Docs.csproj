@@ -5,8 +5,6 @@
     <AssemblyName>Docs</AssemblyName>
     <RootNamespace>Docs</RootNamespace>
     <EmitCompilerGeneratedFiles>true</EmitCompilerGeneratedFiles>
-    <!-- MsgPack006: false positive on open generic [MessagePackFormatter] types, see ../Directory.Build.props -->
-    <NoWarn>$(NoWarn);MsgPack006</NoWarn>
   </PropertyGroup>
 
   <ItemGroup>

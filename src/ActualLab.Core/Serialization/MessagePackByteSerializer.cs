@@ -25,7 +25,8 @@ public class MessagePackByteSerializer : IByteSerializer
     private readonly ConcurrentDictionary<Type, MessagePackByteSerializer> _typedSerializerCache
         = new(HardwareInfo.ProcessorCountPo2, 131);
 
-    public static IFormatterResolver DefaultResolver { get; set; } = DefaultMessagePackResolver.Instance;
+    public static MessagePackFormatterResolver DefaultResolver { get; set; }
+        = NewResolver(DefaultMessagePackFormatterFactory.Instance);
 
     public static MessagePackSerializerOptions DefaultOptions {
         get {
@@ -85,7 +86,7 @@ public class MessagePackByteSerializer : IByteSerializer
     }
 
     // Keyed MessagePack: string-keyed maps instead of [Key(N)] arrays for the types of your app
-    // (see KeyedMessagePackResolver). It relies on dynamic code, so it doesn't work under NativeAOT.
+    // (see KeyedMessagePackFormatterFactory). It relies on dynamic code, so it doesn't work under NativeAOT.
     public static MessagePackByteSerializer DefaultKeyed {
         get {
             if (_defaultKeyed is { } value)
@@ -94,7 +95,9 @@ public class MessagePackByteSerializer : IByteSerializer
                 if (_defaultKeyed is { } newValue)
                     return newValue;
 
-                newValue = new(DefaultOptions.WithResolver(KeyedMessagePackResolver.Instance));
+                newValue = new(DefaultOptions with {
+                    Resolver = NewResolver(KeyedMessagePackFormatterFactory.Instance),
+                });
                 Volatile.Write(ref _defaultKeyed, newValue);
                 return newValue;
             }
@@ -104,6 +107,14 @@ public class MessagePackByteSerializer : IByteSerializer
                 Volatile.Write(ref _defaultKeyed, value);
         }
     }
+
+    // Nil in a non-nullable member and a missing required member are accepted, as MessagePack v3 did:
+    // the payloads of older peers and stored data may have them
+    public static MessagePackFormatterResolver NewResolver(MessagePackFormatterFactory factory)
+        => new(factory) {
+            ValidateNullableAnnotations = false,
+            ValidateRequiredMembers = false,
+        };
 
     // Instance members
 
@@ -190,7 +201,21 @@ public class MessagePackByteSerializer<T> : MessagePackByteSerializer, IByteSeri
     }
 
     public T ReadUnscoped(ReadOnlyMemory<byte> data, out int readLength)
-        => MessagePackSerializer.Deserialize<T>(data, Options, out readLength);
+    {
+#if NET9_0_OR_GREATER
+        var reader = new MessagePackReader(data.Span);
+#else
+        var reader = new MessagePackReader(data);
+#endif
+        try {
+            var result = reader.Deserialize<T>(Options);
+            readLength = (int)reader.BytesConsumed;
+            return result;
+        }
+        finally {
+            reader.Dispose();
+        }
+    }
 
     public void WriteUnscoped(IBufferWriter<byte> bufferWriter, T value)
         => MessagePackSerializer.Serialize(bufferWriter, value, Options);

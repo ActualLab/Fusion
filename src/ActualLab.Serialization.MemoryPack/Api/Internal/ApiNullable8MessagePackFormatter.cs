@@ -1,30 +1,45 @@
 using MessagePack;
-using MessagePack.Formatters;
+using SerializerFoundation;
 
 namespace ActualLab.Api.Internal;
-
-// Excluded from the generated resolver: it would build this formatter with MakeGenericType, which
-// can't be analyzed for trimming because of the struct constraint. [MessagePackFormatter] still finds it.
 
 /// <summary>
 /// MessagePack formatter for <see cref="ApiNullable8{T}"/>.
 /// </summary>
-#if NET8_0_OR_GREATER // MessagePack v3 (source-generated resolvers) is used on .NET 8+ only
-[ExcludeFormatterFromSourceGeneratedResolver]
+public sealed class ApiNullable8MessagePackFormatter<TWriteBuffer, TReadBuffer, T>
+    : IMessagePackFormatter<TWriteBuffer, TReadBuffer, ApiNullable8<T>>
+    where TWriteBuffer : struct, IWriteBuffer
+#if NET9_0_OR_GREATER
+    , allows ref struct
 #endif
-public sealed class ApiNullable8MessagePackFormatter<T> : IMessagePackFormatter<ApiNullable8<T>>
+    where TReadBuffer : struct, IReadBuffer
+#if NET9_0_OR_GREATER
+    , allows ref struct
+#endif
     where T : struct
 {
-    public void Serialize(ref MessagePackWriter writer, ApiNullable8<T> value, MessagePackSerializerOptions options)
+    private IMessagePackFormatter<TWriteBuffer, TReadBuffer, T> _formatter = null!;
+
+    public void Initialize(MessagePackFormatterResolver resolver)
+        => _formatter = resolver.GetFormatter<TWriteBuffer, TReadBuffer, T>();
+
+    public void Serialize(ref TWriteBuffer buffer, ref SerializeState state, ApiNullable8<T> value)
     {
         if (!value.HasValue)
-            writer.WriteNil();
+            buffer.WriteNil();
         else
-            options.Resolver.GetFormatterWithVerify<T>().Serialize(ref writer, value.ValueOrDefault, options);
+            _formatter.Serialize(ref buffer, ref state, value.ValueOrDefault);
     }
 
-    public ApiNullable8<T> Deserialize(ref MessagePackReader reader, MessagePackSerializerOptions options)
-        => reader.TryReadNil()
-            ? default(ApiNullable8<T>)
-            : options.Resolver.GetFormatterWithVerify<T>().Deserialize(ref reader, options);
+    public void Deserialize(ref TReadBuffer buffer, ref DeserializeState state, ref ApiNullable8<T> value)
+    {
+        if (buffer.TryReadNil()) {
+            value = default;
+            return;
+        }
+
+        var item = default(T);
+        _formatter.Deserialize(ref buffer, ref state, ref item);
+        value = item;
+    }
 }

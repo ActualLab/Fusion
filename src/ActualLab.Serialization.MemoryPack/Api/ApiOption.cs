@@ -43,7 +43,6 @@ public static class ApiOption
 /// </summary>
 [StructLayout(LayoutKind.Sequential, Pack = 1)] // Important!
 [DataContract]
-[MessagePackFormatter(typeof(ApiOptionMessagePackFormatter<>))]
 [DebuggerDisplay("{" + nameof(DebugValue) + "}")]
 [method: JsonConstructor, SerializationConstructor]
 [method: MethodImpl(MethodImplOptions.AggressiveInlining)]

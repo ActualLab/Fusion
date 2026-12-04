@@ -91,7 +91,7 @@ public class MessagePackSerializationTest(ITestOutputHelper @out) : TestBase(@ou
     {
         var s = new MessagePackByteSerializer(MessagePackByteSerializer.DefaultOptions);
         var bytes = s.Write(value, typeof(T)).WrittenSpan.ToArray();
-        var json = MessagePackSerializer.ConvertToJson(bytes, MessagePackByteSerializer.DefaultOptions);
+        var json = MessagePackSerializer.ConvertToJson(bytes);
         json.Should().Be(expectedJson);
     }
 
@@ -99,7 +99,7 @@ public class MessagePackSerializationTest(ITestOutputHelper @out) : TestBase(@ou
     {
         var s = new MessagePackByteSerializer(MessagePackByteSerializer.DefaultOptions);
         var bytes = s.Write(value, typeof(T)).WrittenSpan.ToArray();
-        var json = MessagePackSerializer.ConvertToJson(bytes, MessagePackByteSerializer.DefaultOptions);
+        var json = MessagePackSerializer.ConvertToJson(bytes);
         assertion.Invoke(json);
     }
 }

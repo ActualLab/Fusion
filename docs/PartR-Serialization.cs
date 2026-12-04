@@ -194,8 +194,8 @@ public static class ConfiguringFormats
 // so we mark this type as RPC-serializable to opt out of TypeRef wrapping.
 [RpcSerializable]
 [MessagePackObject]
-[Union(0, typeof(ShapeCircle))]
-[Union(1, typeof(ShapeRect))]
+[UnionTag(typeof(ShapeCircle), 0)]
+[UnionTag(typeof(ShapeRect), 1)]
 [JsonDerivedType(typeof(ShapeCircle), "circle")]
 [JsonDerivedType(typeof(ShapeRect), "rect")]
 public abstract partial class Shape

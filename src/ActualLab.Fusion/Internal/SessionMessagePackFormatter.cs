@@ -1,23 +1,35 @@
 using MessagePack;
-using MessagePack.Formatters;
 
 namespace ActualLab.Fusion.Internal;
 
 /// <summary>
 /// A MessagePack formatter that serializes <see cref="Session"/> as its string identifier.
 /// </summary>
-public sealed class SessionMessagePackFormatter : IMessagePackFormatter<Session?>
+public sealed partial class SessionMessagePackFormatter<TWriteBuffer, TReadBuffer>
+    : IMessagePackFormatter<TWriteBuffer, TReadBuffer, Session?>
 {
-    public void Serialize(ref MessagePackWriter writer, Session? value, MessagePackSerializerOptions options)
+    private IMessagePackFormatter<TWriteBuffer, TReadBuffer, string?> _stringFormatter = null!;
+
+    public void Initialize(MessagePackFormatterResolver resolver)
+        => _stringFormatter = resolver.GetFormatter<TWriteBuffer, TReadBuffer, string?>();
+
+    public void Serialize(ref TWriteBuffer buffer, ref SerializeState state, Session? value)
     {
         if (ReferenceEquals(value, null))
-            writer.WriteNil();
+            buffer.WriteNil();
         else
-            options.Resolver.GetFormatterWithVerify<string>().Serialize(ref writer, value.Id, options);
+            _stringFormatter.Serialize(ref buffer, ref state, value.Id);
     }
 
-    public Session? Deserialize(ref MessagePackReader reader, MessagePackSerializerOptions options)
-        => reader.TryReadNil()
-            ? null
-            : new(options.Resolver.GetFormatterWithVerify<string>().Deserialize(ref reader, options));
+    public void Deserialize(ref TReadBuffer buffer, ref DeserializeState state, ref Session? value)
+    {
+        if (buffer.TryReadNil()) {
+            value = null;
+            return;
+        }
+
+        var id = default(string);
+        _stringFormatter.Deserialize(ref buffer, ref state, ref id);
+        value = new(id!);
+    }
 }

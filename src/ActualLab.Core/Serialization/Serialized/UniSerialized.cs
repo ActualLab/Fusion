@@ -23,7 +23,6 @@ public static class UniSerialized
 #endif
 [StructLayout(LayoutKind.Auto)]
 [JsonConverter(typeof(UniSerializedJsonConverter))]
-[MessagePackFormatter(typeof(UniSerializedMessagePackFormatter<>))]
 public readonly struct UniSerialized<T>
 {
     public T Value { get; init; } = default!;

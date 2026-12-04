@@ -60,9 +60,9 @@ same way. Types with a formatter of their own (`[MessagePackFormatter]`, built-i
 
 They aren't in the default set; add them with `f.AddKeyedMessagePack()`, and their LZ4 variants
 with `f.AddCompressedVariants(...)` called after it. `MessagePackByteSerializer.DefaultKeyed` is the
-serializer they use. Keyed MessagePack builds its formatters with MessagePack's dynamic code
-generation, so it doesn't work under NativeAOT; `StringKeyMessagePackResolver.TypeFilter` decides
-which types are keyed.
+serializer they use. Keyed MessagePack builds its formatters via reflection and compiled
+expressions, so it doesn't work under NativeAOT; `StringKeyMessagePackFormatterFactory.TypeFilter`
+decides which types are keyed.
 
 ### Binary Formats (MemoryPack)
 
@@ -555,7 +555,7 @@ set equals the producible set.
 ### Opting Out with `[RpcSerializable]`
 
 When the underlying serializer already handles polymorphism
-(e.g., via `[JsonDerivedType]`, `[Union]`, or `[MemoryPackUnion]` if you use the MemoryPack formats),
+(e.g., via `[JsonDerivedType]`, `[UnionTag]`, or `[MemoryPackUnion]` if you use the MemoryPack formats),
 the RPC layer's `TypeRef` wrapping is redundant overhead.
 Apply `[RpcSerializable]` to the base type to tell RPC that
 the type can be serialized directly:
@@ -566,8 +566,8 @@ the type can be serialized directly:
 // so we mark this type as RPC-serializable to opt out of TypeRef wrapping.
 [RpcSerializable]
 [MessagePackObject]
-[Union(0, typeof(ShapeCircle))]
-[Union(1, typeof(ShapeRect))]
+[UnionTag(typeof(ShapeCircle), 0)]
+[UnionTag(typeof(ShapeRect), 1)]
 [JsonDerivedType(typeof(ShapeCircle), "circle")]
 [JsonDerivedType(typeof(ShapeRect), "rect")]
 public abstract partial class Shape
@@ -607,7 +607,7 @@ The attribute uses `Inherited = true`, so derived types also inherit the opt-out
 Use `[RpcSerializable]` when:
 
 - Your abstract base type or interface has serializer-level union support
-  (`[JsonDerivedType]`, `[MemoryPackUnion]`, `[Union]`)
+  (`[JsonDerivedType]`, `[MemoryPackUnion]`, `[UnionTag]`)
 - You want to avoid the overhead of RPC's `TypeRef` wrapping
 - All concrete subtypes are declared in the union configuration
 

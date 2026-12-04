@@ -99,7 +99,7 @@ public static class SerializationTestExt
         var s = new MessagePackByteSerializer().ToTyped<T>();
         using var buffer = s.Write(value);
         var v0 = buffer.WrittenMemory.ToArray();
-        var json0 = MessagePackSerializer.ConvertToJson(v0, MessagePackByteSerializer.DefaultOptions);
+        var json0 = MessagePackSerializer.ConvertToJson(v0);
         output?.WriteLine($"MessagePackByteSerializer: {json0} as {v0.AsByteString()}");
         value = s.Read(v0, out _);
 
