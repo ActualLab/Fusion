@@ -16,8 +16,9 @@ To track updates in real time, see ["Fusion/🎉Releases" on Voxt.ai](https://vo
 Release date: 2026-12-04
 
 A fix release: most of these defects were found by the rebuilt test suite. The TypeScript client now keeps
-remote computeds across a reconnect to the same server, as the .NET client does. Routing and sharding work
-is in progress and partly included; an update follows over the next few days.
+remote computeds across a reconnect to the same server, as the .NET client does. The Mesh routing and
+sharding foundation from Voxt (`ActualLab.Fusion.Mesh`) is a work in progress and partly included;
+an update follows over the next few days.
 
 ### Breaking Changes
 
