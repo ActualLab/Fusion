@@ -314,6 +314,9 @@ public abstract class RpcFrameBasedTransport : RpcTransport
             // The write/flush buffers are disposed once the writer completes,
             // so an in-flight WriteFrame must be awaited no matter how we exit
             await lastFlushTask.SilentAwait(false);
+            // A failed flush exits while this wait is pending. It ends only when RunWriter completes
+            // the channel with that error, so it can't be awaited here and must be observed instead.
+            _ = waitToReadTask?.SuppressExceptions();
         }
     }
 
