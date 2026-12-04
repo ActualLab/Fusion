@@ -12,12 +12,12 @@ public interface ISimpleService : IRpcService
     public Task<RpcNoWait> Ping(string message);
 }
 
-[DataContract, MessagePackObject(true)]
+[DataContract, MessagePackObject]
 public sealed partial record Table<T>(
-    [property: DataMember(Order = 0)] string Title,
-    [property: DataMember(Order = 1)] RpcStream<Row<T>> Rows);
+    [property: DataMember(Order = 0), Key(0)] string Title,
+    [property: DataMember(Order = 1), Key(1)] RpcStream<Row<T>> Rows);
 
-[DataContract, MessagePackObject(true)]
+[DataContract, MessagePackObject]
 public sealed partial record Row<T>(
-    [property: DataMember(Order = 0)] int Index,
-    [property: DataMember(Order = 1)] RpcStream<T> Items);
+    [property: DataMember(Order = 0), Key(0)] int Index,
+    [property: DataMember(Order = 1), Key(1)] RpcStream<T> Items);

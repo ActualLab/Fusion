@@ -92,7 +92,7 @@ public sealed partial class AppJsonContext : JsonSerializerContext;
 
 [MessagePackObject(true)]
 public sealed partial record SayHelloCommand(
-    string Name
+    [property: Key(0)] string Name
 ) : ICommand<string>;
 
 public class TestService : ITestService

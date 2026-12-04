@@ -17,11 +17,11 @@ public interface IChat : IComputeService
     public Task Post(Chat_Post command, CancellationToken cancellationToken);
 }
 
-[DataContract, MessagePackObject(true)]
+[DataContract, MessagePackObject]
 // ReSharper disable once InconsistentNaming
 public sealed partial record Chat_Post(
-    [property: DataMember] string ChatId,
-    [property: DataMember] string Message
+    [property: DataMember(Order = 0), Key(0)] string ChatId,
+    [property: DataMember(Order = 1), Key(1)] string Message
     ) : ICommand<Unit>;
 
 public class Chat(ServerId serverId) : IChat

@@ -8,40 +8,40 @@ using ActualLab.Generators;
 
 namespace Samples.HelloCart;
 
-[DataContract, MessagePackObject(true)]
+[DataContract, MessagePackObject]
 [method: JsonConstructor, SerializationConstructor]
 public partial record Product(
-    [property: DataMember] string Id,
-    [property: DataMember] decimal Price
+    [property: DataMember(Order = 0), Key(0)] string Id,
+    [property: DataMember(Order = 1), Key(1)] decimal Price
 ) : IHasId<string>;
 
-[DataContract, MessagePackObject(true)]
+[DataContract, MessagePackObject]
 [method: JsonConstructor, SerializationConstructor]
 public partial record Cart(
-    [property: DataMember] string Id
+    [property: DataMember(Order = 0), Key(0)] string Id
 ) : IHasId<string>
 {
-    [DataMember]
+    [DataMember(Order = 1), Key(1)]
     public ImmutableDictionary<string, decimal> Items { get; init; } = ImmutableDictionary<string, decimal>.Empty;
 }
 
-[DataContract, MessagePackObject(true)]
+[DataContract, MessagePackObject]
 [method: JsonConstructor, SerializationConstructor]
 public partial record EditCommand<TItem>(
-    [property: DataMember] string Id,
-    [property: DataMember] TItem? Item
+    [property: DataMember(Order = 0), Key(0)] string Id,
+    [property: DataMember(Order = 1), Key(1)] TItem? Item
 ) : ICommand<Unit>
     where TItem : class, IHasId<string>
 {
     public EditCommand(TItem value) : this(value.Id, value) { }
 }
 
-[DataContract, MessagePackObject(true)]
+[DataContract, MessagePackObject]
 [method: JsonConstructor, SerializationConstructor]
 public partial record LogMessageCommand(
-    [property: DataMember] string Uuid,
-    [property: DataMember] string Message,
-    [property: DataMember] Moment DelayUntil = default
+    [property: DataMember(Order = 0), Key(0)] string Uuid,
+    [property: DataMember(Order = 1), Key(1)] string Message,
+    [property: DataMember(Order = 2), Key(2)] Moment DelayUntil = default
 ) : ILocalCommand<Unit>, IHasUuid
 {
     private static long _nextIndex;

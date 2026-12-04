@@ -13,13 +13,13 @@ public interface ISimpleCounter : IRpcService
     public Task<CounterWithOrigin> Increment(SimpleCounter_Increment command, CancellationToken cancellationToken);
 }
 
-[DataContract, MessagePackObject(true)]
+[DataContract, MessagePackObject]
 // ReSharper disable once InconsistentNaming
 public sealed partial record SimpleCounter_Increment(
-    [property: DataMember(Order = 0)] int Key
+    [property: DataMember(Order = 0), Key(0)] int Key
 ) : ICommand<CounterWithOrigin>, IHasShardKey
 {
-    [IgnoreDataMember]
+    [IgnoreDataMember, IgnoreMember]
     public int ShardKey => Key;
 }
 

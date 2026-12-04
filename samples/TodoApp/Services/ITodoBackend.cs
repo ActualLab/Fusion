@@ -21,16 +21,16 @@ public interface ITodoBackend : IComputeService
     public Task<TodoSummary> GetSummary(string folder, CancellationToken cancellationToken = default);
 }
 
-[DataContract, MessagePackObject(true)]
+[DataContract, MessagePackObject]
 // ReSharper disable once InconsistentNaming
 public sealed partial record TodoBackend_AddOrUpdate(
-    [property: DataMember] string Folder,
-    [property: DataMember] TodoItem Item
+    [property: DataMember(Order = 0), Key(0)] string Folder,
+    [property: DataMember(Order = 1), Key(1)] TodoItem Item
 ) : IBackendCommand<TodoItem>;
 
-[DataContract, MessagePackObject(true)]
+[DataContract, MessagePackObject]
 // ReSharper disable once InconsistentNaming
 public sealed partial record TodoBackend_Remove(
-    [property: DataMember] string Folder,
-    [property: DataMember] string Id
+    [property: DataMember(Order = 0), Key(0)] string Folder,
+    [property: DataMember(Order = 1), Key(1)] string Id
 ) : IBackendCommand<Unit>;

@@ -23,34 +23,34 @@ public interface ITodoApi : IComputeService
 
 // Data
 
-[DataContract, MessagePackObject(true)]
+[DataContract, MessagePackObject]
 [ParameterComparer(typeof(ByValueParameterComparer))]
 public sealed partial record TodoItem(
-    [property: DataMember] string Id,
-    [property: DataMember] string Title,
-    [property: DataMember] bool IsDone = false
+    [property: DataMember(Order = 0), Key(0)] string Id,
+    [property: DataMember(Order = 1), Key(1)] string Title,
+    [property: DataMember(Order = 2), Key(2)] bool IsDone = false
 );
 
-[DataContract, MessagePackObject(true)]
+[DataContract, MessagePackObject]
 public sealed partial record TodoSummary(
-    [property: DataMember] int Count,
-    [property: DataMember] int DoneCount)
+    [property: DataMember(Order = 0), Key(0)] int Count,
+    [property: DataMember(Order = 1), Key(1)] int DoneCount)
 {
     public static readonly TodoSummary None = new(0, 0);
 }
 
 // Commands
 
-[DataContract, MessagePackObject(true)]
+[DataContract, MessagePackObject]
 // ReSharper disable once InconsistentNaming
 public sealed partial record Todos_AddOrUpdate(
-    [property: DataMember] Session Session,
-    [property: DataMember] TodoItem Item
+    [property: DataMember(Order = 0), Key(0)] Session Session,
+    [property: DataMember(Order = 1), Key(1)] TodoItem Item
 ) : ISessionCommand<TodoItem>, IDelegatingCommand;
 
-[DataContract, MessagePackObject(true)]
+[DataContract, MessagePackObject]
 // ReSharper disable once InconsistentNaming
 public sealed partial record Todos_Remove(
-    [property: DataMember] Session Session,
-    [property: DataMember] string Id
+    [property: DataMember(Order = 0), Key(0)] Session Session,
+    [property: DataMember(Order = 1), Key(1)] string Id
 ) : ISessionCommand<Unit>, IDelegatingCommand;

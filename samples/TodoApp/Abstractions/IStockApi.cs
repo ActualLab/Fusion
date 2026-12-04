@@ -11,13 +11,13 @@ public interface IStockApi : IComputeService
     public Task<StockPrice?> Get(string symbol, CancellationToken cancellationToken = default);
 }
 
-[DataContract, MessagePackObject(true)]
+[DataContract, MessagePackObject]
 public sealed partial record StockPrice(
-    [property: DataMember] string Symbol,
-    [property: DataMember] string Name,
-    [property: DataMember] decimal Price,
-    [property: DataMember] decimal OpenPrice,
-    [property: DataMember] decimal Change,
-    [property: DataMember] decimal ChangePercent,
-    [property: DataMember] DateTime UpdatedAt
+    [property: DataMember(Order = 0), Key(0)] string Symbol,
+    [property: DataMember(Order = 1), Key(1)] string Name,
+    [property: DataMember(Order = 2), Key(2)] decimal Price,
+    [property: DataMember(Order = 3), Key(3)] decimal OpenPrice,
+    [property: DataMember(Order = 4), Key(4)] decimal Change,
+    [property: DataMember(Order = 5), Key(5)] decimal ChangePercent,
+    [property: DataMember(Order = 6), Key(6)] DateTime UpdatedAt
 );

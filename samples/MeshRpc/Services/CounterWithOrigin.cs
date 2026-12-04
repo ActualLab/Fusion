@@ -5,8 +5,8 @@ namespace Samples.MeshRpc.Services;
 [MessagePackObject(true)]
 [method: SerializationConstructor]
 public sealed partial record CounterWithOrigin(
-    Counter Counter,
-    string Origin)
+    [property: Key(0)] Counter Counter,
+    [property: Key(1)] string Origin)
 {
     public override string ToString()
         => $"{Counter} @ {Origin}";
