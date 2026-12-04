@@ -271,10 +271,6 @@ A channel that is immediately completed and produces no items.
 
 A channel that discards all writes and never produces items on reads.
 
-###### `UnbufferedPushSequence<T>`
-
-An unbuffered push-based async sequence that allows a single enumerator and synchronous push.
-
 ###### `ChannelExt`
 
 Extension methods for `Channel<T>` and related types.

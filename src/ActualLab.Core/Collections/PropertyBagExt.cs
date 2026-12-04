@@ -41,28 +41,6 @@ public static class PropertyBagExt
         return value is not null;
     }
 
-    public static bool TryGet<T>(this PropertyBag bag, string key, [MaybeNullWhen(false)] out T value)
-    {
-        var objValue = bag[typeof(T)];
-        if (objValue is null) {
-            value = default!;
-            return false;
-        }
-        value = (T)objValue;
-        return true;
-    }
-
-    public static bool TryGet<T>(this MutablePropertyBag bag, string key, [MaybeNullWhen(false)] out T value)
-    {
-        var objValue = bag[typeof(T)];
-        if (objValue is null) {
-            value = default!;
-            return false;
-        }
-        value = (T)objValue;
-        return true;
-    }
-
     public static bool KeylessTryGet<T>(this PropertyBag bag, [MaybeNullWhen(false)] out T value)
     {
         var objValue = bag[typeof(T)];
