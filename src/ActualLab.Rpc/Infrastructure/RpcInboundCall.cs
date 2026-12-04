@@ -377,7 +377,7 @@ public abstract class RpcInboundCall : RpcCall
         else if (resultTask.Exception is { } error)
             result = new Result<TResult>(default!, error.GetBaseException());
         else if (resultTask.IsCanceled)
-            result = new Result<TResult>(default!, new TaskCanceledException()); // Technically it's covered by prev. "else if"
+            result = new Result<TResult>(default!, GetCancellationError(resultTask));
         else
             result = resultTask.GetAwaiter().GetResult();
         if (result.Error is { } e and not OperationCanceledException)
@@ -389,6 +389,19 @@ public abstract class RpcInboundCall : RpcCall
         static Result<TResult> InvocationIsStillInProgressErrorResult()
             => new(default!, ActualLab.Internal.Errors.InternalError(
                 "Something is off: remote method isn't completed yet, but the result is requested to be sent."));
+
+        // An async method that throws an OperationCanceledException completes as Canceled, not Faulted,
+        // so its exception - e.g. RpcRerouteException the caller must act on - is available only via await
+        static Exception GetCancellationError(Task task) {
+            try {
+                task.GetAwaiter().GetResult();
+            }
+            catch (Exception e) {
+                return e;
+            }
+
+            return new TaskCanceledException(task);
+        }
     }
 
     // Private methods
