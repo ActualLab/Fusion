@@ -8,7 +8,7 @@ namespace ActualLab.Serialization;
 /// <summary>
 /// A string wrapper representing a raw JSON value with proper serialization support.
 /// </summary>
-[DataContract, MessagePackFormatter(typeof(JsonStringMessagePackFormatter))]
+[DataContract, MessagePackFormatter(typeof(JsonStringMessagePackFormatter<,>))]
 [JsonConverter(typeof(JsonStringJsonConverter))]
 [TypeConverter(typeof(JsonStringTypeConverter))]
 [method: SerializationConstructor] // Has JsonConverters

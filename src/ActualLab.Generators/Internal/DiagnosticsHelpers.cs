@@ -58,11 +58,12 @@ public static class DiagnosticsHelpers
         DiagnosticSeverity.Warning,
         isEnabledByDefault: true);
 
-    private static readonly DiagnosticDescriptor UnrootedMessagePackFormatterDescriptor = new(
+    private static readonly DiagnosticDescriptor UnservedMessagePackTypeDescriptor = new(
         id: "ALG0005",
-        title: "MessagePack formatter of a nested generic type isn't rooted",
-        messageFormat: "The MessagePack formatter of '{0}' isn't rooted for NativeAOT: it's a nested generic "
-            + "[MessagePackObject] type; move it out of '{1}' or keep its formatter with CodeKeeper.Keep",
+        title: "MessagePack won't serialize a closed generic type under NativeAOT",
+        messageFormat: "MessagePack won't serialize '{0}' under NativeAOT: it serves a closed generic "
+            + "[MessagePackObject] type only if '{1}' declares it: add [MessagePackSerializable(typeof({0}))] "
+            + "to a partial class there",
         category: nameof(SerializationRootsGenerator),
         DiagnosticSeverity.Warning,
         isEnabledByDefault: true);
@@ -109,12 +110,12 @@ public static class DiagnosticsHelpers
             parameter.Name,
             reason);
 
-    public static Diagnostic UnrootedMessagePackFormatter(INamedTypeSymbol type)
+    public static Diagnostic UnservedMessagePackType(INamedTypeSymbol type)
         => Diagnostic.Create(
-            UnrootedMessagePackFormatterDescriptor,
+            UnservedMessagePackTypeDescriptor,
             type.OriginalDefinition.Locations.FirstOrDefault(l => l.IsInSource) ?? Location.None,
             type.ToDisplayString(),
-            type.ContainingType!.ToDisplayString());
+            type.OriginalDefinition.ContainingAssembly.Name);
 
     public static Diagnostic UncoveredRpcJsonType(ITypeSymbol type, IMethodSymbol method)
         => Diagnostic.Create(

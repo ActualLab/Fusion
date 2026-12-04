@@ -184,7 +184,6 @@ public static class SerializedWrappers
 /*
 #region PartS_UniSerializedStructure
 [JsonConverter(typeof(UniSerializedJsonConverter))]
-[MessagePackFormatter(typeof(UniSerializedMessagePackFormatter<>))]
 public readonly struct UniSerialized<T>
 {
     public T Value { get; init; }

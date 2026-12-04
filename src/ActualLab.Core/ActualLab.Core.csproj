@@ -73,7 +73,7 @@
     <PackageReference Include="System.Threading.Channels" VersionOverride="$(MicrosoftExtensionsVersion8)" />
   </ItemGroup>
   <ItemGroup Condition="$(TargetFramework.StartsWith('net7'))">
-    <PackageReference Include="MessagePack" VersionOverride="$(MessagePackVersion2)" />
+    <PackageReference Include="MessagePack" />
     <PackageReference Include="Microsoft.Extensions.Configuration.Abstractions" VersionOverride="$(MicrosoftExtensionsVersion7)" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" VersionOverride="$(MicrosoftExtensionsVersion7)" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" VersionOverride="$(MicrosoftExtensionsVersion7)" />
@@ -82,12 +82,12 @@
     <PackageReference Include="Microsoft.Extensions.Hosting.Abstractions" VersionOverride="$(MicrosoftExtensionsVersion7)" />
     <PackageReference Include="Microsoft.Extensions.Options" VersionOverride="$(MicrosoftExtensionsVersion7)" />
     <PackageReference Include="Microsoft.Extensions.Configuration.Binder" VersionOverride="$(MicrosoftExtensionsVersion7)" />
-    <PackageReference Include="System.Collections.Immutable" VersionOverride="$(MicrosoftExtensionsVersion7)" />
+    <PackageReference Include="System.Collections.Immutable" VersionOverride="$(MicrosoftExtensionsVersion8)" />  <!-- MessagePack v4 needs 8.0+ -->
     <PackageReference Include="System.IO.Hashing" VersionOverride="$(MicrosoftExtensionsVersion8)" /> <!-- Intended! -->
     <PackageReference Include="System.Threading.Channels" VersionOverride="$(MicrosoftExtensionsVersion7)" />
   </ItemGroup>
   <ItemGroup Condition="!($(TargetFramework.StartsWith('net11')) or $(TargetFramework.StartsWith('net10')) or $(TargetFramework.StartsWith('net9')) or $(TargetFramework.StartsWith('net8')) or $(TargetFramework.StartsWith('net7')))">
-    <PackageReference Include="MessagePack" VersionOverride="$(MessagePackVersion2)" />
+    <PackageReference Include="MessagePack" />
     <PackageReference Include="Microsoft.Extensions.Configuration.Abstractions" VersionOverride="$(MicrosoftExtensionsVersion6)" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" VersionOverride="$(MicrosoftExtensionsVersion6)" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" VersionOverride="$(MicrosoftExtensionsVersion6)" />
@@ -96,12 +96,12 @@
     <PackageReference Include="Microsoft.Extensions.Hosting.Abstractions" VersionOverride="$(MicrosoftExtensionsVersion6)" />
     <PackageReference Include="Microsoft.Extensions.Options" VersionOverride="$(MicrosoftExtensionsVersion6)" />
     <PackageReference Include="Microsoft.Extensions.Configuration.Binder" VersionOverride="$(MicrosoftExtensionsVersion6)" />
-    <PackageReference Include="System.Collections.Immutable" VersionOverride="$(MicrosoftExtensionsVersion6)" />
+    <PackageReference Include="System.Collections.Immutable" VersionOverride="$(MicrosoftExtensionsVersion8)" />  <!-- MessagePack v4 needs 8.0+ -->
     <PackageReference Include="System.IO.Hashing" VersionOverride="$(MicrosoftExtensionsVersion8)" />  <!-- Intended! -->
     <PackageReference Include="System.Threading.Channels" VersionOverride="$(MicrosoftExtensionsVersion6)" />
     <!-- Microsoft.Extensions.Hosting used to bring them; Core needs their 6.0 APIs on these targets -->
     <PackageReference Include="System.Diagnostics.DiagnosticSource" VersionOverride="$(MicrosoftExtensionsVersion6)" />
-    <PackageReference Include="System.Text.Json" VersionOverride="$(MicrosoftExtensionsVersion6)" />
+    <PackageReference Include="System.Text.Json" VersionOverride="$(MessagePackSystemTextJsonVersion)" />
   </ItemGroup>
 
   <!-- System.ComponentModel.DataAnnotations (ConfigurationExt, TransiencyResolvers) is in the shared framework,

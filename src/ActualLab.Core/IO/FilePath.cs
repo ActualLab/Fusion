@@ -10,7 +10,7 @@ namespace ActualLab.IO;
 /// with operators for joining and combining paths.
 /// </summary>
 [StructLayout(LayoutKind.Auto)]
-[DataContract, MessagePackFormatter(typeof(FilePathMessagePackFormatter))]
+[DataContract, MessagePackFormatter(typeof(FilePathMessagePackFormatter<,>))]
 [JsonConverter(typeof(FilePathJsonConverter))]
 [TypeConverter(typeof(FilePathTypeConverter))]
 public readonly partial struct FilePath : IEquatable<FilePath>, IComparable<FilePath>

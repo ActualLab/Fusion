@@ -1,56 +1,69 @@
 using ActualLab.Collections.Internal;
 using MessagePack;
-using MessagePack.Formatters;
+using SerializerFoundation;
 
 namespace ActualLab.Serialization.Internal;
 
 /// <summary>
 /// A MessagePack formatter for <see cref="PropertyBagItem{TSchema}"/>.
 /// </summary>
-public sealed class PropertyBagItemMessagePackFormatter<TSchema> : IMessagePackFormatter<PropertyBagItem<TSchema>>
+public sealed class PropertyBagItemMessagePackFormatter<TWriteBuffer, TReadBuffer, TSchema>
+    : IMessagePackFormatter<TWriteBuffer, TReadBuffer, PropertyBagItem<TSchema>>
+    where TWriteBuffer : struct, IWriteBuffer
+#if NET9_0_OR_GREATER
+    , allows ref struct
+#endif
+    where TReadBuffer : struct, IReadBuffer
+#if NET9_0_OR_GREATER
+    , allows ref struct
+#endif
     where TSchema : TypeSchema
 {
-    public void Serialize(
-        ref MessagePackWriter writer,
-        PropertyBagItem<TSchema> value,
-        MessagePackSerializerOptions options)
+    private IMessagePackFormatter<TWriteBuffer, TReadBuffer, string?> _keyFormatter = null!;
+    private IMessagePackFormatter<TWriteBuffer, TReadBuffer, TypeDecoratingUniSerialized<TSchema, object>>
+        _serializedFormatter = null!;
+
+    public void Initialize(MessagePackFormatterResolver resolver)
     {
-        writer.WriteArrayHeader(2);
-        options.Resolver.GetFormatterWithVerify<string>().Serialize(ref writer, value.Key, options);
-        options.Resolver.GetFormatterWithVerify<TypeDecoratingUniSerialized<TSchema, object>>()
-            .Serialize(ref writer, value.Serialized, options);
+        _keyFormatter = resolver.GetFormatter<TWriteBuffer, TReadBuffer, string?>();
+        _serializedFormatter = resolver
+            .GetFormatter<TWriteBuffer, TReadBuffer, TypeDecoratingUniSerialized<TSchema, object>>();
     }
 
-    public PropertyBagItem<TSchema> Deserialize(
-        ref MessagePackReader reader,
-        MessagePackSerializerOptions options)
+    public void Serialize(ref TWriteBuffer buffer, ref SerializeState state, PropertyBagItem<TSchema> value)
     {
-        if (reader.TryReadNil())
-            return default;
+        buffer.WriteArrayHeader(2);
+        state.Enter();
+        _keyFormatter.Serialize(ref buffer, ref state, value.Key);
+        _serializedFormatter.Serialize(ref buffer, ref state, value.Serialized);
+        state.Exit();
+    }
 
-        options.Security.DepthStep(ref reader);
-        try {
-            var key = default(string);
-            var serialized = default(TypeDecoratingUniSerialized<TSchema, object>);
-            var count = reader.ReadArrayHeader();
-            for (var i = 0; i < count; i++) {
-                switch (i) {
-                case 0:
-                    key = options.Resolver.GetFormatterWithVerify<string>().Deserialize(ref reader, options);
-                    break;
-                case 1:
-                    serialized = options.Resolver.GetFormatterWithVerify<TypeDecoratingUniSerialized<TSchema, object>>()
-                        .Deserialize(ref reader, options);
-                    break;
-                default:
-                    reader.Skip();
-                    break;
-                }
+    public void Deserialize(ref TReadBuffer buffer, ref DeserializeState state, ref PropertyBagItem<TSchema> value)
+    {
+        if (buffer.TryReadNil()) {
+            value = default;
+            return;
+        }
+
+        var key = default(string);
+        var serialized = default(TypeDecoratingUniSerialized<TSchema, object>);
+        var count = buffer.ReadArrayHeader(ref state);
+        state.Enter();
+        for (var i = 0; i < count; i++) {
+            switch (i) {
+            case 0:
+                _keyFormatter.Deserialize(ref buffer, ref state, ref key);
+                break;
+            case 1:
+                _serializedFormatter.Deserialize(ref buffer, ref state, ref serialized);
+                break;
+            default:
+                buffer.Skip();
+                break;
             }
-            return new PropertyBagItem<TSchema>(key!, serialized);
         }
-        finally {
-            reader.Depth--;
-        }
+        state.Exit();
+        value = new PropertyBagItem<TSchema>(key!, serialized);
     }
 }

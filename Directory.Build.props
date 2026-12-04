@@ -108,11 +108,6 @@
     <!-- NETSDK1138: The target framework 'net5.0' is out of support. -->
     <NoWarn>$(NoWarn);NU1603;NU1901;NU1902;NU1903;NU1904;NU5105;NETSDK1138</NoWarn>
     <!-- Roslyn analyzers' suppressions (some of these are errors, not just warnings) -->
-    <!-- MsgPack006: False positive error on open generic [MessagePackFormatter] types.
-         The source generator can't validate IMessagePackFormatter on unbound generic types
-         (Roslyn returns empty AllInterfaces for unbound generics).
-         See: https://github.com/dotnet/roslyn/issues/66512 -->
-    <NoWarn>$(NoWarn);MsgPack006</NoWarn>
     <!-- C# -->
     <!-- CA1062: Validate arguments of public methods -->
     <!-- CS1591: Missing XML comment for publicly visible type or member -->

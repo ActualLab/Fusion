@@ -25,8 +25,8 @@ public partial record HelloCommand(
 [MemoryPackUnion(0, typeof(NonPolymorphicDerived))]
 [MemoryPackUnion(1, typeof(NonPolymorphicDerived2))]
 [MessagePackObject]
-[MessagePack.Union(0, typeof(NonPolymorphicDerived))]
-[MessagePack.Union(1, typeof(NonPolymorphicDerived2))]
+[MessagePack.UnionTag(typeof(NonPolymorphicDerived), 0)]
+[MessagePack.UnionTag(typeof(NonPolymorphicDerived2), 1)]
 [JsonDerivedType(typeof(NonPolymorphicDerived), "derived")]
 [JsonDerivedType(typeof(NonPolymorphicDerived2), "derived2")]
 public abstract partial class NonPolymorphicBase

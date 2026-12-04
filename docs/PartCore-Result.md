@@ -224,15 +224,16 @@ public interface IOption
 Both `Result<T>` and `Option<T>` support all serialization formats:
 
 ```cs
-[DataContract, MessagePackFormatter(typeof(OptionMessagePackFormatter<>))]
+[DataContract]
 public readonly partial struct Option<T> { ... }
 
-[DataContract, MessagePackFormatter(typeof(ResultMessagePackFormatter<>))]
+[DataContract]
 public readonly partial struct Result<T> { ... }
 ```
 
 - System.Text.Json and MessagePack support is built in (`[DataContract]`, the
-  System.Text.Json attributes and the MessagePack formatters above).
+  System.Text.Json attributes, and the `OptionMessagePackFormatter` / `ResultMessagePackFormatter`
+  MessagePack formatters `ActualLab.Core` registers).
 - Newtonsoft.Json support comes from `ActualLab.Serialization.NewtonsoftJson`, which reads the
   System.Text.Json and `[DataContract]` attributes via `NewtonsoftJsonContractResolver`.
 - MemoryPack support comes from `ActualLab.Serialization.MemoryPack`, which registers formatters for

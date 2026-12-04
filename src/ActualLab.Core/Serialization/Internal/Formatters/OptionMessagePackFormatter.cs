@@ -1,34 +1,50 @@
 using MessagePack;
-using MessagePack.Formatters;
 
 namespace ActualLab.Serialization.Internal;
 
 /// <summary>
 /// A MessagePack formatter for <see cref="Option{T}"/>.
 /// </summary>
-public sealed class OptionMessagePackFormatter<T> : IMessagePackFormatter<Option<T>>
+public sealed partial class OptionMessagePackFormatter<TWriteBuffer, TReadBuffer, T>
+    : IMessagePackFormatter<TWriteBuffer, TReadBuffer, Option<T>>
 {
-    public void Serialize(ref MessagePackWriter writer, Option<T> value, MessagePackSerializerOptions options)
+    private IMessagePackFormatter<TWriteBuffer, TReadBuffer, T> _formatter = null!;
+
+    public void Initialize(MessagePackFormatterResolver resolver)
+        => _formatter = resolver.GetFormatter<TWriteBuffer, TReadBuffer, T>();
+
+    public void Serialize(ref TWriteBuffer buffer, ref SerializeState state, Option<T> value)
     {
-        if (!value.HasValue)
-            writer.WriteArrayHeader(0);
-        else {
-            writer.WriteArrayHeader(1);
-            options.Resolver.GetFormatterWithVerify<T>().Serialize(ref writer, value.ValueOrDefault!, options);
+        if (!value.HasValue) {
+            buffer.WriteArrayHeader(0);
+            return;
         }
+
+        buffer.WriteArrayHeader(1);
+        state.Enter();
+        _formatter.Serialize(ref buffer, ref state, value.ValueOrDefault!);
+        state.Exit();
     }
 
-    public Option<T> Deserialize(ref MessagePackReader reader, MessagePackSerializerOptions options)
+    public void Deserialize(ref TReadBuffer buffer, ref DeserializeState state, ref Option<T> value)
     {
-        if (reader.TryReadNil())
-            return default;
+        if (buffer.TryReadNil()) {
+            value = default;
+            return;
+        }
 
-        var count = reader.ReadArrayHeader();
-        if (count == 0)
-            return default;
+        var count = buffer.ReadArrayHeader(ref state);
+        if (count == 0) {
+            value = default;
+            return;
+        }
         if (count != 1)
             throw new MessagePackSerializationException($"Expected 0 or 1 items, but got {count}.");
 
-        return options.Resolver.GetFormatterWithVerify<T>().Deserialize(ref reader, options);
+        var item = default(T)!;
+        state.Enter();
+        _formatter.Deserialize(ref buffer, ref state, ref item);
+        state.Exit();
+        value = item;
     }
 }

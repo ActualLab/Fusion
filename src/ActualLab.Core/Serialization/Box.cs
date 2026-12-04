@@ -15,7 +15,6 @@ public interface IBox
 /// A serializable immutable box that wraps a single value of type <typeparamref name="T"/>.
 /// </summary>
 [DataContract]
-[MessagePackFormatter(typeof(BoxMessagePackFormatter<>))]
 [method: JsonConstructor, SerializationConstructor]
 public sealed partial record Box<T>(
     [property: DataMember(Order = 0)] T Value

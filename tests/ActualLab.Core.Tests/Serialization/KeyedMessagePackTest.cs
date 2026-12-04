@@ -45,6 +45,28 @@ public class KeyedMessagePackTest(ITestOutputHelper @out) : TestBase(@out)
     }
 
     [Fact]
+    public void KeysShouldBeMemberNames()
+    {
+        // arrange
+        var named = new NamedKeyedDto { Value = "a", Ignored = "b" };
+        var keyAsPropertyName = new KeyAsPropertyNameDto { Name = "c", Count = 1 };
+
+        // act
+        var namedJson = ToJson(MessagePackByteSerializer.DefaultKeyed, named);
+        var keyAsPropertyNameJson = ToJson(MessagePackByteSerializer.DefaultKeyed, keyAsPropertyName);
+        var serializer = MessagePackByteSerializer.DefaultKeyed;
+        using var buffer = serializer.Write(keyAsPropertyName, typeof(KeyAsPropertyNameDto));
+        var data = buffer.WrittenMemory;
+        var copy = serializer.Read<KeyAsPropertyNameDto>(ref data);
+
+        // assert
+        namedJson.Should().Be("{\"Value\":\"a\"}", "keyed MessagePack ignores [DataMember] names, as v3 did");
+        keyAsPropertyNameJson.Should().Be("{\"Name\":\"c\",\"Count\":1}");
+        copy.Name.Should().Be("c");
+        copy.Count.Should().Be(1);
+    }
+
+    [Fact]
     public void FrameworkTypesShouldKeepTheirLayout()
     {
         // arrange
@@ -55,8 +77,8 @@ public class KeyedMessagePackTest(ITestOutputHelper @out) : TestBase(@out)
         var defaultJson = ToJson(MessagePackByteSerializer.Default, handshake);
 
         // assert
-        StringKeyMessagePackResolver.IsFrameworkAssembly(typeof(RpcHandshake).Assembly).Should().BeTrue();
-        StringKeyMessagePackResolver.IsFrameworkAssembly(typeof(KeyedDto).Assembly).Should().BeFalse();
+        StringKeyMessagePackFormatterFactory.IsFrameworkAssembly(typeof(RpcHandshake).Assembly).Should().BeTrue();
+        StringKeyMessagePackFormatterFactory.IsFrameworkAssembly(typeof(KeyedDto).Assembly).Should().BeFalse();
         keyedJson.Should().Be(defaultJson);
     }
 
@@ -93,7 +115,7 @@ public class KeyedMessagePackTest(ITestOutputHelper @out) : TestBase(@out)
     private static string ToJson<T>(MessagePackByteSerializer serializer, T value)
     {
         using var buffer = serializer.Write(value, typeof(T));
-        return MessagePackSerializer.ConvertToJson(buffer.WrittenMemory);
+        return MessagePackSerializer.ConvertToJson(buffer.WrittenSpan);
     }
 }
 
@@ -111,4 +133,18 @@ public sealed class KeyedDto
 public sealed class KeyedItem
 {
     [DataMember(Order = 0), Key(0)] public string Value { get; set; } = "";
+}
+
+[DataContract]
+public sealed class NamedKeyedDto
+{
+    [DataMember(Name = "v")] public string Value { get; set; } = "";
+    [IgnoreDataMember] public string Ignored { get; set; } = "";
+}
+
+[MessagePackObject(true)]
+public sealed class KeyAsPropertyNameDto
+{
+    public string Name { get; set; } = "";
+    public int Count { get; set; }
 }

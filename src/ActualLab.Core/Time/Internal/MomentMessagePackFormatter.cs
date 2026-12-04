@@ -1,16 +1,20 @@
 using MessagePack;
-using MessagePack.Formatters;
 
 namespace ActualLab.Time.Internal;
 
 /// <summary>
 /// MessagePack formatter for <see cref="Moment"/>.
 /// </summary>
-public class MomentMessagePackFormatter : IMessagePackFormatter<Moment>
+public sealed partial class MomentMessagePackFormatter<TWriteBuffer, TReadBuffer>
+    : IMessagePackFormatter<TWriteBuffer, TReadBuffer, Moment>
 {
-    public void Serialize(ref MessagePackWriter writer, Moment value, MessagePackSerializerOptions options)
-        => writer.WriteInt64(value.EpochOffsetTicks);
+    public void Initialize(MessagePackFormatterResolver resolver)
+    { }
 
-    public Moment Deserialize(ref MessagePackReader reader, MessagePackSerializerOptions options)
-        => reader.TryReadNil() ? default : new(reader.ReadInt64());
+    // Fixed-width int64: MessagePack v3 wrote it this way, and the bytes must stay the same
+    public void Serialize(ref TWriteBuffer buffer, ref SerializeState state, Moment value)
+        => buffer.WriteForcedInt64(value.EpochOffsetTicks);
+
+    public void Deserialize(ref TReadBuffer buffer, ref DeserializeState state, ref Moment value)
+        => value = buffer.TryReadNil() ? default : new(buffer.ReadInt64());
 }

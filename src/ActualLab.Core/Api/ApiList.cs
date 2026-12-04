@@ -6,7 +6,7 @@ namespace ActualLab.Api;
 /// <summary>
 /// A serializable list intended for use in API contracts.
 /// </summary>
-[DataContract, MessagePackObject]
+[DataContract]
 public sealed partial class ApiList<T> : List<T>
 {
     [JsonIgnore, IgnoreDataMember, IgnoreMember]

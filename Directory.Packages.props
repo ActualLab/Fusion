@@ -86,8 +86,9 @@
     <!-- Serialization -->
     <NewtonsoftJsonVersion>[13.0.4,)</NewtonsoftJsonVersion>
     <MemoryPackVersion>[1.21.4,)</MemoryPackVersion>
-    <MessagePackVersion>[3.1.12,4.0)</MessagePackVersion>
-    <MessagePackVersion2>[2.5.307,)</MessagePackVersion2>
+    <MessagePackVersion>[4.0.0,)</MessagePackVersion>
+    <!-- The System.Text.Json version MessagePack v4 requires on the targets that don't have .NET 8+ -->
+    <MessagePackSystemTextJsonVersion>[8.0.5,)</MessagePackSystemTextJsonVersion>
     <NerdbankMessagePackVersion>[1.4.82,)</NerdbankMessagePackVersion>
     <!-- Other -->
     <!-- 3.1+ is the floor on .NET 11: earlier versions read MulticastDelegate._invocationList via

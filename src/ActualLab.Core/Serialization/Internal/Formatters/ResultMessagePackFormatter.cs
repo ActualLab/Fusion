@@ -1,32 +1,45 @@
 using MessagePack;
-using MessagePack.Formatters;
 
 namespace ActualLab.Serialization.Internal;
 
-public sealed class ResultMessagePackFormatter<T> : IMessagePackFormatter<Result<T>>
+public sealed partial class ResultMessagePackFormatter<TWriteBuffer, TReadBuffer, T>
+    : IMessagePackFormatter<TWriteBuffer, TReadBuffer, Result<T>>
 {
-    // NB: T? on an unconstrained generic erases to T at IL level, so SG-generated code
-    // for a [Key(n)] T? property also calls GetFormatterWithVerify<T>() (verified via
-    // typeof(T?) probe — returns the same type as typeof(T) when T is unconstrained).
-    // We match that shape exactly to stay wire-compatible with SG output.
-    public void Serialize(ref MessagePackWriter writer, Result<T> value, MessagePackSerializerOptions options)
+    private IMessagePackFormatter<TWriteBuffer, TReadBuffer, T> _valueFormatter = null!;
+    private IMessagePackFormatter<TWriteBuffer, TReadBuffer, ExceptionInfo?> _exceptionInfoFormatter = null!;
+
+    public void Initialize(MessagePackFormatterResolver resolver)
     {
-        writer.WriteArrayHeader(2);
-        options.Resolver.GetFormatterWithVerify<T>().Serialize(ref writer, value.ValueOrDefault!, options);
-        options.Resolver.GetFormatterWithVerify<ExceptionInfo?>().Serialize(ref writer, value.ExceptionInfo, options);
+        _valueFormatter = resolver.GetFormatter<TWriteBuffer, TReadBuffer, T>();
+        _exceptionInfoFormatter = resolver.GetFormatter<TWriteBuffer, TReadBuffer, ExceptionInfo?>();
     }
 
-    public Result<T> Deserialize(ref MessagePackReader reader, MessagePackSerializerOptions options)
+    public void Serialize(ref TWriteBuffer buffer, ref SerializeState state, Result<T> value)
     {
-        if (reader.TryReadNil())
-            return default;
+        buffer.WriteArrayHeader(2);
+        state.Enter();
+        _valueFormatter.Serialize(ref buffer, ref state, value.ValueOrDefault!);
+        _exceptionInfoFormatter.Serialize(ref buffer, ref state, value.ExceptionInfo);
+        state.Exit();
+    }
 
-        var count = reader.ReadArrayHeader();
+    public void Deserialize(ref TReadBuffer buffer, ref DeserializeState state, ref Result<T> value)
+    {
+        if (buffer.TryReadNil()) {
+            value = default;
+            return;
+        }
+
+        var count = buffer.ReadArrayHeader(ref state);
         if (count != 2)
             throw new MessagePackSerializationException($"Expected 2 items for Result<>, but got {count}.");
 
-        var value = options.Resolver.GetFormatterWithVerify<T>().Deserialize(ref reader, options);
-        var exceptionInfo = options.Resolver.GetFormatterWithVerify<ExceptionInfo?>().Deserialize(ref reader, options);
-        return new Result<T>(value, exceptionInfo);
+        var item = default(T)!;
+        var exceptionInfo = default(ExceptionInfo?);
+        state.Enter();
+        _valueFormatter.Deserialize(ref buffer, ref state, ref item);
+        _exceptionInfoFormatter.Deserialize(ref buffer, ref state, ref exceptionInfo);
+        state.Exit();
+        value = new Result<T>(item, exceptionInfo);
     }
 }

@@ -1,23 +1,35 @@
 using MessagePack;
-using MessagePack.Formatters;
 
 namespace ActualLab.Serialization.Internal;
 
 /// <summary>
 /// A MessagePack formatter for <see cref="JsonString"/>.
 /// </summary>
-public sealed class JsonStringMessagePackFormatter : IMessagePackFormatter<JsonString?>
+public sealed partial class JsonStringMessagePackFormatter<TWriteBuffer, TReadBuffer>
+    : IMessagePackFormatter<TWriteBuffer, TReadBuffer, JsonString?>
 {
-    public void Serialize(ref MessagePackWriter writer, JsonString? value, MessagePackSerializerOptions options)
+    private IMessagePackFormatter<TWriteBuffer, TReadBuffer, string?> _stringFormatter = null!;
+
+    public void Initialize(MessagePackFormatterResolver resolver)
+        => _stringFormatter = resolver.GetFormatter<TWriteBuffer, TReadBuffer, string?>();
+
+    public void Serialize(ref TWriteBuffer buffer, ref SerializeState state, JsonString? value)
     {
         if (value is null)
-            writer.WriteNil();
+            buffer.WriteNil();
         else
-            options.Resolver.GetFormatterWithVerify<string>().Serialize(ref writer, value.Value, options);
+            _stringFormatter.Serialize(ref buffer, ref state, value.Value);
     }
 
-    public JsonString? Deserialize(ref MessagePackReader reader, MessagePackSerializerOptions options)
-        => reader.TryReadNil()
-            ? null
-            : new(options.Resolver.GetFormatterWithVerify<string>().Deserialize(ref reader, options));
+    public void Deserialize(ref TReadBuffer buffer, ref DeserializeState state, ref JsonString? value)
+    {
+        if (buffer.TryReadNil()) {
+            value = null;
+            return;
+        }
+
+        var s = default(string);
+        _stringFormatter.Deserialize(ref buffer, ref state, ref s);
+        value = new(s!);
+    }
 }

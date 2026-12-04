@@ -16,9 +16,9 @@ using ActualLab.Compression;
 
 // What each serializer needs under NativeAOT - one file per serializer in the Roots folder.
 // ActualLab.Generators emits the MessagePack and System.Text.Json roots (ACTUALLAB_SERIALIZATION_ROOTS
-// in the project file), so their Keep calls stay commented out; the rest have no generator support.
+// in the project file), so their Keep and Register calls stay commented out; the rest have no generator support.
 SerializableTypeRoots.Keep();
-// MessagePackRoots.Keep();
+// MessagePackRoots.Register();
 // SystemJsonRoots.Keep();
 SystemJsonRoots.Register();
 MemoryPackRoots.Keep();

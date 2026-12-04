@@ -23,7 +23,6 @@ public static class TypeDecoratingUniSerialized
 #endif
 [StructLayout(LayoutKind.Auto)]
 [JsonConverter(typeof(UniSerializedJsonConverter))]
-[MessagePackFormatter(typeof(TypeDecoratingUniSerializedMessagePackFormatter<,>))]
 public readonly struct TypeDecoratingUniSerialized<TSchema, T>
     where TSchema : TypeSchema
 {

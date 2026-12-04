@@ -31,7 +31,6 @@ public static class ApiNullable8
 /// <typeparam name="T">The type of <see cref="Value"/>.</typeparam>
 [StructLayout(LayoutKind.Sequential, Pack = 8)] // Important!
 [DataContract]
-[MessagePackFormatter(typeof(ApiNullable8MessagePackFormatter<>))]
 [DebuggerDisplay("{" + nameof(DebugValue) + "}")]
 public readonly partial struct ApiNullable8<T>
     : IEquatable<ApiNullable8<T>>, IComparable<ApiNullable8<T>>,

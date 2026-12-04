@@ -6,7 +6,7 @@ namespace ActualLab.Api;
 /// <summary>
 /// A serializable dictionary with sorted enumeration, intended for use in API contracts.
 /// </summary>
-[DataContract, MessagePackObject]
+[DataContract]
 public sealed partial class ApiMap<TKey, TValue>
     : Dictionary<TKey, TValue>, IEnumerable<KeyValuePair<TKey, TValue>>
     where TKey : notnull

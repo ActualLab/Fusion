@@ -278,7 +278,6 @@ public readonly struct Result : IResult, IEquatable<Result>, IEquatable<IResult>
 [StructLayout(LayoutKind.Auto)]
 [DebuggerDisplay("({" + nameof(ValueOrDefault) + "}, Error = {" + nameof(Error) + "})")]
 [DataContract]
-[MessagePackFormatter(typeof(ResultMessagePackFormatter<>))]
 public readonly partial struct Result<T> : IResult<T>, IEquatable<Result<T>>
 {
     /// <inheritdoc />

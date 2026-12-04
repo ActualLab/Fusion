@@ -8,24 +8,42 @@ internal sealed partial class SerializationRootsBuilder
 {
     private const string CodeKeeperTypeName = "global::ActualLab.Trimming.CodeKeeper";
     private const string RootsTypeName = "ActualLabSerializationRoots";
-    private const string GeneratedMessagePackResolverTypeName = "MessagePack.GeneratedMessagePackResolver";
+    private const string MessagePackFactoryTypeName = "ActualLabMessagePackFormatterFactory";
     // Bounds the walk: [DataContract] class Node<T> { public Node<List<T>> Next; } expands forever
     private const int MaxDepth = 8;
-    // MessagePack's DynamicGenericResolver closes these via MakeGenericType
-    private static readonly (string TypeName, string FormatterTypeName)[] MessagePackBuiltInFormatters = [
-        ("System.Collections.Generic.List`1", "MessagePack.Formatters.ListFormatter`1"),
-        ("System.Collections.Generic.Dictionary`2", "MessagePack.Formatters.DictionaryFormatter`2"),
-        ("System.Nullable`1", "MessagePack.Formatters.NullableFormatter`1"),
+    // Generic type definition -> its formatter definition, generic over the buffers and its type arguments.
+    // MessagePack closes these via MakeGenericType, which NativeAOT can't do, so the generated factory creates them.
+    // ActualLab's ones are the formatters DefaultMessagePackFormatterFactory.RegisterFormatters registers.
+    private static readonly (string TypeName, string FormatterTypeName)[] MessagePackGenericFormatters = [
+        ("System.Collections.Generic.List`1", "MessagePack.Formatters.ListFormatter`3"),
+        ("System.Collections.Generic.Dictionary`2", "MessagePack.Formatters.DictionaryFormatter`4"),
+        ("System.Nullable`1", "MessagePack.Formatters.NullableFormatter`3"),
+        ("ActualLab.Option`1", "ActualLab.Serialization.Internal.OptionMessagePackFormatter`3"),
+        ("ActualLab.Result`1", "ActualLab.Serialization.Internal.ResultMessagePackFormatter`3"),
+        ("ActualLab.Api.ApiArray`1", "ActualLab.Api.Internal.ApiArrayMessagePackFormatter`3"),
+        ("ActualLab.Api.ApiList`1", "ActualLab.Api.Internal.ApiListMessagePackFormatter`3"),
+        ("ActualLab.Api.ApiSet`1", "ActualLab.Api.Internal.ApiSetMessagePackFormatter`3"),
+        ("ActualLab.Api.ApiMap`2", "ActualLab.Api.Internal.ApiMapMessagePackFormatter`4"),
+        ("ActualLab.Api.ApiOption`1", "ActualLab.Api.Internal.ApiOptionMessagePackFormatter`3"),
+        ("ActualLab.Api.ApiNullable`1", "ActualLab.Api.Internal.ApiNullableMessagePackFormatter`3"),
+        ("ActualLab.Api.ApiNullable8`1", "ActualLab.Api.Internal.ApiNullable8MessagePackFormatter`3"),
+        ("ActualLab.Serialization.Box`1", "ActualLab.Serialization.Internal.BoxMessagePackFormatter`3"),
+        ("ActualLab.Serialization.MutableBox`1", "ActualLab.Serialization.Internal.MutableBoxMessagePackFormatter`3"),
+        ("ActualLab.Serialization.UniSerialized`1",
+            "ActualLab.Serialization.Internal.UniSerializedMessagePackFormatter`3"),
+        ("ActualLab.Serialization.TypeDecoratingUniSerialized`2",
+            "ActualLab.Serialization.Internal.TypeDecoratingUniSerializedMessagePackFormatter`4"),
+        ("ActualLab.Collections.PropertyBag`1", "ActualLab.Serialization.Internal.PropertyBagMessagePackFormatter`3"),
+        ("ActualLab.Collections.Internal.PropertyBagItem`1",
+            "ActualLab.Serialization.Internal.PropertyBagItemMessagePackFormatter`3"),
+        ("ActualLab.Collections.ImmutableBimap`2",
+            "ActualLab.Collections.Internal.ImmutableBimapMessagePackFormatter`4"),
+        ("ActualLab.Compliance.SanitizedString`1",
+            "ActualLab.Compliance.Internal.SanitizedStringMessagePackFormatter`3"),
     ];
-    private const string MessagePackArrayFormatterTypeName = "MessagePack.Formatters.ArrayFormatter`1";
-    // The generated resolver of MessagePack's source generator closes generic formatters via MakeGenericType;
-    // the roots below keep the instantiations this assembly uses
-    private const string MessagePackResolverSuppression
-        = "[assembly: global::System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage(\"AOT\", \"IL3050\", "
-        + "Scope = \"member\", "
-        + "Target = \"M:MessagePack.GeneratedMessagePackResolver.GeneratedMessagePackResolverGetFormatterHelper"
-        + ".GetFormatter(System.Type)\", "
-        + "Justification = \"ActualLab.Generators roots the closed generic formatters this assembly uses\")]";
+    private const string MessagePackArrayFormatterTypeName = "MessagePack.Formatters.ArrayFormatter`3";
+    // Its constructor takes the key comparer: MessagePack's own factory passes null too
+    private const string MessagePackDictionaryFormatterTypeName = "MessagePack.Formatters.DictionaryFormatter`4";
 
     private readonly Compilation _compilation;
     private readonly CancellationToken _cancellationToken;
@@ -35,10 +53,17 @@ internal sealed partial class SerializationRootsBuilder
     private readonly List<ITypeSymbol> _closedTypes = new();
     private readonly ImmutableArray<Diagnostic>.Builder _diagnostics = ImmutableArray.CreateBuilder<Diagnostic>();
     private readonly INamedTypeSymbol? _messagePackObjectAttribute;
-    private readonly INamedTypeSymbol? _messagePackFormatterAttribute;
-    private readonly Dictionary<INamedTypeSymbol, INamedTypeSymbol> _messagePackBuiltInFormatters
+    private readonly INamedTypeSymbol? _messagePackSerializableAttribute;
+    private readonly Dictionary<INamedTypeSymbol, INamedTypeSymbol> _messagePackGenericFormatters
         = new(SymbolEqualityComparer.Default);
     private readonly INamedTypeSymbol? _messagePackArrayFormatter;
+    private readonly INamedTypeSymbol? _messagePackDictionaryFormatter;
+    // Value type -> the formatter construction expression, with TWriteBuffer and TReadBuffer as the buffer types
+    private readonly SortedDictionary<string, MessagePackFormatterEntry> _messagePackFormatters
+        = new(StringComparer.Ordinal);
+    // The closed types the [MessagePackSerializable] attributes of an assembly declare
+    private readonly Dictionary<IAssemblySymbol, HashSet<ITypeSymbol>> _messagePackSerializableTypes
+        = new(SymbolEqualityComparer.Default);
     private readonly INamedTypeSymbol? _dataContractAttribute;
     private readonly INamedTypeSymbol? _obsoleteAttribute;
 
@@ -55,17 +80,16 @@ internal sealed partial class SerializationRootsBuilder
         builder.CollectJsonSerializableTypes();
         var statements = new SortedSet<string>(StringComparer.Ordinal);
         foreach (var type in builder._closedTypes) {
-            builder.AddMessagePackRoots(type, statements);
+            builder.AddMessagePackFormatter(type);
             builder.AddSystemJsonRoots(type, statements);
         }
         var assemblyAttributes = new List<string>();
-        if (builder._messagePackObjectAttribute is not null)
-            assemblyAttributes.Add(MessagePackResolverSuppression);
         if (builder.GetJsonSerializableTypesAttribute() is { } jsonSerializableTypesAttribute)
             assemblyAttributes.Add(jsonSerializableTypesAttribute);
-        var code = statements.Count == 0 && assemblyAttributes.Count == 0
+        var messagePackFormatters = builder._messagePackFormatters.Values.ToList();
+        var code = statements.Count == 0 && assemblyAttributes.Count == 0 && messagePackFormatters.Count == 0
             ? null
-            : BuildSource(assemblyAttributes, statements);
+            : BuildSource(assemblyAttributes, statements, messagePackFormatters);
         builder._diagnostics.AddRange(builder.GetSystemJsonDiagnostics());
         return new SerializationRootsResult(code, builder._diagnostics.ToImmutable());
     }
@@ -75,21 +99,24 @@ internal sealed partial class SerializationRootsBuilder
         _compilation = compilation;
         _cancellationToken = cancellationToken;
         _messagePackObjectAttribute = compilation.GetTypeByMetadataName("MessagePack.MessagePackObjectAttribute");
-        _messagePackFormatterAttribute = compilation.GetTypeByMetadataName("MessagePack.MessagePackFormatterAttribute");
+        _messagePackSerializableAttribute = compilation.GetTypeByMetadataName(
+            "MessagePack.MessagePackSerializableAttribute");
         _dataContractAttribute = compilation.GetTypeByMetadataName(
             "System.Runtime.Serialization.DataContractAttribute");
         _obsoleteAttribute = compilation.GetTypeByMetadataName("System.ObsoleteAttribute");
         InitializeSystemJson();
-        if (_messagePackObjectAttribute is null)
+        // MessagePack v4+ only: its formatters are generic over the buffers
+        if (compilation.GetTypeByMetadataName("MessagePack.IMessagePackFormatter`3") is null)
             return;
 
-        foreach (var (typeName, formatterTypeName) in MessagePackBuiltInFormatters) {
+        foreach (var (typeName, formatterTypeName) in MessagePackGenericFormatters) {
             var type = compilation.GetTypeByMetadataName(typeName);
             var formatterType = compilation.GetTypeByMetadataName(formatterTypeName);
             if (type is not null && formatterType is not null)
-                _messagePackBuiltInFormatters[type] = formatterType;
+                _messagePackGenericFormatters[type] = formatterType;
         }
         _messagePackArrayFormatter = compilation.GetTypeByMetadataName(MessagePackArrayFormatterTypeName);
+        _messagePackDictionaryFormatter = compilation.GetTypeByMetadataName(MessagePackDictionaryFormatterTypeName);
     }
 
     // Private methods
@@ -203,51 +230,94 @@ internal sealed partial class SerializationRootsBuilder
             _ => false,
         };
 
-    private void AddMessagePackRoots(ITypeSymbol type, SortedSet<string> statements)
+    private void AddMessagePackFormatter(ITypeSymbol type)
     {
-        if (_messagePackObjectAttribute is null)
-            return;
-
+        INamedTypeSymbol? formatterType;
+        ImmutableArray<ITypeSymbol> typeArguments;
         if (type is IArrayTypeSymbol { Rank: 1 } arrayType) {
-            if (_messagePackArrayFormatter is not null)
-                AddKeep(_messagePackArrayFormatter.Construct(arrayType.ElementType), statements);
-            return;
+            formatterType = _messagePackArrayFormatter;
+            typeArguments = ImmutableArray.Create(arrayType.ElementType);
         }
-        if (type is not INamedTypeSymbol { IsGenericType: true } namedType)
+        else if (type is INamedTypeSymbol { IsGenericType: true } namedType) {
+            var definition = namedType.OriginalDefinition;
+            if (!_messagePackGenericFormatters.TryGetValue(definition, out formatterType)) {
+                // MessagePack's source generator serves the closed generic [MessagePackObject] types the assembly
+                // declaring them uses, and its formatters are internal, so we can only tell what's missing
+                if (HasAttribute(definition, _messagePackObjectAttribute) && !IsMessagePackSerializable(namedType))
+                    _diagnostics.Add(UnservedMessagePackType(namedType));
+                return;
+            }
+            typeArguments = namedType.TypeArguments;
+        }
+        else
             return;
 
-        var definition = namedType.OriginalDefinition;
-        var formatterAttribute = GetAttribute(definition, _messagePackFormatterAttribute);
-        if (formatterAttribute is { ConstructorArguments: [{ Value: INamedTypeSymbol formatterType }, ..] }) {
-            formatterType = formatterType.OriginalDefinition;
-            if (formatterType.Arity == namedType.Arity && namedType.ContainingType is null)
-                AddKeep(formatterType.Construct(namedType.TypeArguments.ToArray()), statements);
+        if (formatterType is null || !IsAccessible(type))
             return;
-        }
-        if (_messagePackBuiltInFormatters.TryGetValue(definition, out var builtInFormatterType)) {
-            AddKeep(builtInFormatterType.Construct(namedType.TypeArguments.ToArray()), statements);
-            return;
-        }
-        if (!HasAttribute(definition, _messagePackObjectAttribute))
+        // MessagePack's built-in formatters serve these without MakeGenericType,
+        // and some in a format of their own: e.g. byte[] is binary, not an array
+        if (typeArguments is [{ SpecialType: not SpecialType.None }] && !IsActualLabGenericType(type))
             return;
 
-        // MessagePack's source generator names the formatters of nested types differently,
-        // and the generated formatters can't be referenced from here, so a warning is all we can do
-        if (namedType.ContainingType is not null) {
-            _diagnostics.Add(UnrootedMessagePackFormatter(namedType));
-            return;
-        }
+        var valueTypeName = type.ToGlobalName();
+        var formatterName = "global::" + formatterType.ContainingNamespace.ToDisplayString() + "." + formatterType.Name;
+        var typeArgumentNames = typeArguments.Select(t => t.ToGlobalName()).ToList();
+        var hasComparerArgument = SymbolEqualityComparer.Default.Equals(formatterType, _messagePackDictionaryFormatter);
+        _messagePackFormatters[valueTypeName] = new MessagePackFormatterEntry(
+            valueTypeName,
+            $"{formatterName}<TWriteBuffer, TReadBuffer, {string.Join(", ", typeArgumentNames)}>",
+            $"{formatterName}<{new string(',', formatterType.Arity - 1)}>",
+            typeArgumentNames,
+            hasComparerArgument);
+    }
 
-        // The formatter MessagePack's source generator creates for a generic [MessagePackObject] type is internal,
-        // so it's rooted by name: it's nested into GeneratedMessagePackResolver via one class per namespace part
-        var ns = definition.ContainingNamespace;
-        var path = ns.IsGlobalNamespace
-            ? GeneratedMessagePackResolverTypeName
-            : $"{GeneratedMessagePackResolverTypeName}+{ns.ToDisplayString().Replace('.', '+')}";
-        var formatterTypeName = $"{path}+{definition.Name}Formatter`{definition.Arity}"
-            + GetTypeArgumentsReflectionName(namedType.TypeArguments)
-            + $", {definition.ContainingAssembly.Name}";
-        statements.Add($"{CodeKeeperTypeName}.Keep(\"{formatterTypeName}\");");
+    private static bool IsActualLabGenericType(ITypeSymbol type)
+        => type is INamedTypeSymbol { IsGenericType: true } namedType
+            && namedType.ContainingNamespace.ToDisplayString().StartsWith("ActualLab", StringComparison.Ordinal);
+
+    private bool IsMessagePackSerializable(INamedTypeSymbol type)
+    {
+        var assembly = type.OriginalDefinition.ContainingAssembly;
+        if (!_messagePackSerializableTypes.TryGetValue(assembly, out var types)) {
+            types = new HashSet<ITypeSymbol>(SymbolEqualityComparer.Default);
+            if (_messagePackSerializableAttribute is not null)
+                CollectMessagePackSerializableTypes(assembly.GlobalNamespace, types);
+            _messagePackSerializableTypes[assembly] = types;
+        }
+        return types.Contains(type);
+    }
+
+    private void CollectMessagePackSerializableTypes(INamespaceOrTypeSymbol container, HashSet<ITypeSymbol> types)
+    {
+        foreach (var member in container.GetMembers()) {
+            if (member is not INamespaceOrTypeSymbol child)
+                continue;
+
+            if (child is INamedTypeSymbol namedType)
+                foreach (var attribute in namedType.GetAttributes())
+                    if (attribute.AttributeClass is { } attributeClass
+                        && IsOrDerivesFrom(attributeClass, _messagePackSerializableAttribute!)
+                        && GetMessagePackSerializableType(attribute) is { } serializableType)
+                        types.Add(serializableType);
+            CollectMessagePackSerializableTypes(child, types);
+        }
+    }
+
+    // [MessagePackSerializable(typeof(T))] or [MessagePackSerializable<T>]
+    private static ITypeSymbol? GetMessagePackSerializableType(AttributeData attribute)
+        => attribute.ConstructorArguments is [{ Value: ITypeSymbol type }]
+            ? type
+            : attribute.AttributeClass is { IsGenericType: true, TypeArguments: [var typeArgument] }
+                ? typeArgument
+                : null;
+
+    private static bool IsOrDerivesFrom(INamedTypeSymbol type, INamedTypeSymbol baseType)
+    {
+        for (var t = type; t is not null; t = t.BaseType)
+            if (SymbolEqualityComparer.Default.Equals(t.OriginalDefinition, baseType))
+                return true;
+
+        return false;
     }
 
     private void AddKeep(INamedTypeSymbol type, SortedSet<string> statements)
@@ -331,7 +401,10 @@ internal sealed partial class SerializationRootsBuilder
         return type;
     }
 
-    private static string BuildSource(List<string> assemblyAttributes, SortedSet<string> statements)
+    private static string BuildSource(
+        List<string> assemblyAttributes,
+        SortedSet<string> statements,
+        List<MessagePackFormatterEntry> messagePackFormatters)
     {
         var sb = new StringBuilder();
         sb.AppendLine("// <auto-generated/>");
@@ -343,9 +416,18 @@ internal sealed partial class SerializationRootsBuilder
             sb.AppendLine(attribute);
         if (assemblyAttributes.Count != 0)
             sb.AppendLine();
-        if (statements.Count == 0)
-            return sb.ToString();
+        if (statements.Count != 0)
+            AppendRoots(sb, statements);
+        if (messagePackFormatters.Count != 0) {
+            if (statements.Count != 0)
+                sb.AppendLine();
+            AppendMessagePackFormatterFactory(sb, messagePackFormatters);
+        }
+        return sb.ToString();
+    }
 
+    private static void AppendRoots(StringBuilder sb, SortedSet<string> statements)
+    {
         sb.AppendLine($"internal static class {RootsTypeName}");
         sb.AppendLine("{");
         sb.AppendLine("    [global::System.Runtime.CompilerServices.ModuleInitializer]");
@@ -362,6 +444,70 @@ internal sealed partial class SerializationRootsBuilder
             sb.AppendLine("        " + statement);
         sb.AppendLine("    }");
         sb.AppendLine("}");
-        return sb.ToString();
     }
+
+    // MessagePack serves the closed generic types registered in SourceGeneratedFormatterFactory without
+    // MakeGenericType, so this factory creates their formatters with plain constructor calls
+    private static void AppendMessagePackFormatterFactory(
+        StringBuilder sb,
+        List<MessagePackFormatterEntry> formatters)
+    {
+        const string typeType = "global::System.Type";
+        sb.AppendLine($"internal sealed class {MessagePackFactoryTypeName}");
+        sb.AppendLine("    : global::MessagePack.MessagePackFormatterFactory");
+        sb.AppendLine("{");
+        sb.AppendLine($"    public static readonly {MessagePackFactoryTypeName} Instance = new();");
+        sb.AppendLine();
+        sb.AppendLine("    [global::System.Runtime.CompilerServices.ModuleInitializer]");
+        sb.AppendLine("    internal static void Register()");
+        sb.AppendLine("    {");
+        sb.AppendLine("        var factory = global::MessagePack.SourceGeneratedFormatterFactory.Instance;");
+        foreach (var formatter in formatters)
+            sb.AppendLine($"        factory.RegisterHarvested<{formatter.ValueTypeName}>(Instance);");
+        sb.AppendLine("    }");
+        sb.AppendLine();
+        sb.AppendLine("#if NET9_0_OR_GREATER");
+        sb.AppendLine($"    public override object? CreateFormatter<TWriteBuffer, TReadBuffer>({typeType} type)");
+        sb.AppendLine("    {");
+        foreach (var formatter in formatters) {
+            sb.AppendLine($"        if (type == typeof({formatter.ValueTypeName}))");
+            var arguments = formatter.HasComparerArgument ? "null" : "";
+            sb.AppendLine($"            return new {formatter.ClosedFormatterName}({arguments});");
+        }
+        sb.AppendLine("        return null;");
+        sb.AppendLine("    }");
+        sb.AppendLine("#endif");
+        sb.AppendLine();
+        var suppressions = new[] {
+            ("Trimming", "IL2055"), ("Trimming", "IL2070"), ("Trimming", "IL2071"), ("Trimming", "IL2072"),
+            ("AOT", "IL3050"),
+        };
+        foreach (var (category, id) in suppressions)
+            sb.AppendLine("    [global::System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("
+                + $"\"{category}\", \"{id}\", "
+                + "Justification = \"The formatters of the registered types are preserved\")]");
+        sb.AppendLine("    public override object? CreateFormatter(");
+        sb.AppendLine($"        {typeType} writeBufferType, {typeType} readBufferType, {typeType} valueType)");
+        sb.AppendLine("    {");
+        foreach (var formatter in formatters) {
+            var typeArguments = string.Concat(formatter.TypeArgumentNames.Select(t => $", typeof({t})"));
+            sb.AppendLine($"        if (valueType == typeof({formatter.ValueTypeName}))");
+            sb.AppendLine("            return global::System.Activator.CreateInstance(");
+            sb.AppendLine($"                typeof({formatter.OpenFormatterName})");
+            sb.AppendLine($"                .MakeGenericType(writeBufferType, readBufferType{typeArguments})"
+                + (formatter.HasComparerArgument ? ", new object?[] { null });" : ");"));
+        }
+        sb.AppendLine("        return null;");
+        sb.AppendLine("    }");
+        sb.AppendLine("}");
+    }
+
+    // Nested types
+
+    private sealed record MessagePackFormatterEntry(
+        string ValueTypeName,
+        string ClosedFormatterName,
+        string OpenFormatterName,
+        List<string> TypeArgumentNames,
+        bool HasComparerArgument);
 }

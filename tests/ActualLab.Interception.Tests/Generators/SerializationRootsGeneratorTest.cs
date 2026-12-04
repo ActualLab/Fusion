@@ -30,6 +30,8 @@ public class SerializationRootsGeneratorTest
                 Task<Option<int>> GetOption(List<Moment> moments, Moment? moment);
                 Task<Moment[]> GetArray(Dictionary<string, Moment> map);
                 Task<Page<long>> GetPage();
+                Task<Page<string>> GetStringPage();
+                Task<byte[]> GetBytes(int? count);
             }
 
             [MessagePackObject]
@@ -37,6 +39,9 @@ public class SerializationRootsGeneratorTest
             {
                 [Key(0)] public Option<T> After { get; set; }
             }
+
+            [MessagePackSerializable(typeof(Page<string>))]
+            public partial class SerializationRoots { }
 
             public class Impl
             {
@@ -50,20 +55,27 @@ public class SerializationRootsGeneratorTest
         // assert
         AssertNoErrors(outputCompilation, result);
         var code = GetGeneratedCode(result);
-        code.Should().Contain("OptionMessagePackFormatter<global::System.Int32>>();");
-        code.Should().Contain("Keep<global::MessagePack.Formatters.ListFormatter<global::ActualLab.Time.Moment>>();");
-        code.Should().Contain("Formatters.NullableFormatter<global::ActualLab.Time.Moment>>();");
-        code.Should().Contain("Keep<global::MessagePack.Formatters.ArrayFormatter<global::ActualLab.Time.Moment>>();");
+        code.Should().Contain("factory.RegisterHarvested<global::ActualLab.Option<global::System.Int32>>(Instance);");
         code.Should().Contain(
-            "Formatters.DictionaryFormatter<global::System.String, global::ActualLab.Time.Moment>>();");
-        // The generated formatter is internal, so it's rooted by its assembly-qualified name
+            "new global::ActualLab.Serialization.Internal.OptionMessagePackFormatter<"
+            + "TWriteBuffer, TReadBuffer, int>();");
         code.Should().Contain(
-            "Keep(\"MessagePack.GeneratedMessagePackResolver+Demo+PageFormatter`1[[System.Int64, System.");
+            "new global::MessagePack.Formatters.ListFormatter<TWriteBuffer, TReadBuffer, "
+            + "global::ActualLab.Time.Moment>();");
+        code.Should().Contain("NullableFormatter<TWriteBuffer, TReadBuffer, global::ActualLab.Time.Moment>();");
+        code.Should().Contain("ArrayFormatter<TWriteBuffer, TReadBuffer, global::ActualLab.Time.Moment>();");
+        code.Should().Contain(
+            "DictionaryFormatter<TWriteBuffer, TReadBuffer, string, global::ActualLab.Time.Moment>(null);");
         // A data member of a closed serializable type
-        code.Should().Contain("OptionMessagePackFormatter<global::System.Int64>>();");
+        code.Should().Contain("OptionMessagePackFormatter<TWriteBuffer, TReadBuffer, long>();");
         // Private state of a non-serializable type isn't serialized
         code.Should().NotContain("System.TimeSpan");
-        code.Should().Contain("\"IL3050\"");
+        // MessagePack's built-in formatters serve these, and byte[] isn't an array on the wire
+        code.Should().NotContain("global::System.Byte[]").And.NotContain("global::System.Nullable<global::System.Int32>");
+        // The formatter of a generic [MessagePackObject] type is internal to MessagePack's generated code,
+        // so only its declaration with [MessagePackSerializable] makes MessagePack serve it under NativeAOT
+        result.Diagnostics.Where(d => d.Id == "ALG0005").Select(d => d.GetMessage())
+            .Should().ContainSingle().Which.Should().Contain("Demo.Page<long>");
     }
 
     [Fact]
@@ -278,7 +290,9 @@ public class SerializationRootsGeneratorTest
 
         // assert
         AssertNoErrors(outputCompilation, result);
-        GetGeneratedCode(result).Should().NotContain("BoxConverterFactory.Converter<");
+        var generatedSources = result.Results.Single().GeneratedSources;
+        string.Concat(generatedSources.Select(s => s.SourceText.ToString()))
+            .Should().NotContain("BoxConverterFactory.Converter<");
     }
 
     [Fact]
@@ -379,9 +393,9 @@ public class SerializationRootsGeneratorTest
         // assert
         AssertNoErrors(outputCompilation, result);
         var code = GetGeneratedCode(result);
-        code.Should().Contain("Keep<global::MessagePack.Formatters.ListFormatter<global::Demo.LegacyDto>>();");
-        // An [Obsolete(error: true)] type can't be named, so it's rooted by name
-        code.Should().Contain("Keep(\"MessagePack.Formatters.ListFormatter`1[[Demo.RemovedDto, ");
+        code.Should().Contain("ListFormatter<TWriteBuffer, TReadBuffer, global::Demo.LegacyDto>();");
+        // An [Obsolete(error: true)] type can't be named, so the generated code can't create its formatter
+        code.Should().NotContain("ListFormatter<TWriteBuffer, TReadBuffer, global::Demo.RemovedDto>");
     }
 
     [Fact]
@@ -546,7 +560,7 @@ public class SerializationRootsGeneratorTest
         var code = GetGeneratedCode(result);
         code.Should().NotContain("dynamic").And.NotContain("ClassConverter").And.NotContain("GeneratedElsewhere");
         // [Obsolete] without error: true doesn't stop the generated code from naming the type
-        code.Should().Contain("ListFormatter<global::Demo.Old>>();");
+        code.Should().Contain("ListFormatter<TWriteBuffer, TReadBuffer, global::Demo.Old>();");
         code.Should().Contain("WrapperConverter.StructConverter<global::System.Int32>");
         result.Diagnostics.Should().Contain(d => d.Id == "ALG0005");
     }

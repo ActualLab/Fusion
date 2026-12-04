@@ -19,8 +19,6 @@ internal static class FusionModuleInitializer
     {
         if (CodeKeeper.AlwaysFalse) {
             ProxyCodeKeeper.Extension = new FusionProxyCodeKeeperExtension();
-            // Created reflectively via [MessagePackFormatter(typeof(...))], so NativeAOT would trim it otherwise
-            CodeKeeper.Keep<SessionMessagePackFormatter>();
         }
 
         _ = RpcComputeCallType.Value;

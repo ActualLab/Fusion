@@ -57,10 +57,11 @@ public class IntegerCodecBenchmarks
         ValidateVarUInt64Readers();
         _varIntWriteBuffer = new byte[BenchmarkSettings.CodecOperationCount * 10];
 
-        var writer = new MessagePackWriter(_messagePackWriteBuffer);
-        foreach (var value in _values)
-            writer.Write(value);
-        writer.Flush();
+        using (var writer = new MessagePackWriter()) {
+            foreach (var value in _values)
+                writer.WriteInt64(value);
+            writer.WriteTo(_messagePackWriteBuffer);
+        }
         _messagePackData = _messagePackWriteBuffer.WrittenSpan.ToArray();
         _messagePackWriteBuffer.Clear();
     }
@@ -191,10 +192,10 @@ public class IntegerCodecBenchmarks
     public int MessagePackInt64Write()
     {
         _messagePackWriteBuffer.Clear();
-        var writer = new MessagePackWriter(_messagePackWriteBuffer);
+        using var writer = new MessagePackWriter();
         foreach (var value in _values)
-            writer.Write(value);
-        writer.Flush();
+            writer.WriteInt64(value);
+        writer.WriteTo(_messagePackWriteBuffer);
         return _messagePackWriteBuffer.WrittenCount;
     }
 

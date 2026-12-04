@@ -1,16 +1,25 @@
 using MessagePack;
-using MessagePack.Formatters;
 
 namespace ActualLab.Serialization.Internal;
 
 /// <summary>
 /// A MessagePack formatter for <see cref="MessagePackData"/>.
 /// </summary>
-public sealed class MessagePackDataMessagePackFormatter : IMessagePackFormatter<MessagePackData>
+public sealed partial class MessagePackDataMessagePackFormatter<TWriteBuffer, TReadBuffer>
+    : IMessagePackFormatter<TWriteBuffer, TReadBuffer, MessagePackData>
 {
-    public void Serialize(ref MessagePackWriter writer, MessagePackData value, MessagePackSerializerOptions options)
-        => options.Resolver.GetFormatterWithVerify<byte[]>().Serialize(ref writer, value.Data, options);
+    private IMessagePackFormatter<TWriteBuffer, TReadBuffer, byte[]?> _bytesFormatter = null!;
 
-    public MessagePackData Deserialize(ref MessagePackReader reader, MessagePackSerializerOptions options)
-        => new(options.Resolver.GetFormatterWithVerify<byte[]>().Deserialize(ref reader, options));
+    public void Initialize(MessagePackFormatterResolver resolver)
+        => _bytesFormatter = resolver.GetFormatter<TWriteBuffer, TReadBuffer, byte[]?>();
+
+    public void Serialize(ref TWriteBuffer buffer, ref SerializeState state, MessagePackData value)
+        => _bytesFormatter.Serialize(ref buffer, ref state, value.Data);
+
+    public void Deserialize(ref TReadBuffer buffer, ref DeserializeState state, ref MessagePackData value)
+    {
+        var data = default(byte[]);
+        _bytesFormatter.Deserialize(ref buffer, ref state, ref data);
+        value = new(data!);
+    }
 }

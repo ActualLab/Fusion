@@ -1,16 +1,25 @@
 using MessagePack;
-using MessagePack.Formatters;
 
 namespace ActualLab.Text.Internal;
 
 /// <summary>
 /// MessagePack formatter for <see cref="ByteString"/>.
 /// </summary>
-public sealed class ByteStringMessagePackFormatter : IMessagePackFormatter<ByteString>
+public sealed partial class ByteStringMessagePackFormatter<TWriteBuffer, TReadBuffer>
+    : IMessagePackFormatter<TWriteBuffer, TReadBuffer, ByteString>
 {
-    public void Serialize(ref MessagePackWriter writer, ByteString value, MessagePackSerializerOptions options)
-        => options.Resolver.GetFormatterWithVerify<ReadOnlyMemory<byte>>().Serialize(ref writer, value.Bytes, options);
+    private IMessagePackFormatter<TWriteBuffer, TReadBuffer, ReadOnlyMemory<byte>> _bytesFormatter = null!;
 
-    public ByteString Deserialize(ref MessagePackReader reader, MessagePackSerializerOptions options)
-        => new(options.Resolver.GetFormatterWithVerify<ReadOnlyMemory<byte>>().Deserialize(ref reader, options));
+    public void Initialize(MessagePackFormatterResolver resolver)
+        => _bytesFormatter = resolver.GetFormatter<TWriteBuffer, TReadBuffer, ReadOnlyMemory<byte>>();
+
+    public void Serialize(ref TWriteBuffer buffer, ref SerializeState state, ByteString value)
+        => _bytesFormatter.Serialize(ref buffer, ref state, value.Bytes);
+
+    public void Deserialize(ref TReadBuffer buffer, ref DeserializeState state, ref ByteString value)
+    {
+        var bytes = default(ReadOnlyMemory<byte>);
+        _bytesFormatter.Deserialize(ref buffer, ref state, ref bytes);
+        value = new(bytes);
+    }
 }
