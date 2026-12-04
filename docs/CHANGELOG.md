@@ -31,8 +31,10 @@ be ported. See [Migrating from v16.1 to v16.2](Migration/To-v16.2.md).
 - On .NET Standard and .NET 5-8, `System.Collections.Immutable` and `System.IO.Pipelines` 8.0+ and
   `System.Text.Json` 8.0.5+ are required.
 - `ActualLab.Rpc.TypeScript.Generator` must be the same Fusion version as your contracts.
-- NativeAOT: `ActualLab.Generators` emits `ActualLabMessagePackFormatterFactory`; ALG0005 now asks to declare
-  closed generic `[MessagePackObject]` types with `[MessagePackSerializable]`.
+- NativeAOT: MessagePack v4 can't close generic formatters there, so `ActualLab.Generators` emits
+  `ActualLabMessagePackFormatterFactory` with the closed formatters of ActualLab's generic types your contracts
+  use (see [Serialization Roots](PartAOT.md#serialization-roots)); ALG0005 now asks to declare closed generic
+  `[MessagePackObject]` types with `[MessagePackSerializable]`.
 
 ### Changed
 

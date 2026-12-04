@@ -281,7 +281,33 @@ formatters of these types with plain constructor calls, registered in MessagePac
 `SourceGeneratedFormatterFactory` from a `[ModuleInitializer]` (MessagePack v4 itself refuses to
 close a generic formatter under NativeAOT). It covers ActualLab's generic types (`Option<T>`,
 `ApiArray<T>`, `PropertyBag<TSchema>`, ...) and MessagePack's own array, `List<T>`,
-`Dictionary<TKey, TValue>` and `Nullable<T>`. For System.Text.Json, `ActualLabSerializationRoots`
+`Dictionary<TKey, TValue>` and `Nullable<T>`. For an assembly whose contracts use
+`ApiArray<UserDto>` and `Option<long>`, it looks like this:
+
+```cs
+internal sealed class ActualLabMessagePackFormatterFactory : MessagePackFormatterFactory
+{
+    public static readonly ActualLabMessagePackFormatterFactory Instance = new();
+
+    [ModuleInitializer]
+    internal static void Register()
+    {
+        var factory = SourceGeneratedFormatterFactory.Instance;
+        factory.RegisterHarvested<ApiArray<UserDto>>(Instance);
+        factory.RegisterHarvested<Option<long>>(Instance);
+    }
+
+    public override object? CreateFormatter<TWriteBuffer, TReadBuffer>(Type type)
+        => type == typeof(ApiArray<UserDto>) ? new ApiArrayMessagePackFormatter<TWriteBuffer, TReadBuffer, UserDto>()
+            : type == typeof(Option<long>) ? new OptionMessagePackFormatter<TWriteBuffer, TReadBuffer, long>()
+            : null;
+}
+```
+
+Since every formatter is created with `new`, the AOT compiler sees each closed generic type at compile
+time. `RegisterHarvested` never replaces a formatter registered for the same type, e.g. by another
+assembly. Under the JIT the factory changes nothing but the moment the formatters get created: without
+it, MessagePack closes the open generic formatters ActualLab registers on first use. For System.Text.Json, `ActualLabSerializationRoots`
 roots the converters the `[JsonConverter]` factories of generic types create.
 
 What isn't covered:

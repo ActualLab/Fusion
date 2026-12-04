@@ -350,6 +350,25 @@ public sealed partial record MyRecord(
 If you use MemoryPack, annotate your types with its attributes as well &ndash; see
 [MemoryPack](#memorypack).
 
+### MessagePack Formatters
+
+MessagePack for C# v4 has no IL emit. A type with `[MessagePackObject]` and `[Key(n)]` members gets a
+formatter from MessagePack's source generator, which is about 2x faster than a v3 formatter. A type
+with only `[DataContract]` goes through MessagePack's reflection tier, which is much slower, so give
+your RPC contracts `[MessagePackObject]` as well.
+
+ActualLab's generic types (`Option<T>`, `ApiArray<T>`, `Result<T>`, `PropertyBag<TSchema>`, ...)
+have formatters of their own, registered as open generics with MessagePack's
+`SourceGeneratedFormatterFactory`, so every MessagePack serializer serves them, not only
+Fusion's. Under the JIT, MessagePack closes these formatters on first use (e.g. creates the formatter
+of `Option<long>`). Under NativeAOT it can't, so `ActualLab.Generators` emits a formatter factory with
+the closed formatters your contracts use &ndash; see
+[Serialization Roots](PartAOT.md#serialization-roots).
+
+To serve a generic `[MessagePackObject]` type of your own with a custom formatter, use a formatter
+factory placed before `DefaultMessagePackFormatterFactory`, not `RegisterOpenGeneric`: the formatter the
+source generator registers for such a type wins over an open generic registration.
+
 
 ## SerializerKind Enum
 
