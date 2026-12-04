@@ -116,6 +116,9 @@ public sealed record RpcPeerConnectionState
         Kind = RpcPeerConnectionStateKind.Terminal;
         _whenConnectedSource.TrySetException(error);
         _whenDisconnectedSource.TrySetException(error);
+        // Nobody has to await these: the error is the peer's final state rather than a fault to report
+        _ = _whenConnectedSource.Task.Exception;
+        _ = _whenDisconnectedSource.Task.Exception;
     }
 
     // NextXxx
