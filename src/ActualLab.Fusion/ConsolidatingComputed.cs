@@ -1,5 +1,7 @@
 using ActualLab.Fusion.Interception;
 using ActualLab.Fusion.Internal;
+using ActualLab.Resilience;
+using ActualLab.Rpc;
 using static ActualLab.Fusion.Internal.ConsolidatingComputedImpl;
 
 namespace ActualLab.Fusion;
@@ -141,8 +143,12 @@ public sealed class ConsolidatingComputed<T> : ComputeMethodComputed<T>, IConsol
             catch (Exception e) {
                 // The finally above already applied the fallback, so we just observe & log the
                 // fault here instead of leaving the _whenConsolidated task unobserved.
+                // Rerouting and the source's scope disposal are routine, so they aren't errors.
+                var isExpected = e is RpcRerouteException or SourceDisposedException
+                    || e.IsServiceProviderDisposedException();
                 var log = Input.Function.Services.LogFor(GetType());
-                log.LogError(e, "Consolidation failed for {Category}", Input.Category);
+                log.Log(isExpected ? LogLevel.Debug : LogLevel.Error,
+                    e, "Consolidation failed for {Category}", Input.Category);
             }
         }
     }
