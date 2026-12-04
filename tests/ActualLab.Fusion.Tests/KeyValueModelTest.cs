@@ -6,6 +6,8 @@ namespace ActualLab.Fusion.Tests;
 
 public class KeyValueModelTest(ITestOutputHelper @out) : FusionTestBase(@out)
 {
+    protected override FusionTestFeatures Features => FusionTestFeatures.None;
+
     protected override void ConfigureTestServices(IServiceCollection services, bool isClient)
     {
         base.ConfigureTestServices(services, isClient);
@@ -20,9 +22,11 @@ public class KeyValueModelTest(ITestOutputHelper @out) : FusionTestBase(@out)
     [Fact]
     public async Task BasicTest()
     {
+        // arrange
         await ResetClientServices();
         await using var _ = await WebHost.Serve();
 
+        // act + assert: the server-side service
         var kv = WebServices.GetRequiredService<IKeyValueService<string>>();
         (await kv.TryGet("")).Should().Be(Option.None<string>());
         (await kv.Get("")).Should().BeNull();
@@ -30,6 +34,7 @@ public class KeyValueModelTest(ITestOutputHelper @out) : FusionTestBase(@out)
         (await kv.TryGet("")).Should().Be(Option.Some("1"));
         (await kv.Get("")).Should().Be("1");
 
+        // act + assert: the first read
         using var kvm = ClientServices.GetRequiredService<ComputedState<KeyValueModel<string>>>();
         var kvc = ClientServices.GetRequiredService<IKeyValueService<string>>();
 
@@ -48,7 +53,7 @@ public class KeyValueModelTest(ITestOutputHelper @out) : FusionTestBase(@out)
             c.Value.UpdateCount.Should().Be(1);
         }, TimeSpan.FromSeconds(2));
 
-        // Update
+        // act + assert: update
         await kvc.Set(kvm.Computed.Value.Key, "2");
         var s = kvm.Snapshot;
         c = kvm.Computed;
@@ -66,10 +71,11 @@ public class KeyValueModelTest(ITestOutputHelper @out) : FusionTestBase(@out)
     [Fact]
     public async Task CommandTest()
     {
+        // arrange
         await ResetClientServices();
         await using var _ = await WebHost.Serve();
 
-        // Server commands
+        // act + assert: server commands
         var kv = WebServices.GetRequiredService<IKeyValueService<string>>();
         var commander = WebServices.Commander();
         (await kv.Get("")).Should().BeNull();
@@ -80,7 +86,7 @@ public class KeyValueModelTest(ITestOutputHelper @out) : FusionTestBase(@out)
         await commander.Call(new KeyValueService_Set<string>("", "2"));
         (await kv.Get("")).Should().Be("2");
 
-        // Client commands
+        // act + assert: client commands
         var clientCommander = ClientServices.Commander();
         var kvc = ClientServices.GetRequiredService<IKeyValueService<string>>();
         (await kv.Get("")).Should().Be("2");
@@ -101,10 +107,12 @@ public class KeyValueModelTest(ITestOutputHelper @out) : FusionTestBase(@out)
     [Fact]
     public async Task ExceptionTest()
     {
+        // arrange
         await ResetClientServices();
         await using var _ = await WebHost.Serve();
         var kv = WebServices.GetRequiredService<IKeyValueService<string>>();
 
+        // act + assert: the server-side service
         try {
             await kv.Get("error");
         }
@@ -112,6 +120,7 @@ public class KeyValueModelTest(ITestOutputHelper @out) : FusionTestBase(@out)
             ae.Message.Should().StartWith("Error!");
         }
 
+        // act + assert: the client
         var kvc = ClientServices.GetRequiredService<IKeyValueService<string>>();
         try {
             await kvc.Get("error");
@@ -124,10 +133,12 @@ public class KeyValueModelTest(ITestOutputHelper @out) : FusionTestBase(@out)
     [Fact]
     public async Task ClientExceptionTest()
     {
+        // arrange
         await ResetClientServices();
         await using var _ = await WebHost.Serve();
         var kv = ClientServices.GetRequiredService<IKeyValueService<string>>();
 
+        // act + assert: the client
         try {
             await kv.Get("error");
         }
@@ -135,6 +146,7 @@ public class KeyValueModelTest(ITestOutputHelper @out) : FusionTestBase(@out)
             ae.Message.Should().StartWith("Error!");
         }
 
+        // act + assert: the same client
         var kvc = ClientServices.GetRequiredService<IKeyValueService<string>>();
         try {
             await kvc.Get("error");

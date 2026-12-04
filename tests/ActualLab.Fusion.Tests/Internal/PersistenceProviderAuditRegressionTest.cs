@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace ActualLab.Fusion.Tests.Internal;
 
+[Regression]
 public class PersistenceProviderAuditRegressionTest
 {
     [Fact]

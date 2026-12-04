@@ -1,4 +1,5 @@
 using Xunit;
+using Xunit.Sdk;
 
 namespace ActualLab.Testing;
 
@@ -6,7 +7,8 @@ namespace ActualLab.Testing;
 // they're skipped by default. Use them for benchmarks, performance tests,
 // and other expensive tests that don't have to run on every test pass.
 
-public sealed class FullRunOnlyFact : FactAttribute
+[TraitDiscoverer(TestCategoryTraitDiscoverer.TypeName, TestCategoryTraitDiscoverer.AssemblyName)]
+public sealed class FullRunOnlyFact : FactAttribute, ITraitAttribute
 {
     public FullRunOnlyFact()
     {
@@ -15,7 +17,8 @@ public sealed class FullRunOnlyFact : FactAttribute
     }
 }
 
-public sealed class FullRunOnlyTheory : TheoryAttribute
+[TraitDiscoverer(TestCategoryTraitDiscoverer.TypeName, TestCategoryTraitDiscoverer.AssemblyName)]
+public sealed class FullRunOnlyTheory : TheoryAttribute, ITraitAttribute
 {
     public FullRunOnlyTheory()
     {

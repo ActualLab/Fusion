@@ -18,9 +18,11 @@ public class NestedCommandInvalidationTest : FusionTestBase
     [Fact]
     public async Task BasicTest()
     {
+        // arrange
         var kvs = Services.GetRequiredService<IKeyValueStore>();
         var shard = DbShard.Single;
 
+        // act + assert: capture
         var c1 = await Computed.Capture(() => kvs.Get(shard, "1"));
         var c2 = await Computed.Capture(() => kvs.Get(shard, "2"));
         var c3 = await Computed.Capture(() => kvs.Get(shard, "3"));
@@ -28,10 +30,12 @@ public class NestedCommandInvalidationTest : FusionTestBase
         c2.Value.Should().BeNull();
         c3.Value.Should().BeNull();
 
+        // act
         var commander = Services.Commander();
         var command = new NestedCommandInvalidationTester_SetMany(["1", "2", "3"], "v");
         await commander.Call(command);
 
+        // assert
         c1.IsInvalidated().Should().BeTrue();
         c2.IsInvalidated().Should().BeTrue();
         c3.IsInvalidated().Should().BeTrue();

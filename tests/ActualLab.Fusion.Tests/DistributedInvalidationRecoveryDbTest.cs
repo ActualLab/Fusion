@@ -14,6 +14,7 @@ namespace ActualLab.Fusion.Tests;
 // The recovery half of InvalidationMode.Distributed: the origin's routing is fire-and-forget, so
 // the event row stays New until it lands. These tests break the routing and let the real
 // DbEventLogReader -> DbEventProcessor path finish the job.
+[Regression]
 public class DistributedInvalidationRecoveryDbTest(ITestOutputHelper @out) : FusionTestBase(@out)
 {
     private static readonly TimeSpan ReplayDelay = TimeSpan.FromSeconds(1);

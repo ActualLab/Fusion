@@ -7,6 +7,8 @@ namespace ActualLab.Fusion.Tests;
 [Collection(nameof(TimeSensitiveTests)), Trait("Category", nameof(TimeSensitiveTests))]
 public class ServerTimeModelTest(ITestOutputHelper @out) : FusionTestBase(@out)
 {
+    protected override FusionTestFeatures Features => FusionTestFeatures.None;
+
     protected override void ConfigureTestServices(IServiceCollection services, bool isClient)
     {
         base.ConfigureTestServices(services, isClient);
@@ -35,14 +37,17 @@ public class ServerTimeModelTest(ITestOutputHelper @out) : FusionTestBase(@out)
     [Fact]
     public async Task ServerTimeModelTest1()
     {
+        // arrange
         await ResetClientServices();
         await using var serving = await WebHost.Serve();
         using var stm = ClientServices.GetRequiredService<ComputedState<ServerTimeModel1>>();
 
+        // act + assert: the initial value
         var c = stm.Computed;
         c.IsConsistent().Should().BeFalse();
         c.Value.Time.Should().Be(default);
 
+        // act + assert: update
         Debug.WriteLine("0");
         await stm.Update();
         Debug.WriteLine("1");
@@ -53,6 +58,7 @@ public class ServerTimeModelTest(ITestOutputHelper @out) : FusionTestBase(@out)
         c.IsConsistent().Should().BeTrue();
         (DateTime.Now - c.Value.Time).Should().BeLessThan(TimeSpan.FromSeconds(1));
 
+        // act + assert: update after a delay
         Debug.WriteLine("3");
         await Task.Delay(TimeSpan.FromSeconds(3));
         Debug.WriteLine("4");
@@ -72,14 +78,17 @@ public class ServerTimeModelTest(ITestOutputHelper @out) : FusionTestBase(@out)
     [Fact]
     public async Task ServerTimeModelTest2()
     {
+        // arrange
         await ResetClientServices();
         await using var serving = await WebHost.Serve();
         using var stm = ClientServices.GetRequiredService<ComputedState<ServerTimeModel2>>();
 
+        // act + assert: the initial value
         var c = stm.Computed;
         c.IsConsistent().Should().BeFalse();
         c.Value.Time.Should().Be(default);
 
+        // act + assert: update
         Debug.WriteLine("0");
         await stm.Update();
         Debug.WriteLine("1");
@@ -90,6 +99,7 @@ public class ServerTimeModelTest(ITestOutputHelper @out) : FusionTestBase(@out)
         c.IsConsistent().Should().BeTrue();
         (DateTime.Now - c.Value.Time).Should().BeLessThan(TimeSpan.FromSeconds(1));
 
+        // act + assert: update after a delay
         Debug.WriteLine("3");
         await Task.Delay(TimeSpan.FromSeconds(3));
         Debug.WriteLine("4");

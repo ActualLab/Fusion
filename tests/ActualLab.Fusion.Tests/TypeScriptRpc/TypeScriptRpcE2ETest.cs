@@ -1,10 +1,12 @@
 using ActualLab.Fusion.Tests.Services;
 using ActualLab.Rpc;
+using ActualLab.Rpc.Diagnostics;
 using ActualLab.Tests;
 using ActualLab.Tests.Rpc;
 
 namespace ActualLab.Fusion.Tests.TypeScriptRpc;
 
+[RequiresNode]
 public class TypeScriptRpcE2ETest(ITestOutputHelper @out) : RpcTestBase(@out)
 {
     private const string Script = "e2e/ts-dotnet-e2e.ts";
@@ -24,6 +26,14 @@ public class TypeScriptRpcE2ETest(ITestOutputHelper @out) : RpcTestBase(@out)
         var fusion = services.AddFusion();
         fusion.AddService<ITypeScriptTestComputeService, TypeScriptTestComputeService>(RpcServiceMode.Server);
         fusion.AddService<IReconnectMatrixTester, ReconnectMatrixTester>(RpcServiceMode.Server);
+
+        // Logs every call the server gets and makes, so a failed scenario shows both sides
+        var diagnosticsOptions = RpcDiagnosticsOptions.Default;
+        services.AddSingleton(_ => diagnosticsOptions with {
+            CallLoggerFactory = (peer, log, _) => new RpcCallLogger(peer, log, LogLevel.Information) {
+                Filter = diagnosticsOptions.CallLoggerFactory.Invoke(peer, log, LogLevel.Information).Filter,
+            },
+        });
     }
 
     [Theory]
@@ -75,6 +85,7 @@ public class TypeScriptRpcE2ETest(ITestOutputHelper @out) : RpcTestBase(@out)
     [InlineData("json5")]
     [InlineData("msgpack6")]
     [InlineData("msgpack6c")]
+    [Slow]
     public async Task StreamNoReconnect(string format)
     {
         WireFormat = format;
@@ -97,6 +108,7 @@ public class TypeScriptRpcE2ETest(ITestOutputHelper @out) : RpcTestBase(@out)
     [InlineData("json5")]
     [InlineData("msgpack6")]
     [InlineData("msgpack6c")]
+    [Stress]
     public async Task AutoReconnection(string format)
     {
         WireFormat = format;
@@ -142,11 +154,27 @@ public class TypeScriptRpcE2ETest(ITestOutputHelper @out) : RpcTestBase(@out)
     [InlineData("R1")]
     [InlineData("R2")]
     [InlineData("R3")]
+    [Stress]
     public async Task ReconnectMatrix(string cell)
     {
         WireFormat = "json5";
         await using var _ = await WebHost.Serve();
         await RunScenario($"reconnect-matrix:{cell}", "json5", TimeSpan.FromSeconds(30));
+    }
+
+    // The cells where the client keeps a result (F5) or learns the server forgot it (F6),
+    // on the binary formats: the $sys.Reconnect reply carries the unknown call ids as msgpack bin.
+    [Theory]
+    [InlineData("F5", "msgpack6")]
+    [InlineData("F5", "msgpack6c")]
+    [InlineData("F6", "msgpack6")]
+    [InlineData("F6", "msgpack6c")]
+    [Stress]
+    public async Task ReconnectMatrixBinary(string cell, string format)
+    {
+        WireFormat = format;
+        await using var _ = await WebHost.Serve();
+        await RunScenario($"reconnect-matrix:{cell}", format, TimeSpan.FromSeconds(30));
     }
 
     [Fact]

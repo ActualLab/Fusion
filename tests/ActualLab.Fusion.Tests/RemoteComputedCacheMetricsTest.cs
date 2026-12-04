@@ -11,6 +11,8 @@ namespace ActualLab.Fusion.Tests;
 [Collection(nameof(TimeSensitiveTests)), Trait("Category", nameof(TimeSensitiveTests))]
 public class RemoteComputedCacheMetricsTest : FusionTestBase
 {
+    protected override FusionTestFeatures Features => FusionTestFeatures.None;
+
     public RemoteComputedCacheMetricsTest(ITestOutputHelper @out) : base(@out)
         => UseRemoteComputedCache = true;
 
@@ -27,6 +29,7 @@ public class RemoteComputedCacheMetricsTest : FusionTestBase
     [Fact]
     public async Task RequestCountAndLookupDurationTest()
     {
+        // arrange
         var measurements = new ConcurrentQueue<Measurement>();
         var requestCount = FusionInstruments.RemoteComputedCacheRequestCount;
         var lookupDuration = FusionInstruments.RemoteComputedCacheLookupDuration;
@@ -57,6 +60,7 @@ public class RemoteComputedCacheMetricsTest : FusionTestBase
         var client1 = ClientServices.GetRequiredService<IKeyValueService<string>>();
         var client2 = clientServices2.GetRequiredService<IKeyValueService<string>>();
 
+        // act
         await service.Set("1", "a");
         var computed1 = await GetComputed(client1, "1");
         computed1.Value.Should().Be("a");
@@ -64,6 +68,7 @@ public class RemoteComputedCacheMetricsTest : FusionTestBase
         computed2.Value.Should().Be("a");
         await computed2.WhenSynchronized.WaitAsync(TimeSpan.FromSeconds(5));
 
+        // assert
         var requests = measurements.Where(x => x.InstrumentName == requestCount.Name).ToArray();
         requests.Should().HaveCount(2);
         requests.Should().OnlyContain(x => x.Value == 1 && x.TagCount == 1);

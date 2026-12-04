@@ -54,6 +54,8 @@ foreach ($row in $manifest) {
         continue
     }
     if ($map.kind -like 'deleted*') { $resolvedByMapping++; continue }
+    # A [RequiresDb(...)] / [RequiresRedis] / [RequiresNode] case the runner excludes when the service is down
+    if ($map.kind -eq 'excluded') { $resolvedByMapping++; continue }
     if ($map.kind -eq 'full-only' -and $Mode -eq 'fast') { $resolvedByMapping++; continue }
     $targets = @($map.target -split ';\s*' | Where-Object { $_ })
     $absent = @($targets | Where-Object { -not $results.ContainsKey($_) })

@@ -2,6 +2,7 @@ using ActualLab.Fusion.Tests.Services;
 
 namespace ActualLab.Fusion.Tests;
 
+[Regression]
 public class PreciseInvalidationDeadlockTest(ITestOutputHelper @out) : SimpleFusionTestBase(@out)
 {
     [Fact]

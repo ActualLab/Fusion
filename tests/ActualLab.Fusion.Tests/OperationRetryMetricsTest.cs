@@ -5,6 +5,7 @@ using ActualLab.Testing.Collections;
 namespace ActualLab.Fusion.Tests;
 
 // Meters are process-global, so concurrently running tests distort the measurements
+[RequiresDb("Sqlite")]
 [Collection(nameof(TimeSensitiveTests)), Trait("Category", nameof(TimeSensitiveTests))]
 public class OperationRetryMetricsTest : FusionTestBase
 {
@@ -21,6 +22,7 @@ public class OperationRetryMetricsTest : FusionTestBase
     [Fact]
     public async Task RetryCountAndDelayTest()
     {
+        // arrange
         var measurements = new ConcurrentQueue<Measurement>();
         var retryCount = FusionInstruments.OperationRetryCount;
         var retryDelay = FusionInstruments.OperationRetryDelay;
@@ -52,10 +54,12 @@ public class OperationRetryMetricsTest : FusionTestBase
                 tags.Length)));
         listener.Start();
 
+        // act
         var tester = Services.GetRequiredService<ReprocessTester>();
         tester.FailBeforeCommit = 2;
         (await Services.Commander().Call(new ReprocessTester_Run())).Should().Be(3);
 
+        // assert
         var retryCounts = measurements
             .Where(x => x.InstrumentName == "operation.retry.count")
             .ToArray();

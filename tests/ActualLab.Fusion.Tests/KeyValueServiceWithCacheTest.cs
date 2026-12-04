@@ -11,6 +11,8 @@ public class KeyValueServiceWithCacheTest : FusionTestBase
     private readonly RpcInboundCallCounter _getCallCounter = new() { Filter = IsGetMethod };
     private readonly RpcInboundCallGate _getCallGate = new() { Filter = IsGetMethod };
 
+    protected override FusionTestFeatures Features => FusionTestFeatures.None;
+
     public KeyValueServiceWithCacheTest(ITestOutputHelper @out) : base(@out)
         => UseRemoteComputedCache = true;
 
@@ -30,6 +32,7 @@ public class KeyValueServiceWithCacheTest : FusionTestBase
     [Fact]
     public async Task BasicTest()
     {
+        // arrange
         await ResetClientServices();
         await using var serving = await WebHost.Serve();
         await Delay(0.25);
@@ -47,12 +50,14 @@ public class KeyValueServiceWithCacheTest : FusionTestBase
 
         await kv.Set("1", "a");
 
+        // act + assert: a cache miss
         var c1 = await GetComputed(kv1, "1"); // Nothing is cached yet -> RPC call
         c1.Value.Should().Be("a");
         c1.WhenSynchronized.IsCompleted.Should().BeTrue(); // Cache has 'Get("1")' entry now
         await Assert.ThrowsAnyAsync<TimeoutException>(() =>
             c1.WhenInvalidated().WaitAsync(smallTimeout));
 
+        // act + assert: a cache hit
         RemoteComputed<string> c2;
         using (_getCallGate.Close()) {
             c2 = await GetComputed(kv2, "1"); // Cached version fetched
@@ -64,6 +69,7 @@ public class KeyValueServiceWithCacheTest : FusionTestBase
         c2 = await GetComputed(kv2, "1");
         c2.WhenSynchronized.IsCompleted.Should().BeTrue();
 
+        // act + assert: invalidation
         await kv.Set("1", "a");
         await c1.WhenInvalidated().WaitAsync(timeout);
         await c2.WhenInvalidated().WaitAsync(timeout);
@@ -72,6 +78,7 @@ public class KeyValueServiceWithCacheTest : FusionTestBase
     [Fact]
     public async Task CacheHitUpdateWithChangedValueTest()
     {
+        // arrange
         await ResetClientServices();
         await using var serving = await WebHost.Serve();
         await Delay(0.25);
@@ -87,10 +94,13 @@ public class KeyValueServiceWithCacheTest : FusionTestBase
         var timeout = TimeSpan.FromSeconds(5);
 
         await kv.Set("1", "a");
+
+        // act + assert: a cache miss
         var c1 = await GetComputed(kv1, "1"); // Nothing is cached yet -> RPC call, cache gets "a"
         c1.Value.Should().Be("a");
         c1.WhenSynchronized.IsCompleted.Should().BeTrue();
 
+        // act + assert: a cache hit with a changed value
         await kv.Set("1", "b"); // The server value changes, the cache entry still holds "a"
 
         RemoteComputed<string> c2;
@@ -101,6 +111,7 @@ public class KeyValueServiceWithCacheTest : FusionTestBase
         }
         await c2.WhenSynchronized.WaitAsync(timeout); // The background update (-> "b") is applied
 
+        // assert: the update produces a consistent computed
         // The computed produced by the update pass must be consistent - otherwise
         // every changed-value cache hit costs an extra RPC call to recompute it
         var c3 = Computed.GetExisting(() => kv2.Get("1"));
@@ -118,6 +129,7 @@ public class KeyValueServiceWithCacheTest : FusionTestBase
     [Fact]
     public async Task CacheHitUpdateHandOffInvalidationTest()
     {
+        // arrange
         await ResetClientServices();
         await using var serving = await WebHost.Serve();
         await Delay(0.25);
@@ -133,9 +145,12 @@ public class KeyValueServiceWithCacheTest : FusionTestBase
         var timeout = TimeSpan.FromSeconds(5);
 
         await kv.Set("1", "a");
+
+        // act + assert: a cache miss
         var c1 = await GetComputed(kv1, "1"); // Nothing is cached yet -> RPC call, cache gets "a"
         c1.Value.Should().Be("a");
 
+        // act + assert: a cache hit with a changed value
         await kv.Set("1", "b"); // The server value changes, the cache entry still holds "a"
 
         var c2 = await GetComputed(kv2, "1"); // Cached version fetched
@@ -149,6 +164,7 @@ public class KeyValueServiceWithCacheTest : FusionTestBase
         var call = await c3.WhenCallBound.WaitAsync(timeout);
         call.Should().NotBeNull();
 
+        // act + assert: invalidation
         // The successor's own invalidation must clean up the call it inherited via hand-off
         c3.Invalidate();
         await call!.WhenInvalidated.WaitAsync(timeout);
@@ -169,6 +185,7 @@ public class KeyValueServiceWithCacheTest : FusionTestBase
     [InlineData(true, true, null)]
     public async Task RemoteComputeSynchronizerTest(bool waitForConnection, bool assumeSyncedWhenDisconnected, double? maxSyncDuration)
     {
+        // arrange
         ComputedSynchronizer.DefaultCurrent.Should().Be(ComputedSynchronizer.None.Instance);
         ComputedSynchronizer.Current.Should().Be(ComputedSynchronizer.None.Instance);
 
@@ -185,12 +202,14 @@ public class KeyValueServiceWithCacheTest : FusionTestBase
         var kv1 = ClientServices.GetRequiredService<IKeyValueService<string>>();
         var kv2 = clientServices2.GetRequiredService<IKeyValueService<string>>();
 
+        // act + assert: a cache miss
         await kv.Set("1", "a");
         var c1 = await GetComputed(kv1, "1"); // Nothing is cached yet -> RPC call
         c1.Value.Should().Be("a");
         c1.WhenSynchronized.IsCompleted.Should().BeTrue(); // Cache has 'Get("1")' entry now
         await Task.Delay(TimeSpan.FromSeconds(0.1));
 
+        // act + assert: a cache hit
         var synchronizer = new ComputedSynchronizer.Safe() {
             AssumeSynchronizedWhenDisconnected = assumeSyncedWhenDisconnected,
             MaxSynchronizeDurationProvider = _ => maxSyncDuration.HasValue ? TimeSpan.FromSeconds(maxSyncDuration.Value) : null,
@@ -221,6 +240,7 @@ public class KeyValueServiceWithCacheTest : FusionTestBase
     [Fact]
     public async Task StateTest()
     {
+        // arrange
         await ResetClientServices();
         await using var serving = await WebHost.Serve();
         await Delay(0.25);
@@ -234,6 +254,7 @@ public class KeyValueServiceWithCacheTest : FusionTestBase
         var kv1 = ClientServices.GetRequiredService<IKeyValueService<string>>();
         var kv2 = clientServices2.GetRequiredService<IKeyValueService<string>>();
 
+        // act + assert: the computeds
         WriteLine("l0");
         await kv.Set("1", "a");
         WriteLine("l0a");
@@ -247,6 +268,7 @@ public class KeyValueServiceWithCacheTest : FusionTestBase
         c2.WhenSynchronized().IsCompleted.Should().BeTrue();
         WriteLine("l4");
 
+        // act + assert: states
         var state1 = ClientServices.StateFactory().NewComputed<string>(
             FixedDelayer.Get(0.1),
             (_, ct) => kv2.Get("1", ct));
@@ -276,6 +298,7 @@ public class KeyValueServiceWithCacheTest : FusionTestBase
         state.WhenNonInitial().IsCompleted.Should().BeTrue();
         WriteLine("l10");
 
+        // act + assert: a change
         await kv.Set("2", "c");
         WriteLine("l11");
         state.Computed.WhenSynchronized().IsCompleted.Should().BeTrue();

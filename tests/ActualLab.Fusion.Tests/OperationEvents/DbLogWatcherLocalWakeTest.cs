@@ -10,13 +10,17 @@ public class DbLogWatcherLocalWakeTest(ITestOutputHelper @out) : TestBase(@out)
     [Fact]
     public async Task NotifyChangedWakesLocalReader()
     {
+        // arrange
         var services = new ServiceCollection().BuildServiceProvider();
         await using var watcher = new CrossHostOnlyDbLogWatcher(services);
 
         var whenChanged = watcher.WhenChanged("shard0");
         whenChanged.IsCompleted.Should().BeFalse();
 
+        // act
         await watcher.NotifyChanged("shard0");
+
+        // assert
         await whenChanged.WaitAsync(TimeSpan.FromSeconds(1));
         whenChanged.IsCompletedSuccessfully.Should().BeTrue();
     }

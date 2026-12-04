@@ -24,9 +24,11 @@ public class FusionRpcOwnHubTest(ITestOutputHelper @out) : SimpleFusionTestBase(
     [Fact]
     public async Task OwnHubCallMustFailInsteadOfBeingSentTest()
     {
+        // arrange
         await using var services = CreateServices();
         var (peer, call) = await NewOwnHubCall(services);
 
+        // act + assert
         await Assert.ThrowsAsync<InvalidOperationException>(() => call.Invoke().WaitAsync(Timeout));
         call.IsSent.Should().BeFalse("the call must fail rather than reach its own hub");
         peer.OutboundCalls.Count.Should().Be(0);
@@ -35,15 +37,18 @@ public class FusionRpcOwnHubTest(ITestOutputHelper @out) : SimpleFusionTestBase(
     [Fact]
     public async Task OwnHubResendMustFailTooTest()
     {
+        // arrange
         await using var services = CreateServices();
         var (peer, call) = await NewOwnHubCall(services);
 
+        // act
         // Maintain and Reconnect resend through ResendRegistered, which the one-shot per-handshake
         // sweep used to cover: a reconnect through a load balancer can land on our own hub even
         // when the first send didn't
         call.Register();
         call.ResendRegistered();
 
+        // assert
         await Assert.ThrowsAsync<InvalidOperationException>(() => call.ResultTask.WaitAsync(Timeout));
         call.IsSent.Should().BeFalse();
     }
@@ -51,10 +56,12 @@ public class FusionRpcOwnHubTest(ITestOutputHelper @out) : SimpleFusionTestBase(
     [Fact]
     public async Task PlainCallMustNotBeBlockedByOwnHubTest()
     {
+        // arrange
         await using var services = CreateServices();
         var connection = services.GetRequiredService<RpcTestClient>().GetConnection(x => !x.IsBackend);
         await connection.ClientPeer.WhenConnected(Timeout);
 
+        // act + assert
         // The client and the server share one hub here, so IsOwnHub is true on every test
         // connection - the guard must still fire only for calls that asked for it
         connection.ClientPeer.InternalServices.Transport!.IsOwnHub.Should().BeTrue();

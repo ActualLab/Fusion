@@ -12,6 +12,8 @@ public class ComputedSynchronizerTest : FusionTestBase
             && methodDef.Name.StartsWith("Get:", StringComparison.Ordinal),
     };
 
+    protected override FusionTestFeatures Features => FusionTestFeatures.None;
+
     public ComputedSynchronizerTest(ITestOutputHelper @out) : base(@out)
         => UseRemoteComputedCache = true;
 
@@ -36,6 +38,7 @@ public class ComputedSynchronizerTest : FusionTestBase
     [Fact]
     public async Task None_IsSynchronized_AlwaysTrue()
     {
+        // arrange
         await ResetClientServices();
         await using var serving = await WebHost.Serve();
         await Delay(0.25);
@@ -48,6 +51,7 @@ public class ComputedSynchronizerTest : FusionTestBase
         await kv.Set("1", "a");
         var c1 = await GetComputed(kv1, "1");
 
+        // act + assert
         // ComputedSynchronizer.None always returns true
         var none = ComputedSynchronizer.None.Instance;
         c1.IsSynchronized(none).Should().BeTrue();
@@ -56,6 +60,7 @@ public class ComputedSynchronizerTest : FusionTestBase
     [Fact]
     public async Task None_WhenSynchronized_CompletesImmediately()
     {
+        // arrange
         await ResetClientServices();
         await using var serving = await WebHost.Serve();
         await Delay(0.25);
@@ -68,6 +73,7 @@ public class ComputedSynchronizerTest : FusionTestBase
         await kv.Set("1", "a");
         var c1 = await GetComputed(kv1, "1");
 
+        // act + assert
         // ComputedSynchronizer.None always completes immediately
         var none = ComputedSynchronizer.None.Instance;
         var task = c1.WhenSynchronized(none);
@@ -81,6 +87,7 @@ public class ComputedSynchronizerTest : FusionTestBase
     [Fact]
     public async Task Precise_IsSynchronized_WhenCompleted()
     {
+        // arrange
         await ResetClientServices();
         await using var serving = await WebHost.Serve();
         await Delay(0.25);
@@ -96,6 +103,7 @@ public class ComputedSynchronizerTest : FusionTestBase
 
         await kv.Set("1", "a");
 
+        // act + assert: the first client
         // First client: nothing cached, RPC call happens
         var c1 = await GetComputed(kv1, "1");
         c1.WhenSynchronized.IsCompleted.Should().BeTrue();
@@ -103,6 +111,7 @@ public class ComputedSynchronizerTest : FusionTestBase
         var precise = ComputedSynchronizer.Precise.Instance;
         c1.IsSynchronized(precise).Should().BeTrue();
 
+        // act + assert: the second client
         // Second client: cached, not yet synchronized
         RemoteComputed<string> c2;
         using (_getCallGate.Close()) {
@@ -111,6 +120,7 @@ public class ComputedSynchronizerTest : FusionTestBase
             c2.IsSynchronized(precise).Should().BeFalse();
         }
 
+        // act + assert: synchronization
         // Wait for synchronization
         await c2.WhenSynchronized;
         c2.IsSynchronized(precise).Should().BeTrue();
@@ -119,6 +129,7 @@ public class ComputedSynchronizerTest : FusionTestBase
     [Fact]
     public async Task Precise_WhenSynchronized_WaitsForCompletion()
     {
+        // arrange
         await ResetClientServices();
         await using var serving = await WebHost.Serve();
         await Delay(0.25);
@@ -134,10 +145,12 @@ public class ComputedSynchronizerTest : FusionTestBase
 
         await kv.Set("1", "a");
 
+        // act + assert: the first client
         // First client populates cache
         var c1 = await GetComputed(kv1, "1");
         c1.WhenSynchronized.IsCompleted.Should().BeTrue();
 
+        // act + assert: the second client
         // Second client: cached value, needs synchronization
         var precise = ComputedSynchronizer.Precise.Instance;
         RemoteComputed<string> c2;
@@ -148,6 +161,7 @@ public class ComputedSynchronizerTest : FusionTestBase
             whenSyncTask.IsCompleted.Should().BeFalse();
         }
 
+        // act + assert: synchronization
         await whenSyncTask;
         c2.WhenSynchronized.IsCompleted.Should().BeTrue();
     }
@@ -159,6 +173,7 @@ public class ComputedSynchronizerTest : FusionTestBase
     [Fact]
     public async Task Safe_WhenSynchronized_RespectsMaxDuration()
     {
+        // arrange
         await ResetClientServices();
         await using var serving = await WebHost.Serve();
         await Delay(0.25);
@@ -187,6 +202,7 @@ public class ComputedSynchronizerTest : FusionTestBase
             MaxSynchronizeDurationProvider = _ => TimeSpan.FromMilliseconds(100),
         };
 
+        // act
         // Second client: should timeout
         var c2 = await GetComputed(kv2, "1");
 
@@ -196,6 +212,7 @@ public class ComputedSynchronizerTest : FusionTestBase
         }
         sw.Stop();
 
+        // assert
         // Should complete due to timeout
         c2.WhenSynchronized.IsCompleted.Should().BeFalse();
         sw.Elapsed.Should().BeGreaterThan(TimeSpan.FromMilliseconds(50)).And.BeLessThan(TimeSpan.FromSeconds(2));
@@ -204,6 +221,7 @@ public class ComputedSynchronizerTest : FusionTestBase
     [Fact]
     public async Task Safe_IsSynchronized_WhenAlreadySynced()
     {
+        // arrange
         await ResetClientServices();
         await using var serving = await WebHost.Serve();
         await Delay(0.25);
@@ -215,9 +233,11 @@ public class ComputedSynchronizerTest : FusionTestBase
 
         await kv.Set("1", "a");
 
+        // act
         var c1 = await GetComputed(kv1, "1");
         c1.WhenSynchronized.IsCompleted.Should().BeTrue();
 
+        // assert
         var safe = ComputedSynchronizer.Safe.Instance;
         c1.IsSynchronized(safe).Should().BeTrue();
     }
@@ -225,6 +245,7 @@ public class ComputedSynchronizerTest : FusionTestBase
     [Fact]
     public async Task Safe_IsSynchronized_WhenAssumeSynchronized()
     {
+        // arrange
         await ResetClientServices();
         await using var serving = await WebHost.Serve();
         await Delay(0.25);
@@ -252,9 +273,11 @@ public class ComputedSynchronizerTest : FusionTestBase
             AssumeSynchronized = true,
         };
 
+        // act
         var c2 = await GetComputed(kv2, "1");
         c2.WhenSynchronized.IsCompleted.Should().BeFalse();
 
+        // assert
         // With AssumeSynchronized = true, should return true even if not actually synced
         c2.IsSynchronized(safe).Should().BeTrue();
     }
@@ -266,23 +289,28 @@ public class ComputedSynchronizerTest : FusionTestBase
     [Fact]
     public void Scope_ActivatesAndDeactivates()
     {
+        // arrange
         var originalCurrent = ComputedSynchronizer.Current;
         var precise = ComputedSynchronizer.Precise.Instance;
 
+        // act + assert: inside the scope
         using (precise.Activate()) {
             ComputedSynchronizer.Current.Should().BeSameAs(precise);
         }
 
+        // assert: after the scope
         ComputedSynchronizer.Current.Should().BeSameAs(originalCurrent);
     }
 
     [Fact]
     public void Scope_NestedActivation()
     {
+        // arrange
         var originalCurrent = ComputedSynchronizer.Current;
         var precise = ComputedSynchronizer.Precise.Instance;
         var none = ComputedSynchronizer.None.Instance;
 
+        // act + assert: nested scopes
         using (precise.Activate()) {
             ComputedSynchronizer.Current.Should().BeSameAs(precise);
 
@@ -293,6 +321,7 @@ public class ComputedSynchronizerTest : FusionTestBase
             ComputedSynchronizer.Current.Should().BeSameAs(precise);
         }
 
+        // assert: after the scopes
         ComputedSynchronizer.Current.Should().BeSameAs(originalCurrent);
     }
 
@@ -303,12 +332,14 @@ public class ComputedSynchronizerTest : FusionTestBase
     [Fact]
     public async Task State_MutableState_AlwaysSynchronized()
     {
+        // arrange
         var services = CreateServices(true);
         await using var _ = services as IAsyncDisposable;
 
         var mutableState = services.StateFactory().NewMutable<int>(10);
         var computed = mutableState.Computed;
 
+        // act + assert
         var precise = ComputedSynchronizer.Precise.Instance;
         computed.IsSynchronized(precise).Should().BeTrue();
 
@@ -319,6 +350,7 @@ public class ComputedSynchronizerTest : FusionTestBase
     [Fact]
     public async Task State_ComputedState_InitialState_NotSynchronized()
     {
+        // arrange
         await ResetClientServices();
         await using var serving = await WebHost.Serve();
         await Delay(0.25);
@@ -352,10 +384,12 @@ public class ComputedSynchronizerTest : FusionTestBase
 
         var computed = state.Computed;
 
+        // act + assert: the initial state
         // Initial state should not be synchronized
         var precise = ComputedSynchronizer.Precise.Instance;
         computed.IsSynchronized(precise).Should().BeFalse();
 
+        // act + assert: the computed state
         // Release the state computation
         tcs.SetResult(default);
         await state.WhenNonInitial();
@@ -368,6 +402,7 @@ public class ComputedSynchronizerTest : FusionTestBase
     [Fact]
     public async Task State_ComputedState_WithDependencies_ChecksDependencies()
     {
+        // arrange
         await ResetClientServices();
         await using var serving = await WebHost.Serve();
         await Delay(0.25);
@@ -397,9 +432,11 @@ public class ComputedSynchronizerTest : FusionTestBase
                 return $"{v1} {v2}";
             });
 
+        // act + assert: the value
         await state.WhenNonInitial();
         state.Value.Should().Be("a b");
 
+        // act + assert: synchronization
         // Wait for all to synchronize
         await state.Computed.WhenSynchronized(ComputedSynchronizer.Precise.Instance);
         state.Computed.IsSynchronized(ComputedSynchronizer.Precise.Instance).Should().BeTrue();
@@ -412,6 +449,7 @@ public class ComputedSynchronizerTest : FusionTestBase
     [Fact]
     public async Task Synchronize_UpdatesComputedIfInvalidated()
     {
+        // arrange
         await ResetClientServices();
         await using var serving = await WebHost.Serve();
         await Delay(0.25);
@@ -425,11 +463,13 @@ public class ComputedSynchronizerTest : FusionTestBase
         var c1 = await GetComputed(kv1, "1");
         c1.Value.Should().Be("a");
 
+        // act + assert: invalidation
         // Invalidate and change value
         await kv.Set("1", "b");
         await c1.WhenInvalidated().WaitAsync(TimeSpan.FromSeconds(1));
         c1.IsConsistent().Should().BeFalse();
 
+        // act + assert: synchronization
         // Synchronize should update the computed
         var precise = ComputedSynchronizer.Precise.Instance;
         var synchronized = await precise.Synchronize(c1, CancellationToken.None);
@@ -440,6 +480,7 @@ public class ComputedSynchronizerTest : FusionTestBase
     [Fact]
     public async Task Synchronize_GenericVersion_Works()
     {
+        // arrange
         await ResetClientServices();
         await using var serving = await WebHost.Serve();
         await Delay(0.25);
@@ -453,6 +494,7 @@ public class ComputedSynchronizerTest : FusionTestBase
         var c1 = await Computed.Capture(() => kv1.Get("1"));
         c1.Value.Should().Be("a");
 
+        // act + assert
         // Generic Synchronize
         var precise = ComputedSynchronizer.Precise.Instance;
         var synchronized = await c1.Synchronize(precise, CancellationToken.None);
@@ -467,6 +509,7 @@ public class ComputedSynchronizerTest : FusionTestBase
     [Fact]
     public async Task WhenSynchronized_RespectsCancellation_PreCancelled()
     {
+        // arrange
         await ResetClientServices();
         await using var serving = await WebHost.Serve();
         await Delay(0.25);
@@ -489,6 +532,7 @@ public class ComputedSynchronizerTest : FusionTestBase
         var c2 = await GetComputed(kv2, "1");
         c2.WhenSynchronized.IsCompleted.Should().BeFalse();
 
+        // act + assert
         // Test with pre-cancelled token - should throw immediately
         var precise = ComputedSynchronizer.Precise.Instance;
         using var cts = new CancellationTokenSource();
@@ -501,6 +545,7 @@ public class ComputedSynchronizerTest : FusionTestBase
     [Fact]
     public async Task WhenSynchronized_CompletesNormally_WhenAlreadySynchronized()
     {
+        // arrange
         await ResetClientServices();
         await using var serving = await WebHost.Serve();
         await Delay(0.25);
@@ -513,6 +558,7 @@ public class ComputedSynchronizerTest : FusionTestBase
         await kv.Set("1", "a");
         var c1 = await GetComputed(kv1, "1");
 
+        // act + assert
         // When already synchronized, WhenSynchronized should complete immediately
         // even with a very short timeout
         using var cts = new CancellationTokenSource(TimeSpan.FromMilliseconds(10));
@@ -530,6 +576,7 @@ public class ComputedSynchronizerTest : FusionTestBase
     [Fact]
     public async Task ExtensionMethods_UseCurrentSynchronizer()
     {
+        // arrange
         await ResetClientServices();
         await using var serving = await WebHost.Serve();
         await Delay(0.25);
@@ -542,10 +589,12 @@ public class ComputedSynchronizerTest : FusionTestBase
         await kv.Set("1", "a");
         var c1 = await GetComputed(kv1, "1");
 
+        // act + assert: the default synchronizer
         // Default is None, so IsSynchronized() should be true
         ComputedSynchronizer.Current.Should().Be(ComputedSynchronizer.None.Instance);
         c1.IsSynchronized().Should().BeTrue();
 
+        // act + assert: the Precise synchronizer scope
         // Using a scope should change behavior
         using (ComputedSynchronizer.Precise.Instance.Activate()) {
             c1.IsSynchronized().Should().BeTrue(); // Already synced
@@ -555,6 +604,7 @@ public class ComputedSynchronizerTest : FusionTestBase
     [Fact]
     public async Task IsSynchronized_MatchesWhenSynchronized_Behavior()
     {
+        // arrange
         await ResetClientServices();
         await using var serving = await WebHost.Serve();
         await Delay(0.25);
@@ -574,10 +624,12 @@ public class ComputedSynchronizerTest : FusionTestBase
         var c2 = await GetComputed(kv2, "1");
         var precise = ComputedSynchronizer.Precise.Instance;
 
+        // act
         // IsSynchronized should match WhenSynchronized.IsCompleted
         var isSynced = c2.IsSynchronized(precise);
         var whenSyncCompleted = c2.WhenSynchronized(precise).IsCompleted;
 
+        // assert
         isSynced.Should().Be(whenSyncCompleted);
     }
 
@@ -588,6 +640,7 @@ public class ComputedSynchronizerTest : FusionTestBase
     [Fact]
     public async Task Dependencies_AllMustBeSynchronized()
     {
+        // arrange
         await ResetClientServices();
         await using var serving = await WebHost.Serve();
         await Delay(0.25);
@@ -616,9 +669,11 @@ public class ComputedSynchronizerTest : FusionTestBase
                 return $"{v1} {v2}";
             });
 
+        // act + assert: the value
         await state.WhenNonInitial();
         state.Value.Should().Be("a b");
 
+        // act + assert: synchronization
         // Even though "1" was cached, "2" wasn't, so both should complete quickly
         // (RPC calls happen for both)
         await state.Computed.WhenSynchronized(ComputedSynchronizer.Precise.Instance);

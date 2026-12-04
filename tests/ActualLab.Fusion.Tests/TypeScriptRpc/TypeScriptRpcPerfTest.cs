@@ -5,6 +5,7 @@ using ActualLab.Tests;
 namespace ActualLab.Fusion.Tests.TypeScriptRpc;
 
 [Collection(nameof(TimeSensitiveTests)), Trait("Category", nameof(TimeSensitiveTests))]
+[RequiresNode]
 public class TypeScriptRpcPerfTest(ITestOutputHelper @out) : RpcTestBase(@out)
 {
     private const string Script = "e2e/ts-dotnet-perf.ts";

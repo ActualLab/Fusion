@@ -8,10 +8,12 @@ public class DbContextTest(ITestOutputHelper @out) : FusionTestBase(@out)
     [Fact]
     public async Task BasicTest()
     {
+        // act + assert: an empty DB
         await using var dbContext1 = await CreateDbContext();
         var count = await dbContext1.Users.AsQueryable().CountAsync();
         count.Should().Be(0);
 
+        // act: add rows
         var u1 = new DbUser() {
             Id = 1,
             Name = "realDonaldTrump"
@@ -33,6 +35,7 @@ public class DbContextTest(ITestOutputHelper @out) : FusionTestBase(@out)
         await dbContext1.AddRangeAsync(u1, c1, m1);
         await dbContext1.SaveChangesAsync();
 
+        // assert
         await using var dbContext2 = await CreateDbContext();
         (await dbContext2.Users.AsQueryable().CountAsync()).Should().Be(1);
         (await dbContext2.Messages.AsQueryable().CountAsync()).Should().Be(1);

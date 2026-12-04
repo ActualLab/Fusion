@@ -6,24 +6,33 @@ using ActualLab.Versioning;
 
 namespace ActualLab.Fusion.Tests.OperationEvents;
 
+// A class-level trait attribute hides the traits of the base class, so these classes restate them
+[RequiresDb("Sqlite")]
+[Collection(nameof(TimeSensitiveTests)), Trait("Category", nameof(TimeSensitiveTests))]
 public class SqliteEventTest : DbEventTestBase
 {
     public SqliteEventTest(ITestOutputHelper @out) : base(@out)
         => DbType = FusionTestDbType.Sqlite;
 }
 
+[RequiresDb("PostgreSql")]
+[Collection(nameof(TimeSensitiveTests)), Trait("Category", nameof(TimeSensitiveTests))]
 public class PostgreSqlEventTest : DbEventTestBase
 {
     public PostgreSqlEventTest(ITestOutputHelper @out) : base(@out)
         => DbType = FusionTestDbType.PostgreSql;
 }
 
+[RequiresDb("MariaDb")]
+[Collection(nameof(TimeSensitiveTests)), Trait("Category", nameof(TimeSensitiveTests))]
 public class MariaDbEventTest : DbEventTestBase
 {
     public MariaDbEventTest(ITestOutputHelper @out) : base(@out)
         => DbType = FusionTestDbType.MariaDb;
 }
 
+[RequiresDb("SqlServer")]
+[Collection(nameof(TimeSensitiveTests)), Trait("Category", nameof(TimeSensitiveTests))]
 public class SqlServerEventTest : DbEventTestBase
 {
     public SqlServerEventTest(ITestOutputHelper @out) : base(@out)
@@ -52,24 +61,28 @@ public abstract class DbEventTestBase(ITestOutputHelper @out) : FusionTestBase(@
     [Fact]
     public async Task FailStrategyTest()
     {
-        if (MustSkip()) return;
-
+        // arrange
         var c = Services.GetRequiredService<EventCatcher>();
+
+        // act + assert: the first batch
         await Enqueue(E("a1.0"), E("a1.1"));
         await ComputedTest.When(async ct => {
             var events = await c.Events.Use(ct);
             events.Should().BeEquivalentTo("a1.1");
         });
 
+        // act + assert: a conflicting batch fails
         await Assert.ThrowsAnyAsync<Exception>(
             () => Enqueue(E("a1.1"), E("a2.1")));
 
+        // act + assert: a valid batch
         await Enqueue(E("a2.0"), E("a3.0"));
         await ComputedTest.When(async ct => {
             var events = await c.Events.Use(ct);
             events.Should().BeEquivalentTo("a1.1", "a2.0", "a3.0");
         });
 
+        // act + assert: conflicting batches fail
         await Assert.ThrowsAnyAsync<Exception>(
             () => Enqueue(E("a1.1")));
         await Assert.ThrowsAnyAsync<Exception>(
@@ -85,16 +98,17 @@ public abstract class DbEventTestBase(ITestOutputHelper @out) : FusionTestBase(@
     [Fact]
     public async Task SkipStrategyTest()
     {
-        if (MustSkip()) return;
-
+        // arrange
         var c = Services.GetRequiredService<EventCatcher>();
 
+        // act + assert: the first batch
         await Enqueue(ES("a1.0"), ES("a1.1"), ES("a1.2"));
         await ComputedTest.When(async ct => {
             var events = await c.Events.Use(ct);
             events.Should().BeEquivalentTo("a1.2");
         });
 
+        // act + assert: concurrent batches
         await Task.WhenAll(new [] {
             Enqueue(0.0, ES("a2.0")),
             Enqueue(0.2, ES("a2.1")),
@@ -106,6 +120,7 @@ public abstract class DbEventTestBase(ITestOutputHelper @out) : FusionTestBase(@
             events.Should().BeEquivalentTo("a1.2", "a2.0");
         });
 
+        // act + assert: a later batch
         await Enqueue(ES("a3.0"));
         await ComputedTest.When(async ct => {
             var events = await c.Events.Use(ct);
@@ -113,11 +128,9 @@ public abstract class DbEventTestBase(ITestOutputHelper @out) : FusionTestBase(@
         });
     }
 
-    [Fact]
+    [Fact, Regression]
     public async Task ConcurrentSkipStrategyTest()
     {
-        if (MustSkip()) return;
-
         // Regression test for the KeyConflictStrategy race on _events inserts
         // (Actual-Chat/actual-chat#4049): concurrent producers inserting the same
         // deterministic-UUID event with KeyConflictStrategy.Skip must not fail the command.
@@ -143,13 +156,14 @@ public abstract class DbEventTestBase(ITestOutputHelper @out) : FusionTestBase(@
     }
 
     [Fact]
+    [Slow]
     public async Task UpdateStrategyTest()
     {
-        if (MustSkip()) return;
-
+        // arrange
         var c = Services.GetRequiredService<EventCatcher>();
         await WarmUp(c);
 
+        // act + assert
         var clock = SystemClock.Instance;
         for (var round = 0; round < 3; round++) {
             WriteLine($"Round {round}:");
@@ -181,8 +195,7 @@ public abstract class DbEventTestBase(ITestOutputHelper @out) : FusionTestBase(@
     [Fact]
     public async Task DelayedEventsTimingTest()
     {
-        if (MustSkip()) return;
-
+        // arrange
         var c = Services.GetRequiredService<EventCatcher>();
         await WarmUp(c);
 
@@ -191,6 +204,7 @@ public abstract class DbEventTestBase(ITestOutputHelper @out) : FusionTestBase(@
         var eventCount = 5;
         var maxJitter = TimeSpan.FromSeconds(1);
 
+        // act
         // Schedule 5 events with staggered delays: now+1s, now+2s, ..., now+5s
         var events = new EventQueue_Item[eventCount];
         var expectedAt = new Moment[eventCount];
@@ -201,6 +215,7 @@ public abstract class DbEventTestBase(ITestOutputHelper @out) : FusionTestBase(@
         }
         await Enqueue(events);
 
+        // assert
         // Wait for all events to be processed. The pipeline is at-least-once, so a reprocessed
         // event may add a duplicate - the condition must check ids rather than the count
         var expectedIds = events.Select(e => ((EventCatcher_Event)e.Value!).Id).ToArray();
@@ -241,14 +256,16 @@ public abstract class DbEventTestBase(ITestOutputHelper @out) : FusionTestBase(@
     [Fact]
     public async Task RemovedEventsAreNotDelivered()
     {
-        if (MustSkip()) return;
-
+        // arrange
         var c = Services.GetRequiredService<EventCatcher>();
+
+        // act
         // rb goes by its OperationEvent, rc by predicate - and neither is ever stored
         await EnqueueThenRemove([E("ra"), E("rb"), E("rc")], "rb", "rc");
         // A later operation is the deterministic marker that the reader got this far
         await Enqueue(E("rz"));
 
+        // assert
         await ComputedTest.When(async ct => {
             var events = await c.Events.Use(ct);
             events.Should().BeEquivalentTo("ra", "rz");
@@ -258,12 +275,14 @@ public abstract class DbEventTestBase(ITestOutputHelper @out) : FusionTestBase(@
     [Fact]
     public async Task RemoveEventsDropsAllOfThem()
     {
-        if (MustSkip()) return;
-
+        // arrange
         var c = Services.GetRequiredService<EventCatcher>();
+
+        // act
         await EnqueueThenRemoveAll(E("ra"), E("rb"));
         await Enqueue(E("rz"));
 
+        // assert
         await ComputedTest.When(async ct => {
             var events = await c.Events.Use(ct);
             events.Should().BeEquivalentTo("rz");

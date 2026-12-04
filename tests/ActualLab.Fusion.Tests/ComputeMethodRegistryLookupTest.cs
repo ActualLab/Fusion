@@ -26,6 +26,7 @@ public class ComputeMethodRegistryLookupTest(ITestOutputHelper @out) : TestBase(
     [Fact]
     public async Task LookupMustUseArgumentsExceptCancellationTokenAndProxyIdentity()
     {
+        // arrange
         var services = new ServiceCollection();
         services.AddFusion().AddService<IService, Service>(ServiceLifetime.Scoped, hasCommandHandlers: false);
         await using var serviceProvider = services.BuildServiceProvider();
@@ -36,6 +37,7 @@ public class ComputeMethodRegistryLookupTest(ITestOutputHelper @out) : TestBase(
         using var cancellationSource1 = new CancellationTokenSource();
         using var cancellationSource2 = new CancellationTokenSource();
 
+        // act + assert: the same scope
         var computed1 = await Computed.Capture(() => service1.Get(1, cancellationSource1.Token));
         var computed2 = await Computed.Capture(() => service1.Get(1, cancellationSource2.Token));
         var computed3 = await Computed.Capture(() => service1.Get(2, cancellationSource1.Token));
@@ -44,6 +46,7 @@ public class ComputeMethodRegistryLookupTest(ITestOutputHelper @out) : TestBase(
         computed3.Should().NotBeSameAs(computed1);
         service1Impl.CallCount.Value.Should().Be(2);
 
+        // act + assert: another scope
         await using var scope2 = serviceProvider.CreateAsyncScope();
         var service2 = scope2.ServiceProvider.GetRequiredService<IService>();
         var computed4 = await Computed.Capture(() => service2.Get(1, cancellationSource1.Token));

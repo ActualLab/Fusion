@@ -14,24 +14,29 @@ public class RoutedInvalidationTest(ITestOutputHelper @out) : SimpleFusionTestBa
     [Fact]
     public async Task BackendPeer_InvalidatesTheComputed()
     {
+        // arrange
         await using var services = CreateServices(
             s => s.AddFusion().AddServerAndClient<ICounterService, CounterService>());
         var (client, computed) = await Setup(services);
         var peer = await GetPeer(services, isBackend: true);
 
+        // act
         await RouteInvalidation(peer, client);
 
+        // assert
         computed.IsConsistent().Should().BeFalse();
     }
 
     [Fact]
     public async Task NonBackendPeer_IsRejected()
     {
+        // arrange
         await using var services = CreateServices(
             s => s.AddFusion().AddServerAndClient<ICounterService, CounterService>());
         var (client, computed) = await Setup(services);
         var peer = await GetPeer(services, isBackend: false);
 
+        // act + assert
         // The specific error matters: anything that merely fails the call would hide the guard
         // being gone - and the call would otherwise succeed, since Get("a") is local to this host
         var error = await Assert.ThrowsAsync<ArgumentOutOfRangeException>(
@@ -45,11 +50,13 @@ public class RoutedInvalidationTest(ITestOutputHelper @out) : SimpleFusionTestBa
     [Fact]
     public async Task NonBackendPeer_CanStillCallTheMethod()
     {
+        // arrange
         await using var services = CreateServices(
             s => s.AddFusion().AddServerAndClient<ICounterService, CounterService>());
         var (client, computed) = await Setup(services);
         var peer = await GetPeer(services, isBackend: false);
 
+        // act + assert
         // What the guard must not do: reject the ordinary calls that are a client's whole purpose
         using (new RpcOutboundCallSetup(peer).Activate())
             (await client.Get("a")).Should().Be(1);
@@ -60,11 +67,13 @@ public class RoutedInvalidationTest(ITestOutputHelper @out) : SimpleFusionTestBa
     [Fact]
     public async Task WithoutTheHeader_TheCallIsAnOrdinaryOne()
     {
+        // arrange
         await using var services = CreateServices(
             s => s.AddFusion().AddServerAndClient<ICounterService, CounterService>());
         var (client, computed) = await Setup(services);
         var peer = await GetPeer(services, isBackend: true);
 
+        // act + assert
         using (new RpcOutboundCallSetup(peer).Activate())
             (await client.Get("a")).Should().Be(1);
 

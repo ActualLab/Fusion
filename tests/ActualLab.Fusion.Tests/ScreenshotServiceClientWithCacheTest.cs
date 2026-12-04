@@ -7,6 +7,8 @@ namespace ActualLab.Fusion.Tests;
 
 public class ScreenshotServiceClientWithCacheTest : FusionTestBase
 {
+    protected override FusionTestFeatures Features => FusionTestFeatures.None;
+
     public ScreenshotServiceClientWithCacheTest(ITestOutputHelper @out) : base(@out)
         => UseRemoteComputedCache = true;
 
@@ -23,6 +25,7 @@ public class ScreenshotServiceClientWithCacheTest : FusionTestBase
     [Fact]
     public async Task GetScreenshotTest()
     {
+        // arrange
         if (OSInfo.IsAnyUnix)
             // Screenshots don't work on Unix
             return;
@@ -40,12 +43,14 @@ public class ScreenshotServiceClientWithCacheTest : FusionTestBase
         var service2 = clientServices2.GetRequiredService<IScreenshotService>();
         var timeout = TimeSpan.FromSeconds(1);
 
+        // act + assert: a cache miss
         var sw = Stopwatch.StartNew();
         var c1 = await GetScreenshotComputed(service1);
         WriteLine($"Miss in: {sw.ElapsedMilliseconds}ms");
         c1.WhenSynchronized().IsCompleted.Should().BeTrue();
         c1.Options.RemoteComputedCacheMode.Should().Be(RemoteComputedCacheMode.Cache);
 
+        // act + assert: a cache hit
         sw.Restart();
         var c2 = await GetScreenshotComputed(service2);
         WriteLine($"Hit in: {sw.ElapsedMilliseconds}ms");
@@ -55,10 +60,12 @@ public class ScreenshotServiceClientWithCacheTest : FusionTestBase
         c2 = await GetScreenshotComputed(service2);
         c2.WhenSynchronized().IsCompleted.Should().BeTrue();
 
+        // act + assert: invalidation
         sw.Restart();
         await c2.WhenInvalidated().WaitAsync(timeout);
         WriteLine($"Invalidated in: {sw.ElapsedMilliseconds}ms");
 
+        // act + assert: update
         sw.Restart();
         c2 = await GetScreenshotComputed(service2);
         WriteLine($"Updated in: {sw.ElapsedMilliseconds}ms");
@@ -68,6 +75,7 @@ public class ScreenshotServiceClientWithCacheTest : FusionTestBase
     [Fact]
     public async Task GetScreenshotAltTest()
     {
+        // arrange
         if (OSInfo.IsAnyUnix)
             // Screenshots don't work on Unix
             return;
@@ -85,6 +93,7 @@ public class ScreenshotServiceClientWithCacheTest : FusionTestBase
         var service2 = clientServices2.GetRequiredService<IScreenshotService>();
         var timeout = TimeSpan.FromSeconds(1);
 
+        // act + assert: a miss
         var sw = Stopwatch.StartNew();
         var c1 = await GetScreenshotAltComputed(service1);
         WriteLine($"Miss in: {sw.ElapsedMilliseconds}ms");
@@ -92,20 +101,24 @@ public class ScreenshotServiceClientWithCacheTest : FusionTestBase
         c1.Options.RemoteComputedCacheMode.Should().Be(RemoteComputedCacheMode.NoCache);
         c1.WhenSynchronized().IsCompleted.Should().BeTrue();
 
+        // act + assert: invalidation
         sw.Restart();
         await c1.WhenInvalidated().WaitAsync(timeout);
         WriteLine($"Invalidated in: {sw.ElapsedMilliseconds}ms");
 
+        // act + assert: the second miss
         sw.Restart();
         var c2 = await GetScreenshotAltComputed(service2);
         WriteLine($"2nd miss in: {sw.ElapsedMilliseconds}ms");
         c2.Output.Value.Should().NotBeNull();
         c2.WhenSynchronized().IsCompleted.Should().BeTrue();
 
+        // act + assert: invalidation
         sw.Restart();
         await c2.WhenInvalidated().WaitAsync(timeout);
         WriteLine($"Invalidated in: {sw.ElapsedMilliseconds}ms");
 
+        // act + assert: update
         sw.Restart();
         c2 = (RemoteComputed<Screenshot>)await c2.UpdateUntyped().ConfigureAwait(false);
         WriteLine($"Updated in: {sw.ElapsedMilliseconds}ms");

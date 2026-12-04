@@ -38,15 +38,18 @@ public class MinCacheDurationTest(ITestOutputHelper @out) : TestBase(@out)
     [Fact]
     public async Task TestNoKeepAlive()
     {
+        // arrange
         var services = CreateProviderFor<MinCacheDurationTestService>();
         var service = services.GetRequiredService<MinCacheDurationTestService>();
 
+        // act + assert: calls
         service.CallCount.Value = 0;
         await service.Multiply(1, 1);
         service.CallCount.Value.Should().Be(1);
         await service.Multiply(1, 1);
         service.CallCount.Value.Should().Be(1);
 
+        // act + assert: a call after GC
         await GCCollect();
         await service.Multiply(1, 1);
         // There are some changes in .NET 7 GC that somehow keep
@@ -59,20 +62,24 @@ public class MinCacheDurationTest(ITestOutputHelper @out) : TestBase(@out)
     [Fact]
     public async Task TestKeepAlive()
     {
+        // arrange
         var services = CreateProviderFor<MinCacheDurationTestService>();
         var service = services.GetRequiredService<MinCacheDurationTestService>();
 
+        // act + assert: calls
         service.CallCount.Value = 0;
         await service.Sum(1, 1);
         service.CallCount.Value.Should().Be(1);
         await service.Sum(1, 1);
         service.CallCount.Value.Should().Be(1);
 
+        // act + assert: a call after GC within MinCacheDuration
         await Task.Delay(250);
         await GCCollect();
         await service.Sum(1, 1);
         service.CallCount.Value.Should().Be(1);
 
+        // act + assert: a call after GC past MinCacheDuration
         await Task.Delay(1000);
         await GCCollect();
         await service.Sum(1, 1);

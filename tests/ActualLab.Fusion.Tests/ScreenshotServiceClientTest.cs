@@ -5,6 +5,8 @@ namespace ActualLab.Fusion.Tests;
 
 public class ScreenshotServiceClientTest(ITestOutputHelper @out) : FusionTestBase(@out)
 {
+    protected override FusionTestFeatures Features => FusionTestFeatures.None;
+
     protected override void ConfigureTestServices(IServiceCollection services, bool isClient)
     {
         base.ConfigureTestServices(services, isClient);
@@ -16,8 +18,10 @@ public class ScreenshotServiceClientTest(ITestOutputHelper @out) : FusionTestBas
     }
 
     [Fact]
+    [Slow]
     public async Task BasicTest()
     {
+        // arrange
         if (OSInfo.IsAnyUnix)
             // Screenshots don't work on Unix
             return;
@@ -30,6 +34,7 @@ public class ScreenshotServiceClientTest(ITestOutputHelper @out) : FusionTestBas
         var service = (ScreenshotService)Services.GetRequiredService<IScreenshotService>();
         var clientService = ClientServices.GetRequiredService<IScreenshotService>();
 
+        // act + assert
         var initialScreenshotCount = service.ScreenshotCount;
         for (var i = 0; i < 50; i++) {
             var startedAt = Moment.Now;

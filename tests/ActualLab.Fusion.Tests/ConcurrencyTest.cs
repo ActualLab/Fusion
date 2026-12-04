@@ -5,15 +5,18 @@ using ActualLab.Testing.Collections;
 namespace ActualLab.Fusion.Tests;
 
 [Collection(nameof(TimeSensitiveTests)), Trait("Category", nameof(TimeSensitiveTests))]
+[Stress]
 public class ConcurrencyTest(ITestOutputHelper @out) : SimpleFusionTestBase(@out)
 {
     [Fact]
     public async Task StateConcurrencyTest()
     {
+        // arrange
         const int iterationCount = 10_000;
         var services = CreateServices();
         var factory = services.StateFactory();
 
+        // act + assert
         var updateDelayer = (FixedDelayer)FixedDelayer.NoneUnsafe;
         await Test(50);
         await Test(1000);
@@ -82,10 +85,12 @@ public class ConcurrencyTest(ITestOutputHelper @out) : SimpleFusionTestBase(@out
     [Fact]
     public async Task ComputedSourceConcurrencyTest()
     {
+        // arrange
         const int iterationCount = 10_000;
         var services = CreateServices();
         var factory = services.StateFactory();
 
+        // act + assert
         var updateDelayer = (FixedDelayer)FixedDelayer.NoneUnsafe;
         await Test(50);
         await Test(1000);
@@ -154,10 +159,12 @@ public class ConcurrencyTest(ITestOutputHelper @out) : SimpleFusionTestBase(@out
     [Fact]
     public async Task ComputedConcurrencyTest()
     {
+        // arrange
         const int iterationCount = 10_000;
         var services = CreateServices();
         var counterSum = services.GetRequiredService<CounterSumService>();
 
+        // act + assert
         var updateDelayer = (FixedDelayer)FixedDelayer.NoneUnsafe;
         await Test(50);
         await Test(1000);

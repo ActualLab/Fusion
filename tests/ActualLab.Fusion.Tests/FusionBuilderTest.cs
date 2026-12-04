@@ -9,8 +9,13 @@ public class FusionBuilderTest(ITestOutputHelper @out) : TestBase(@out)
     [InlineData(ServiceLifetime.Transient)]
     public void NonSingletonComputeServiceWithMethodHandlerIsRejected(ServiceLifetime lifetime)
     {
+        // arrange
         var fusion = new ServiceCollection().AddFusion();
+
+        // act
         var act = () => fusion.AddComputeService<MethodHandlerService>(lifetime);
+
+        // assert
         act.Should().Throw<InvalidOperationException>()
             .WithMessage("*must be registered as a singleton*");
     }
@@ -20,8 +25,13 @@ public class FusionBuilderTest(ITestOutputHelper @out) : TestBase(@out)
     [InlineData(ServiceLifetime.Transient)]
     public void NonSingletonComputeServiceWithInterfaceHandlerIsRejected(ServiceLifetime lifetime)
     {
+        // arrange
         var fusion = new ServiceCollection().AddFusion();
+
+        // act
         var act = () => fusion.AddComputeService<InterfaceHandlerService>(lifetime);
+
+        // assert
         act.Should().Throw<InvalidOperationException>()
             .WithMessage("*must be registered as a singleton*");
     }
@@ -29,24 +39,39 @@ public class FusionBuilderTest(ITestOutputHelper @out) : TestBase(@out)
     [Fact]
     public void ScopedComputeServiceWithoutHandlersIsAccepted()
     {
+        // arrange
         var services = new ServiceCollection();
+
+        // act
         services.AddFusion().AddComputeService<PlainService>(ServiceLifetime.Scoped);
+
+        // assert
         services.Should().Contain(d => d.ServiceType == typeof(PlainService) && d.Lifetime == ServiceLifetime.Scoped);
     }
 
     [Fact]
     public void ScopedComputeServiceWithHandlersOptOutIsAccepted()
     {
+        // arrange
         var services = new ServiceCollection();
+
+        // act
         services.AddFusion().AddComputeService<MethodHandlerService>(ServiceLifetime.Scoped, hasCommandHandlers: false);
+
+        // assert
         services.Should().Contain(d => d.ServiceType == typeof(MethodHandlerService) && d.Lifetime == ServiceLifetime.Scoped);
     }
 
     [Fact]
     public void SingletonComputeServiceWithHandlersIsAccepted()
     {
+        // arrange
         var fusion = new ServiceCollection().AddFusion();
+
+        // act
         fusion.AddComputeService<MethodHandlerService>();
+
+        // assert
         fusion.Commander.Handlers
             .Should().Contain(h => h.GetHandlerServiceType() == typeof(MethodHandlerService));
     }
@@ -56,8 +81,13 @@ public class FusionBuilderTest(ITestOutputHelper @out) : TestBase(@out)
     [InlineData(ServiceLifetime.Transient)]
     public void NonSingletonAddServiceWithHandlersIsRejected(ServiceLifetime lifetime)
     {
+        // arrange
         var fusion = new ServiceCollection().AddFusion();
+
+        // act
         var act = () => fusion.AddService<MethodHandlerService>(lifetime);
+
+        // assert
         act.Should().Throw<InvalidOperationException>()
             .WithMessage("*must be registered as a singleton*");
     }
@@ -65,8 +95,13 @@ public class FusionBuilderTest(ITestOutputHelper @out) : TestBase(@out)
     [Fact]
     public void NonSingletonAddServiceWithHandlersOptOutIsAccepted()
     {
+        // arrange
         var services = new ServiceCollection();
+
+        // act
         services.AddFusion().AddService<MethodHandlerService>(ServiceLifetime.Scoped, hasCommandHandlers: false);
+
+        // assert
         services.Should().Contain(d => d.ServiceType == typeof(MethodHandlerService) && d.Lifetime == ServiceLifetime.Scoped);
     }
 

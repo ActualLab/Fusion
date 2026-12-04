@@ -21,6 +21,7 @@ public class InvalidatedHandlerSetTest(ITestOutputHelper @out) : TestBase(@out)
     [InlineData(7)]
     public async Task InvokeIsolatesHandlerFailures(int size)
     {
+        // arrange
         var computed = await Computed.New(_ => Task.FromResult(1)).Update();
         var calledIndexes = new HashSet<int>();
         var actions = Enumerable.Range(0, size)
@@ -31,8 +32,10 @@ public class InvalidatedHandlerSetTest(ITestOutputHelper @out) : TestBase(@out)
             });
         var handlerSet = new InvalidatedHandlerSet(actions);
 
+        // act
         handlerSet.Invoke(computed);
 
+        // assert
         calledIndexes.Should().BeEquivalentTo(Enumerable.Range(0, size));
     }
 
@@ -44,6 +47,7 @@ public class InvalidatedHandlerSetTest(ITestOutputHelper @out) : TestBase(@out)
     [InlineData(7)]
     public async Task InvokeDoesNotAllocate(int size)
     {
+        // arrange
         var computed = await Computed.New(_ => Task.FromResult(1)).Update();
         var actions = Enumerable.Range(0, size)
             .Select<int, Action<Computed>>(index => _ => {
@@ -53,11 +57,13 @@ public class InvalidatedHandlerSetTest(ITestOutputHelper @out) : TestBase(@out)
         var handlerSet = new InvalidatedHandlerSet(actions);
         handlerSet.Invoke(computed);
 
+        // act
         var allocatedBefore = GC.GetAllocatedBytesForCurrentThread();
         for (var i = 0; i < 100; i++)
             handlerSet.Invoke(computed);
         var allocated = GC.GetAllocatedBytesForCurrentThread() - allocatedBefore;
 
+        // assert
         allocated.Should().Be(0);
     }
 

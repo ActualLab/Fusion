@@ -11,6 +11,7 @@ public class InvalidationConventionTest(ITestOutputHelper @out) : SimpleFusionTe
     [Fact]
     public async Task Set_InvalidatesEntityAndAggregateQuery()
     {
+        // arrange
         var services = CreateServicesWithComputeService<InvalidationConventionService>();
         var kv = services.GetRequiredService<InvalidationConventionService>();
         var commander = services.Commander();
@@ -20,8 +21,10 @@ public class InvalidationConventionTest(ITestOutputHelper @out) : SimpleFusionTe
         cGet.IsConsistent().Should().BeTrue();
         cCount.IsConsistent().Should().BeTrue();
 
+        // act
         await commander.Call(new InvalidationConventionService_Set("a", "1"));
 
+        // assert
         cGet.IsConsistent().Should().BeFalse();
         cCount.IsConsistent().Should().BeFalse();
         (await kv.Get("a")).Should().Be("1");
@@ -31,6 +34,7 @@ public class InvalidationConventionTest(ITestOutputHelper @out) : SimpleFusionTe
     [Fact]
     public async Task Remove_InvalidatesEntityAndAggregateQuery()
     {
+        // arrange
         var services = CreateServicesWithComputeService<InvalidationConventionService>();
         var kv = services.GetRequiredService<InvalidationConventionService>();
         var commander = services.Commander();
@@ -41,8 +45,10 @@ public class InvalidationConventionTest(ITestOutputHelper @out) : SimpleFusionTe
         cGet.IsConsistent().Should().BeTrue();
         cCount.IsConsistent().Should().BeTrue();
 
+        // act
         await commander.Call(new InvalidationConventionService_Remove("a"));
 
+        // assert
         cGet.IsConsistent().Should().BeFalse();
         cCount.IsConsistent().Should().BeFalse();
         (await kv.Get("a")).Should().BeNull();
@@ -57,6 +63,7 @@ public class InvalidationConventionTest(ITestOutputHelper @out) : SimpleFusionTe
     [Fact]
     public async Task Set_WithMissingAggregateInvalidation_LeavesAggregateQueryStale()
     {
+        // arrange
         var services = CreateServicesWithComputeService<BrokenInvalidationConventionService>();
         var kv = services.GetRequiredService<BrokenInvalidationConventionService>();
         var commander = services.Commander();
@@ -64,8 +71,10 @@ public class InvalidationConventionTest(ITestOutputHelper @out) : SimpleFusionTe
         var cGet = await Computed.Capture(() => kv.Get("a"));
         var cCount = await Computed.Capture(() => kv.Count());
 
+        // act
         await commander.Call(new InvalidationConventionService_Set("a", "1"));
 
+        // assert
         cGet.IsConsistent().Should().BeFalse();
         cCount.IsConsistent().Should().BeTrue(); // Stale: the aggregate invalidation was forgotten
         (await kv.Count()).Should().Be(0); // Still 0, even though Get("a") already returns "1"

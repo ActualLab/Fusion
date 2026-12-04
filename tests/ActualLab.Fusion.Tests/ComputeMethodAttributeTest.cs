@@ -15,9 +15,11 @@ public class ComputeMethodAttributeTest(ITestOutputHelper @out) : TestBase(@out)
     [Fact]
     public void NonTransientErrorInvalidationDelayIsReadFromAttribute()
     {
+        // act + assert: an explicit delay
         var withHorizon = ComputedOptions.Get(typeof(Service), typeof(Service).GetMethod(nameof(Service.WithHorizon))!)!;
         withHorizon.NonTransientErrorInvalidationDelay.Should().Be(TimeSpan.FromSeconds(2.5));
 
+        // act + assert: the default delay
         var @default = ComputedOptions.Get(typeof(Service), typeof(Service).GetMethod(nameof(Service.Default))!)!;
         @default.NonTransientErrorInvalidationDelay.Should().Be(ComputedOptions.Default.NonTransientErrorInvalidationDelay);
     }

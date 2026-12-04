@@ -83,11 +83,14 @@
   <ItemGroup>
     <PackageReference Include="AwesomeAssertions" />
     <PackageReference Include="AutoFixture.AutoMoq" />
-    <PackageReference Include="coverlet.collector" PrivateAssets="all" />
     <PackageReference Include="ILogger.Moq" />
-    <PackageReference Include="Microsoft.NET.Test.Sdk" />
     <PackageReference Include="Moq" />
     <PackageReference Include="xunit" />
+  </ItemGroup>
+  <!-- ActualLab.Tests.Common is a library shared by the test projects, not a test project itself -->
+  <ItemGroup Condition="'$(MSBuildProjectName)' != 'ActualLab.Tests.Common'">
+    <PackageReference Include="coverlet.collector" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
     <PackageReference Include="xunit.runner.visualstudio" PrivateAssets="all" />
   </ItemGroup>
 
@@ -154,10 +157,15 @@
     <Using Include="ActualLab.CommandR" />
     <Using Include="ActualLab.CommandR.Configuration" />
     <Using Include="ActualLab.CommandR.Commands" />
-    <Using Include="MemoryPack" Condition="'$(MSBuildProjectName)' == 'ActualLab.Tests' or '$(MSBuildProjectName)' == 'ActualLab.Fusion.Tests'" />
+    <Using Include="MemoryPack" Condition="$(MSBuildProjectName.EndsWith('.Tests')) or '$(MSBuildProjectName)' == 'ActualLab.Tests.Common'" />
     <Using Include="Microsoft.Extensions.DependencyInjection" />
     <Using Include="Microsoft.Extensions.Logging" />
     <Using Include="Microsoft.Extensions.Logging.Abstractions" />
+  </ItemGroup>
+
+  <!-- Exclusive TimeSensitiveTests / PerformanceTests collections: see the comment in the file -->
+  <ItemGroup Condition="$(MSBuildProjectName.EndsWith('.Tests'))">
+    <Compile Include="$(MSBuildThisFileDirectory)Shared\TestCollectionDefinitions.cs" Link="TestCollectionDefinitions.cs" />
   </ItemGroup>
 
   <!-- Testing-related global usings; BenchmarkDotNet generates its harness project in a .bdn subfolder -->

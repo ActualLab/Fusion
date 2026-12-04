@@ -3,6 +3,7 @@ using ActualLab.Fusion.Internal;
 
 namespace ActualLab.Fusion.Tests.Audit;
 
+[Regression]
 public class FusionStateContractAuditTest
 {
     [Fact]

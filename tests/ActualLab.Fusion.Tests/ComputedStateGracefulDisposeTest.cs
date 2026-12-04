@@ -7,6 +7,7 @@ public class ComputedStateGracefulDisposeTest(ITestOutputHelper @out) : SimpleFu
     [Fact]
     public async Task DisposeDuringUpdateMustNotRetryTest()
     {
+        // arrange
         // GracefulDisposeToken stays live for GracefulDisposeDelay after DisposeToken fires, and
         // UpdateCycle updates on it - so a dispose landing mid-update cancels the computation with
         // one token while the retry classifier is asked about the other. Misreading that as an
@@ -31,6 +32,7 @@ public class ComputedStateGracefulDisposeTest(ITestOutputHelper @out) : SimpleFu
                 return 2;
             });
 
+        // act
         (await state.Use()).Should().Be(1);
 
         state.Computed.Invalidate(); // Pushes the cycle into UpdateUntyped(GracefulDisposeToken)
@@ -39,6 +41,7 @@ public class ComputedStateGracefulDisposeTest(ITestOutputHelper @out) : SimpleFu
         state.Dispose(); // Lands mid-update: DisposeToken fires, GracefulDisposeToken doesn't
         await Delay(1); // Well past the first retry delay (~50ms), well within MaxDuration (2s)
 
+        // assert
         var retries = logs.Content.Split("was cancelled internally").Length - 1;
         Out.WriteLine($"Compute calls: {callCount}, retry warnings: {retries}");
         retries.Should().Be(0);

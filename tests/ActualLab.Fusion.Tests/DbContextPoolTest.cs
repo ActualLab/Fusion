@@ -7,6 +7,7 @@ using ActualLab.Fusion.Tests.Extensions;
 
 namespace ActualLab.Fusion.Tests;
 
+[RequiresDb("PostgreSql")]
 public class DbContextPoolTest : FusionTestBase
 {
     private const int DrainCount = 32;
@@ -18,9 +19,7 @@ public class DbContextPoolTest : FusionTestBase
     [Fact]
     public async Task PoisonedDbContextDoesNotBreakOperations()
     {
-        if (MustSkip())
-            return;
-
+        // arrange
         var contextFactory = Services.GetRequiredService<IShardDbContextFactory<TestDbContext>>();
         var drainedDbContexts = new List<TestDbContext>();
         try {
@@ -35,6 +34,7 @@ public class DbContextPoolTest : FusionTestBase
                 await drainedDbContexts[i].DisposeAsync();
             drainedDbContexts.RemoveRange(0, PoisonCount);
 
+            // act + assert
             var keyValueStore = Services.GetRequiredService<IKeyValueStore>();
             for (var i = 0; i < PoisonCount; i++) {
                 var key = $"poisoned/{i}";
