@@ -144,12 +144,15 @@ public abstract class ComputedState : State, IComputedState, IGenericTimeoutHand
     }
 
     public override bool IsSynchronized(ComputedSynchronizer synchronizer)
-        => !Snapshot.IsInitial;
+    {
+        var snapshot = Snapshot;
+        return !snapshot.IsInitial && synchronizer.AreDependenciesSynchronized(snapshot.Computed);
+    }
 
     public override Task WhenSynchronized(ComputedSynchronizer synchronizer, CancellationToken cancellationToken = default)
     {
         var snapshot = Snapshot;
-        if (!snapshot.IsInitial)
+        if (!snapshot.IsInitial && synchronizer.AreDependenciesSynchronized(snapshot.Computed))
             return Task.CompletedTask;
 
         return WhenUpdatedAndSynchronized(synchronizer, snapshot, cancellationToken);
@@ -232,6 +235,32 @@ public abstract class ComputedState : State, IComputedState, IGenericTimeoutHand
         StateSnapshot snapshot,
         CancellationToken cancellationToken)
     {
+        if (snapshot.IsInitial) {
+            await WhenFirstUpdated(snapshot, cancellationToken).ConfigureAwait(false);
+            snapshot = Snapshot;
+        }
+        for (var updateCount = 0;; updateCount++) {
+            var computed = snapshot.Computed;
+            await synchronizer.WhenDependenciesSynchronized(computed, cancellationToken).ConfigureAwait(false);
+            if (computed.IsConsistent() || updateCount >= synchronizer.MaxUpdateCountOnSynchronize || IsDisposed)
+                return;
+
+            // The computed was invalidated, so the next snapshot is computed from fresh dependencies
+            var whenUpdated = snapshot.WhenUpdated();
+            using (var cts = cancellationToken.LinkWith(DisposeToken)) {
+                try {
+                    await whenUpdated.WaitAsync(cts.Token).ConfigureAwait(false);
+                }
+                catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested) {
+                    return; // Disposed
+                }
+            }
+            snapshot = Snapshot;
+        }
+    }
+
+    private async Task WhenFirstUpdated(StateSnapshot snapshot, CancellationToken cancellationToken)
+    {
         var whenUpdated = snapshot.WhenUpdated();
         if (!IsDisposed) {
             using var cts = cancellationToken.LinkWith(DisposeToken);
@@ -253,7 +282,6 @@ public abstract class ComputedState : State, IComputedState, IGenericTimeoutHand
 
             cts.Cancel();
         }
-        await synchronizer.WhenSynchronized(Computed, cancellationToken).ConfigureAwait(false);
     }
 }
 

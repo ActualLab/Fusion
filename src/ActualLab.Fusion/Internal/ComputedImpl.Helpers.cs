@@ -1,3 +1,4 @@
+using ActualLab.Collections.Slim;
 using ActualLab.Resilience;
 using ActualLab.Rpc;
 
@@ -5,14 +6,30 @@ namespace ActualLab.Fusion.Internal;
 
 public static partial class ComputedImpl
 {
+    // Appends every transitive dependency of computed once, in breadth-first order
     public static void CopyAllDependenciesTo(Computed computed, ref ArrayBuffer<Computed> buffer)
     {
-        var startCount = buffer.Count;
-        computed.CopyDependenciesTo(ref buffer);
-        var endCount = buffer.Count;
-        for (var i = startCount; i < endCount; i++) {
-            var c = buffer[i];
-            c.CopyDependenciesTo(ref buffer);
+        var dependencies = ArrayBuffer<Computed>.Lease(false);
+        try {
+            computed.CopyDependenciesTo(ref dependencies);
+            if (dependencies.Count == 0)
+                return;
+
+            var visited = new HashSet<Computed>(ReferenceEqualityComparer<Computed>.Instance) { computed };
+            var startCount = buffer.Count;
+            for (var i = startCount;; i++) {
+                foreach (var dependency in dependencies)
+                    if (visited.Add(dependency))
+                        buffer.Add(dependency);
+                if (i >= buffer.Count)
+                    break;
+
+                dependencies.Count = 0;
+                buffer[i].CopyDependenciesTo(ref dependencies);
+            }
+        }
+        finally {
+            dependencies.Release();
         }
     }
 

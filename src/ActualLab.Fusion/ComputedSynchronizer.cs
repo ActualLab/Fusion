@@ -1,3 +1,4 @@
+using ActualLab.Collections.Slim;
 using ActualLab.Fusion.Client;
 using ActualLab.Fusion.Client.Caching;
 using ActualLab.Fusion.Client.Interception;
@@ -41,19 +42,7 @@ public abstract class ComputedSynchronizer
         }
 
         // Computed is a regular computed instance
-        var usedBuffer = ArrayBuffer<Computed>.Lease(false);
-        try {
-            computed.CopyDependenciesTo(ref usedBuffer);
-            var usedArray = usedBuffer.Buffer;
-            for (var i = 0; i < usedBuffer.Count; i++) {
-                if (!IsSynchronized(usedArray[i]))
-                    return false;
-            }
-            return true;
-        }
-        finally {
-            usedBuffer.Release();
-        }
+        return AreDependenciesSynchronized(computed);
     }
 
     public virtual Task WhenSynchronized(Computed computed, CancellationToken cancellationToken)
@@ -68,27 +57,7 @@ public abstract class ComputedSynchronizer
         }
 
         // Computed is a regular computed instance
-        var usedBuffer = ArrayBuffer<Computed>.Lease(false);
-        var taskBuffer = ArrayBuffer<Task>.Lease(false);
-        try {
-            computed.CopyDependenciesTo(ref usedBuffer);
-            var usedArray = usedBuffer.Buffer;
-            for (var i = 0; i < usedBuffer.Count; i++) {
-                var used = usedArray[i];
-                var whenSynchronized = WhenSynchronized(used, cancellationToken);
-                if (!whenSynchronized.IsCompleted)
-                    taskBuffer.Add(whenSynchronized);
-            }
-            return taskBuffer.Count switch {
-                0 => Task.CompletedTask,
-                1 => taskBuffer[0],
-                _ => Task.WhenAll(taskBuffer.ToArray()),
-            };
-        }
-        finally {
-            taskBuffer.Release();
-            usedBuffer.Release();
-        }
+        return WhenDependenciesSynchronized(computed, cancellationToken);
     }
 
     public async ValueTask<Computed> Synchronize(Computed computed, CancellationToken cancellationToken)
@@ -119,6 +88,122 @@ public abstract class ComputedSynchronizer
     public abstract bool IsSynchronized(IRemoteComputed computed);
     public abstract Task WhenSynchronized(IRemoteComputed computed, CancellationToken cancellationToken);
 
+    // Protected/internal methods
+
+    // Checks computed's dependencies as if it were a regular computed instance, i.e. even if it's state-bound
+    protected internal virtual bool AreDependenciesSynchronized(Computed computed)
+    {
+        var targets = ArrayBuffer<Computed>.Lease(false);
+        try {
+            CopySynchronizationTargetsTo(computed, ref targets);
+            foreach (var target in targets)
+                if (!IsSynchronized(target))
+                    return false;
+
+            return true;
+        }
+        finally {
+            targets.Release();
+        }
+    }
+
+    protected internal virtual Task WhenDependenciesSynchronized(Computed computed, CancellationToken cancellationToken)
+    {
+        var targets = ArrayBuffer<Computed>.Lease(false);
+        var taskBuffer = ArrayBuffer<Task>.Lease(false);
+        CancellationTokenSource? cts = null;
+        try {
+            CopySynchronizationTargetsTo(computed, ref targets);
+            var isSynchronized = true;
+            foreach (var target in targets)
+                if (!IsSynchronized(target)) {
+                    isSynchronized = false;
+                    break;
+                }
+            if (isSynchronized)
+                return Task.CompletedTask;
+
+            // The waits get the linked token, so the ones abandoned on invalidation are unregistered
+            cts = cancellationToken.CreateLinkedTokenSource();
+            foreach (var target in targets) {
+                var whenSynchronized = WhenSynchronized(target, cts.Token);
+                if (!whenSynchronized.IsCompleted)
+                    taskBuffer.Add(whenSynchronized);
+            }
+            var whenAllSynchronized = taskBuffer.Count switch {
+                0 => Task.CompletedTask,
+                1 => taskBuffer[0],
+                _ => Task.WhenAll(taskBuffer.ToArray()),
+            };
+            if (whenAllSynchronized.IsCompleted)
+                return whenAllSynchronized;
+
+            var result = WhenSynchronizedOrInvalidated(whenAllSynchronized, computed, cts);
+            cts = null; // Owned by WhenSynchronizedOrInvalidated now
+            return result;
+        }
+        finally {
+            cts?.CancelAndDisposeSilently();
+            taskBuffer.Release();
+            targets.Release();
+        }
+    }
+
+    // Private methods
+
+    // A remote dependency that gets invalidated while unsynchronized stays so until something recomputes it,
+    // so waiting for it past the invalidation of computed would hang; callers like Synchronize update instead.
+    private static async Task WhenSynchronizedOrInvalidated(
+        Task whenSynchronized, Computed computed, CancellationTokenSource cts)
+    {
+        try {
+            var whenInvalidated = computed.WhenInvalidated(cts.Token);
+            var completedTask = await Task.WhenAny(whenSynchronized, whenInvalidated).ConfigureAwait(false);
+            await completedTask.ConfigureAwait(false);
+        }
+        finally {
+            cts.CancelAndDisposeSilently();
+        }
+    }
+
+    // Collects the non-regular computed instances reachable from computed through regular ones, each once:
+    // regular computed instances are synchronized iff all of them are.
+    private static void CopySynchronizationTargetsTo(Computed computed, ref ArrayBuffer<Computed> buffer)
+    {
+        var pending = ArrayBuffer<Computed>.Lease(false);
+        try {
+            computed.CopyDependenciesTo(ref pending);
+            // Direct dependencies are distinct, so the visited set is needed only once a regular one is expanded
+            var directCount = pending.Count;
+            HashSet<Computed>? visited = null;
+            for (var i = 0; i < pending.Count; i++) {
+                var dependency = pending[i];
+                if (i >= directCount && !visited!.Add(dependency))
+                    continue;
+
+                if (IsRegular(dependency)) {
+                    if (visited is null) {
+                        visited = new HashSet<Computed>(ReferenceEqualityComparer<Computed>.Instance) { computed };
+                        for (var j = 0; j < directCount; j++)
+                            visited.Add(pending[j]);
+                    }
+                    dependency.CopyDependenciesTo(ref pending);
+                }
+                else
+                    buffer.Add(dependency);
+            }
+        }
+        finally {
+            pending.Release();
+        }
+    }
+
+    private static bool IsRegular(Computed computed)
+        => computed is not (
+            IHasSynchronizationTarget { SynchronizationTarget: not null }
+            or IStateBoundComputed
+            or IRemoteComputed);
+
     // Nested types
 
     /// <summary>
@@ -136,6 +221,11 @@ public abstract class ComputedSynchronizer
         public override Task WhenSynchronized(Computed computed, CancellationToken cancellationToken)
             => Task.CompletedTask;
         public override Task WhenSynchronized(IRemoteComputed computed, CancellationToken cancellationToken)
+            => Task.CompletedTask;
+
+        protected internal override bool AreDependenciesSynchronized(Computed computed)
+            => true;
+        protected internal override Task WhenDependenciesSynchronized(Computed computed, CancellationToken cancellationToken)
             => Task.CompletedTask;
     }
 

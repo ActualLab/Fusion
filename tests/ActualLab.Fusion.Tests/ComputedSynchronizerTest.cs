@@ -23,8 +23,10 @@ public class ComputedSynchronizerTest : FusionTestBase
             fusion.AddService<IKeyValueService<string>, KeyValueService<string>>();
             services.AddRpc().AddMiddleware(_ => _getCallGate);
         }
-        else
+        else {
             fusion.AddClient<IKeyValueService<string>>();
+            fusion.AddService<KeyValueReader>();
+        }
     }
 
     // ==========================================================================
@@ -623,6 +625,174 @@ public class ComputedSynchronizerTest : FusionTestBase
         state.Computed.IsSynchronized(ComputedSynchronizer.Precise.Instance).Should().BeTrue();
     }
 
+    [Fact]
+    public async Task SynchronizeShouldWaitForRemoteDependenciesOfRegularComputed()
+    {
+        // arrange
+        await ResetClientServices();
+        await using var serving = await WebHost.Serve();
+        await Delay(0.25);
+        var cache = ClientServices.GetRequiredService<IRemoteComputedCache>();
+        await cache.WhenInitialized;
+
+        var clientServices2 = CreateServices(true);
+        await using var _ = clientServices2 as IAsyncDisposable;
+
+        var kv = WebServices.GetRequiredService<IKeyValueService<string>>();
+        var kv1 = ClientServices.GetRequiredService<IKeyValueService<string>>();
+        var reader2 = clientServices2.GetRequiredService<KeyValueReader>();
+
+        await kv.Set("1", "a");
+        await kv1.Get("1"); // Populate cache
+        await kv.Set("1", "b");
+
+        using var closedScope = _getCallGate.Close();
+        var computed = await Computed.Capture(() => reader2.Get("1")).AsTask().WaitAsync(TimeSpan.FromSeconds(5));
+        computed.Should().NotBeAssignableTo<IRemoteComputed>();
+        computed.Value.Should().Be("a", "the remote dependency must start from the cached value");
+
+        // act
+        var precise = ComputedSynchronizer.Precise.Instance;
+        var isSynchronized = computed.IsSynchronized(precise);
+        var synchronizeTask = computed.Synchronize(precise, CancellationToken.None).AsTask();
+        await Delay(0.2);
+        var isCompletedWhileGateIsClosed = synchronizeTask.IsCompleted;
+        _getCallGate.Open();
+        var synchronized = await synchronizeTask.WaitAsync(TimeSpan.FromSeconds(5));
+
+        // assert
+        isSynchronized.Should().BeFalse("the remote dependency isn't synchronized yet");
+        isCompletedWhileGateIsClosed.Should().BeFalse("Synchronize must wait for the remote dependency");
+        synchronized.Value.Should().Be("b");
+        synchronized.IsSynchronized(precise).Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task SynchronizeShouldWaitForTransitiveRemoteDependencies()
+    {
+        // arrange
+        await ResetClientServices();
+        await using var serving = await WebHost.Serve();
+        await Delay(0.25);
+        var cache = ClientServices.GetRequiredService<IRemoteComputedCache>();
+        await cache.WhenInitialized;
+
+        var clientServices2 = CreateServices(true);
+        await using var _ = clientServices2 as IAsyncDisposable;
+
+        var kv = WebServices.GetRequiredService<IKeyValueService<string>>();
+        var kv1 = ClientServices.GetRequiredService<IKeyValueService<string>>();
+        var reader2 = clientServices2.GetRequiredService<KeyValueReader>();
+
+        await kv.Set("1", "a");
+        await kv1.Get("1"); // Populate cache
+        await kv.Set("1", "b");
+
+        using var closedScope = _getCallGate.Close();
+        // GetTwice -> (Get, GetViaGet -> Get) -> the remote computed: a diamond over one remote dependency
+        var computed = await Computed.Capture(() => reader2.GetTwice("1")).AsTask().WaitAsync(TimeSpan.FromSeconds(5));
+        computed.Value.Should().Be("a a");
+
+        // act
+        var precise = ComputedSynchronizer.Precise.Instance;
+        var isSynchronized = computed.IsSynchronized(precise);
+        var synchronizeTask = computed.Synchronize(precise, CancellationToken.None).AsTask();
+        await Delay(0.2);
+        var isCompletedWhileGateIsClosed = synchronizeTask.IsCompleted;
+        _getCallGate.Open();
+        var synchronized = await synchronizeTask.WaitAsync(TimeSpan.FromSeconds(5));
+
+        // assert
+        isSynchronized.Should().BeFalse("the remote dependency two levels down isn't synchronized yet");
+        isCompletedWhileGateIsClosed.Should().BeFalse("Synchronize must wait for the transitive remote dependency");
+        synchronized.Value.Should().Be("b b");
+    }
+
+    [Fact]
+    public async Task SynchronizeShouldNotHangWhenRemoteDependencyIsInvalidatedBeforeSynchronization()
+    {
+        // arrange
+        await ResetClientServices();
+        await using var serving = await WebHost.Serve();
+        await Delay(0.25);
+        var cache = ClientServices.GetRequiredService<IRemoteComputedCache>();
+        await cache.WhenInitialized;
+
+        var clientServices2 = CreateServices(true);
+        await using var _ = clientServices2 as IAsyncDisposable;
+
+        var kv = WebServices.GetRequiredService<IKeyValueService<string>>();
+        var kv1 = ClientServices.GetRequiredService<IKeyValueService<string>>();
+        var kv2 = clientServices2.GetRequiredService<IKeyValueService<string>>();
+        var reader2 = clientServices2.GetRequiredService<KeyValueReader>();
+
+        await kv.Set("1", "a");
+        await kv1.Get("1"); // Populate cache
+        await kv.Set("1", "b");
+
+        using var closedScope = _getCallGate.Close();
+        var computed = await Computed.Capture(() => reader2.Get("1")).AsTask().WaitAsync(TimeSpan.FromSeconds(5));
+        var precise = ComputedSynchronizer.Precise.Instance;
+        var synchronizeTask = computed.Synchronize(precise, CancellationToken.None).AsTask();
+        await Delay(0.2);
+        var remote = await GetComputed(kv2, "1").WaitAsync(TimeSpan.FromSeconds(5));
+        remote.WhenSynchronized.IsCompleted.Should().BeFalse();
+
+        // act
+        // An unsynchronized remote computed stays unsynchronized after its invalidation until something
+        // recomputes it, so Synchronize must stop waiting for it and update the invalidated computed instead
+        remote.Invalidate();
+        _getCallGate.Open();
+
+        // assert
+        var synchronized = await synchronizeTask.WaitAsync(TimeSpan.FromSeconds(5));
+        synchronized.Should().NotBeSameAs(computed);
+    }
+
+    [Fact]
+    public async Task ComputedStateShouldWaitForRemoteDependencies()
+    {
+        // arrange
+        await ResetClientServices();
+        await using var serving = await WebHost.Serve();
+        await Delay(0.25);
+        var cache = ClientServices.GetRequiredService<IRemoteComputedCache>();
+        await cache.WhenInitialized;
+
+        var clientServices2 = CreateServices(true);
+        await using var _ = clientServices2 as IAsyncDisposable;
+
+        var kv = WebServices.GetRequiredService<IKeyValueService<string>>();
+        var kv1 = ClientServices.GetRequiredService<IKeyValueService<string>>();
+        var kv2 = clientServices2.GetRequiredService<IKeyValueService<string>>();
+
+        await kv.Set("1", "a");
+        await kv1.Get("1"); // Populate cache
+        await kv.Set("1", "b");
+
+        using var closedScope = _getCallGate.Close();
+        var state = clientServices2.StateFactory().NewComputed<string>(
+            FixedDelayer.Get(0.1),
+            async (_, ct) => await kv2.Get("1", ct));
+        await state.WhenNonInitial().WaitAsync(TimeSpan.FromSeconds(5));
+        state.Value.Should().Be("a", "the remote dependency must start from the cached value");
+
+        // act
+        var precise = ComputedSynchronizer.Precise.Instance;
+        var isSynchronized = state.IsSynchronized(precise);
+        var whenSynchronized = state.WhenSynchronized(precise);
+        await Delay(0.2);
+        var isCompletedWhileGateIsClosed = whenSynchronized.IsCompleted;
+        _getCallGate.Open();
+        await whenSynchronized.WaitAsync(TimeSpan.FromSeconds(5));
+
+        // assert
+        isSynchronized.Should().BeFalse("the state's remote dependency isn't synchronized yet");
+        isCompletedWhileGateIsClosed.Should().BeFalse("WhenSynchronized must wait for the remote dependency");
+        state.Value.Should().Be("b");
+        state.IsSynchronized(precise).Should().BeTrue();
+    }
+
     // ==========================================================================
     // Helper methods
     // ==========================================================================
@@ -631,5 +801,26 @@ public class ComputedSynchronizerTest : FusionTestBase
     {
         var c = await Computed.Capture(() => kv.Get(key));
         return (RemoteComputed<string>)c;
+    }
+
+    // Nested types
+
+    public class KeyValueReader(IKeyValueService<string> keyValueService) : IComputeService
+    {
+        [ComputeMethod]
+        public virtual async Task<string> Get(string key, CancellationToken cancellationToken = default)
+            => await keyValueService.Get(key, cancellationToken).ConfigureAwait(false);
+
+        [ComputeMethod]
+        public virtual async Task<string> GetViaGet(string key, CancellationToken cancellationToken = default)
+            => await Get(key, cancellationToken).ConfigureAwait(false);
+
+        [ComputeMethod]
+        public virtual async Task<string> GetTwice(string key, CancellationToken cancellationToken = default)
+        {
+            var first = await Get(key, cancellationToken).ConfigureAwait(false);
+            var second = await GetViaGet(key, cancellationToken).ConfigureAwait(false);
+            return $"{first} {second}";
+        }
     }
 }

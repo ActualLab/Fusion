@@ -588,9 +588,16 @@ public abstract partial class Computed : IComputed, IGenericTimeoutHandler
     protected internal void CopyDependenciesTo(ref ArrayBuffer<Computed> buffer)
     {
         lock (Lock) {
+            var dependencyCount = _dependencies.Count;
+            if (dependencyCount == 0)
+                return;
+
             var count = buffer.Count;
-            buffer.EnsureCapacity(count + _dependencies.Count);
-            _dependencies.CopyTo(buffer.Buffer.AsSpan(count));
+            var newCount = count + dependencyCount;
+            if (newCount > buffer.Capacity)
+                buffer.EnsureCapacity(newCount);
+            _dependencies.CopyTo(buffer.Buffer.AsSpan(count, dependencyCount));
+            buffer.Count = newCount;
         }
     }
 
