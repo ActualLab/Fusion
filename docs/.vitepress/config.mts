@@ -401,6 +401,7 @@ gtag('config', 'G-PX4G7HX4CM');`],
             items: [
               { text: "v14 to v15", link: "/Migration/To-v15" },
               { text: "v15 to v16", link: "/Migration/To-v16" },
+              { text: "v16.1 to v16.2", link: "/Migration/To-v16.2" },
             ],
           },
           { text: "MCP Server<span class='robot-icon suffix'></span>", link: "/mcp-server" },

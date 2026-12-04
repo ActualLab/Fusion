@@ -130,6 +130,17 @@ app.get("/healthz", (_req, res) => res.type("text/plain").send("ok"));
 
 applyRedirects(app, distDir);
 app.use(express.static(distDir, { extensions: ["html"], dotfiles: "ignore" }));
+// express.static tries the "html" extension only for paths without one, so a page
+// whose name has a dot (e.g. /Migration/To-v16.2) needs this fallback
+app.use((req, res, next) => {
+  if (req.method !== "GET" && req.method !== "HEAD")
+    return next();
+  const file = path.resolve(distDir, "." + decodeURIComponent(req.path) + ".html");
+  if (file.startsWith(path.resolve(distDir) + path.sep) && existsSync(file))
+    res.sendFile(file);
+  else
+    next();
+});
 app.use((req, res) => {
   const notFound = path.join(distDir, "404.html");
   if (existsSync(notFound))
