@@ -157,6 +157,8 @@ public static class Errors
 
     public static Exception RpcStreamNotFoundOrDisconnected()
         => new RpcStreamNotFoundException();
+    public static RpcRerouteException RpcStreamPeerRerouted()
+        => RpcRerouteException.MustReroute("the route of RpcStream's peer has changed, and streams can't be rerouted");
     public static Exception RpcStreamInvalidPosition()
         => new InvalidOperationException("RpcStream position is invalid.");
     public static Exception RpcStreamAckWindowExceeded(long index, long ackedIndex, int ackAdvance)

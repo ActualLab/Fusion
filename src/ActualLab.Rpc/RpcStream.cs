@@ -504,6 +504,8 @@ public sealed partial class RpcStream<T> : RpcStream, IAsyncEnumerable<T>
         private long _nextIndex;
         private Result<T> _current;
         private readonly RpcStream<T> _stream;
+        private readonly RpcRoute _route;
+        private readonly CancellationTokenRegistration _routeChangedRegistration;
         private readonly CancellationToken _cancellationToken;
 
         public RemoteChannelEnumerator(RpcStream<T> stream, CancellationToken cancellationToken)
@@ -511,6 +513,17 @@ public sealed partial class RpcStream<T> : RpcStream, IAsyncEnumerable<T>
             _stream = stream;
             _cancellationToken = cancellationToken;
             _reader = stream._remoteChannel!.Reader;
+            // A stream is pinned to the peer it came from, so once the peer's route changes,
+            // the stream fails instead of following the reroute. The registration only wakes up
+            // a reader waiting for the next item: MoveNextAsync checks the route for every item it returns,
+            // so a stream that ended before the route changed still ends normally.
+            _route = stream.Peer!.Route;
+            if (!_route.IsStatic) {
+                using var _ = ExecutionContextExt.TrySuppressFlow();
+                _routeChangedRegistration = _route.ChangedToken.Register(
+                    static state => ((ChannelWriter<ItemOrBatch>)state!).TryComplete(Internal.Errors.RpcStreamPeerRerouted()),
+                    stream._remoteChannel.Writer);
+            }
             ActiveObjects.TryAdd(this, default);
         }
 
@@ -530,6 +543,7 @@ public sealed partial class RpcStream<T> : RpcStream, IAsyncEnumerable<T>
             if (!ActiveObjects.TryRemove(this, out _))
                 return default;
 
+            _routeChangedRegistration.Dispose();
             _stream.Close(Errors.AlreadyDisposed(GetType()));
             return default;
         }
@@ -546,6 +560,11 @@ public sealed partial class RpcStream<T> : RpcStream, IAsyncEnumerable<T>
             var batch = _batch;
             var batchIndex = _batchIndex;
             if ((uint)batchIndex < (uint)batch.Length) {
+                if (_route.IsChanged) {
+                    _current = Result.NewError<T>(Internal.Errors.RpcStreamPeerRerouted());
+                    return GetMoveNextValueTask(_current.Error);
+                }
+
                 _current = batch[batchIndex];
                 _batchIndex = batchIndex + 1;
                 _stream.OnItemConsumed(_nextIndex++);
@@ -556,6 +575,8 @@ public sealed partial class RpcStream<T> : RpcStream, IAsyncEnumerable<T>
             try {
                 if (!_reader.TryRead(out var entry))
                     return CompleteMoveNextAsync(); // Never throws directly (i.e. only via ValueTask.Result)
+                if (_route.IsChanged)
+                    throw Internal.Errors.RpcStreamPeerRerouted();
 
                 SetCurrent(entry);
             }
@@ -600,6 +621,8 @@ public sealed partial class RpcStream<T> : RpcStream, IAsyncEnumerable<T>
                     return false;
                 }
 
+                if (_route.IsChanged)
+                    throw Internal.Errors.RpcStreamPeerRerouted();
                 if (!_reader.TryRead(out var entry))
                     throw Errors.InternalError("Couldn't read after successful WaitToReadAsync call.");
 
@@ -608,6 +631,16 @@ public sealed partial class RpcStream<T> : RpcStream, IAsyncEnumerable<T>
                 return true;
             }
             catch (Exception e) {
+                // The peer of a changed route gets disposed, so the disconnect error may arrive first.
+                // The caller's own cancellation is still reported as is.
+                var isCancelledByCaller = e is OperationCanceledException && _cancellationToken.IsCancellationRequested;
+                if (_route.IsChanged && e is not RpcRerouteException && !isCancelledByCaller) {
+                    var rerouteError = Internal.Errors.RpcStreamPeerRerouted();
+                    _current = Result.NewError<T>(rerouteError);
+                    _nextIndex++;
+                    throw rerouteError;
+                }
+
                 _current = Result.NewError<T>(e);
                 _nextIndex++;
                 throw;
