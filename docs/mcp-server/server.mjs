@@ -137,14 +137,15 @@ app.use((req, res, next) => {
     return next();
   const file = path.resolve(distDir, "." + decodeURIComponent(req.path) + ".html");
   if (file.startsWith(path.resolve(distDir) + path.sep) && existsSync(file))
-    res.sendFile(file);
+    // With "root", the dotfile check sees only the part below distDir, not the ".vitepress" in its path
+    res.sendFile(path.relative(distDir, file), { root: distDir });
   else
     next();
 });
 app.use((req, res) => {
   const notFound = path.join(distDir, "404.html");
   if (existsSync(notFound))
-    res.status(404).sendFile(notFound);
+    res.status(404).sendFile("404.html", { root: distDir });
   else
     res.status(404).type("text/plain").send("Not found");
 });
