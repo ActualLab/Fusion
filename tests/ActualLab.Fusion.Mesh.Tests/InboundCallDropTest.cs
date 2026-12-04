@@ -34,6 +34,36 @@ public class InboundCallDropTest(ITestOutputHelper @out) : TestBase(@out)
         error.Which.Message.Should().Contain("AllowResend");
     }
 
+    // Unlimited inbound reroutes: only the dead caller's call being dropped can release the key on b
+    [Theory(Timeout = 60_000)]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task InboundCallOfGoneNodeShouldReleaseItsKey(bool isGraceful)
+    {
+        // arrange: a has a stale view, so its call reaches b after the shard moved to c
+        await using var mesh = ShardValueMeshExt.NewShardValueMesh(waitingReroutes: true, reroutingDelay: 0.25);
+        var a = await mesh.AddNode("a");
+        var b = await mesh.AddNode("b");
+        var c = await mesh.AddNode("c");
+        await mesh.MoveShard(0, b);
+        await mesh.MoveShard(0, c, b, c);
+        _ = a.ShardValues().GetValue(0, "key").ContinueWith(static _ => { }, TaskScheduler.Default);
+        await Task.Delay(PendingCheckDelay);
+
+        // act
+        if (isGraceful)
+            await mesh.StopGracefully(a);
+        else
+            await mesh.Crash(a);
+        var startedAt = CpuTimestamp.Now;
+        var result = await b.ShardValues().GetValue(0, "key").WaitAsync(Timeout);
+
+        // assert
+        result.NodeId.Should().Be("c");
+        startedAt.Elapsed.Should().BeLessThan(TimeSpan.FromSeconds(3),
+            "the key must be released once the caller is gone, not when b's server peer times out");
+    }
+
     [Fact(Timeout = 60_000)]
     public async Task InboundCallShouldFailWithRerouteAndReleaseItsKeyWhileItsPeerIsConnected()
     {
