@@ -11,6 +11,62 @@ It isn't included into the NuGet package version.
 To track updates in real time, see ["Fusion/🎉Releases" on Voxt.ai](https://voxt.ai/chat/s-1KCdcYy9z2-uJVPKZsbEo).
 
 
+## 16.1.30+856431f6c | npm: 16.1.30
+
+Release date: 2026-12-04
+
+A fix release: most of these defects were found by the rebuilt test suite. The TypeScript client now keeps
+remote computeds across a reconnect to the same server, as the .NET client does. Routing and sharding work
+is in progress and partly included; an update follows over the next few days.
+
+### Breaking Changes
+
+- `PropertyBagExt.TryGet<T>(this PropertyBag, string key, out T)` and its `MutablePropertyBag` overload are
+  removed: they ignored `key`. Use `KeylessTryGet<T>(out T)` to look a value up by type, or
+  `TryGet(key, out object?)` to look it up by key.
+- `UnbufferedPushSequence<T>` (`ActualLab.Channels`) is removed; nothing used it.
+- `RedisQueue.Dequeue` / `RedisQueue<T>.Dequeue` honor cancellation: a `Dequeue` whose token is already
+  cancelled throws `OperationCanceledException` even when the queue isn't empty (it used to return an item),
+  and a `Dequeue` on a disposed queue, or pending when the queue is disposed, throws `ObjectDisposedException`
+  (it used to poll Redis forever).
+- An async RPC server method that throws an `OperationCanceledException` subclass reports that exception
+  (type and message) to the caller instead of a `TaskCanceledException`.
+- TypeScript: a reconnect to the same server no longer invalidates remote computeds that have their values;
+  they stay consistent and get invalidated by the server. A reconnect to a different (e.g. restarted) server
+  still invalidates them. Code that relied on a reconnect refreshing every remote computed must invalidate
+  them itself. A TS-hosted server (`@actuallab/fusion-rpc`) must be upgraded before or together with
+  TS clients; .NET servers are unaffected.
+
+### Fixed
+
+- `ExecutionContextExt.Start` no longer keeps its task factory alive in a `[ThreadStatic]` field, which kept
+  its target (e.g. a disposed `ComputedState`) alive.
+- `RpcLimits.CallCountLimit` and `ObjectCountLimit` are enforced on a peer that reconnects more often than
+  `ObjectReleasePeriod`; such a peer used to skip the check entirely. Right after a reconnect, only what the
+  remote peer controls is counted, so a backlog of calls queued during an outage doesn't trip the limit.
+- A server-thrown `RpcRerouteException` reaches the caller as a reroute instead of a plain
+  `OperationCanceledException`.
+- `RpcHttpClient` no longer hits a sporadic connect timeout: the HTTP/2 request headers are flushed right away.
+- When a remote computed cache flush fails, `Get` stops serving its entries right away instead of serving them
+  until the next flush; the cache also keeps flushing after an idle or zero-delay flush.
+- TypeScript: `$sys.Reconnect` gets a timeout and strict request validation, and calls dropped by `rejectAll`,
+  `invalidateAll` or `clear` are marked unregistered.
+- `RetryLogger.LogError` logs at Error level (it used to write a Warning).
+- Fusion.Server: `SymbolModelBinder` / `TypeRefModelBinder` fail binding on a missing value; an optional
+  `Symbol?` / `TypeRef?` action parameter gets null or its declared default instead of an empty instance.
+- Fusion.EntityFramework: `UseHintFormatter` registers the formatter instance it configured.
+- Fusion.Blazor: `ComponentInfo.Get` and `ParameterComparerProvider.Get` validate the type before caching it;
+  `ComponentInfo.Get(null)` throws `ArgumentOutOfRangeException` naming `componentType`.
+- `DelayChaosMaker` runs the next chaos maker after the delay; `AsyncChain.RetryForever` has the right name,
+  and `Retry(tryCount: null)` uses its clock; `RpcInboundInvalidCallTypeCall` names the called method's
+  call type.
+
+### Tests
+
+- The test suite is split into per-area projects with typed categories, `quick` / `fast` / `full` run modes,
+  standard RPC and Fusion test hosts, and an RPC conformance suite over five transports and the core formats;
+  see `tests/README.md`.
+
 ## 16.1.17+1b4dc24a6 | npm: 16.1.17
 
 Release date: 2026-12-03
