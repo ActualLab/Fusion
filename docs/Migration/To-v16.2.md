@@ -42,6 +42,12 @@ Also:
   with `SourceGeneratedFormatterFactory`, so every MessagePack chain built on
   `MessagePackFormatterFactory.Default` serves them, not only Fusion's serializer
   (`DefaultAot` doesn't close generic formatters, see [Step 3](#step-3-nativeaot)).
+- **Your own generic `[MessagePackObject]` types with a custom formatter**: don't register that formatter
+  with `RegisterOpenGeneric`. The source generator registers its own formatter for such a type, and that
+  one wins, so the wire layout silently changes. Serve them from your own `MessagePackFormatterFactory`,
+  placed before `DefaultMessagePackFormatterFactory` in your chain.
+- **An exception your formatter throws** reaches the caller as is: MessagePack v4 doesn't wrap it in
+  `MessagePackSerializationException`, as v3 did. Wrap it yourself where callers catch that type.
 - **`ApiList<T>`, `ApiSet<T>` and `ApiMap<TKey, TValue>`** lost `[MessagePackObject]`: with it,
   MessagePack v4 serializes a collection as an object. They are still written as an array or a map.
 - **A type MessagePack can't serialize** throws `InvalidOperationException` (was

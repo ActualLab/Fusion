@@ -11,6 +11,52 @@ It isn't included into the NuGet package version.
 To track updates in real time, see ["Fusion/🎉Releases" on Voxt.ai](https://voxt.ai/chat/s-1KCdcYy9z2-uJVPKZsbEo).
 
 
+## 16.2.1+d64087110 | npm: 16.2.1
+
+Release date: 2026-12-04
+
+Fusion moves to MessagePack for C# v4 on every target framework. The wire format doesn't change, so
+v16.1 peers and stored MessagePack data keep working; custom MessagePack formatters and resolvers must
+be ported. See [Migrating from v16.1 to v16.2](Migration/To-v16.2.md).
+
+### Breaking Changes
+
+- MessagePack for C# 4.x replaces 2.x (.NET Standard, .NET 5-7) and 3.x (.NET 8+). Formatters are generic
+  over MessagePack's buffers, resolvers are formatter factories, and `[Union]` is `[UnionTag]`.
+- Fusion's resolvers are formatter factories: `DefaultMessagePackResolver` → `DefaultMessagePackFormatterFactory`,
+  `KeyedMessagePackResolver` / `StringKeyMessagePackResolver` → `KeyedMessagePackFormatterFactory` /
+  `StringKeyMessagePackFormatterFactory`; `MessagePackByteSerializer.DefaultResolver` is a
+  `MessagePackFormatterResolver`, and `MessagePackByteSerializer.NewResolver(factory)` creates one.
+- A type MessagePack can't serialize throws `InvalidOperationException` (was `MessagePackSerializationException`).
+- On .NET Standard and .NET 5-8, `System.Collections.Immutable` and `System.IO.Pipelines` 8.0+ and
+  `System.Text.Json` 8.0.5+ are required.
+- `ActualLab.Rpc.TypeScript.Generator` must be the same Fusion version as your contracts.
+- NativeAOT: `ActualLab.Generators` emits `ActualLabMessagePackFormatterFactory`; ALG0005 now asks to declare
+  closed generic `[MessagePackObject]` types with `[MessagePackSerializable]`.
+
+### Changed
+
+- Keyed MessagePack (`msgpack6k` / `msgpack6ck`, read by TypeScript clients) no longer reflects into
+  MessagePack's internals: `StringKeyMessagePackFormatterFactory` writes the maps v3 wrote. Its `TypeFilter`
+  picks the types it serves.
+- Map-form (`[MessagePackObject(true)]`) types with inherited members, e.g. `SessionInfo`, write the base
+  type's members first; readers match keys by name.
+
+### Performance
+
+- Types with `[MessagePackObject]` and `[Key(n)]` get source-generated formatters that are about 2x faster
+  than v3's: in `RpcBenchmark`, calls are 6-10% faster and streams 9-12%. `[DataContract]`-only types go
+  through MessagePack's reflection tier and gain much less.
+
+### Fixed
+
+- RPC: a dropped connection, a terminal peer error or a `WhenConnectedOrReroute` wait with a timeout no longer
+  leaves unobserved faulted tasks behind, which crash reporters such as Sentry recorded as unhandled errors
+  ([#198](https://github.com/ActualLab/Fusion/pull/198), [#204](https://github.com/ActualLab/Fusion/pull/204),
+  [#205](https://github.com/ActualLab/Fusion/pull/205)).
+- `ConsolidatingComputed` logs rerouting and source disposal at Debug, not Error
+  ([#200](https://github.com/ActualLab/Fusion/pull/200)).
+
 ## 16.1.30+856431f6c | npm: 16.1.30
 
 Release date: 2026-12-04
