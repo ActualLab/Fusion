@@ -24,6 +24,7 @@ public class FusionRpcBasicTest(ITestOutputHelper @out) : SimpleFusionTestBase(@
     [Fact]
     public async Task DistributedTest()
     {
+        // arrange
         var services = CreateServices();
         var testClient = services.GetRequiredService<RpcTestClient>();
         var clientPeer = testClient.GetConnection(x => !x.IsBackend).ClientPeer;
@@ -31,6 +32,7 @@ public class FusionRpcBasicTest(ITestOutputHelper @out) : SimpleFusionTestBase(@
 
         var counters = services.GetRequiredService<ICounterService>();
 
+        // act + assert
         var c = Computed.GetExisting(() => counters.Get("a"));
         c.Should().BeNull();
 
@@ -46,6 +48,7 @@ public class FusionRpcBasicTest(ITestOutputHelper @out) : SimpleFusionTestBase(@
     [Fact]
     public async Task ReportsResultReadyOpenCalls()
     {
+        // arrange
         var measurements = new ConcurrentQueue<Measurement>();
         using var listener = new MeterListener();
         listener.InstrumentPublished = (instrument, meterListener) => {
@@ -66,9 +69,12 @@ public class FusionRpcBasicTest(ITestOutputHelper @out) : SimpleFusionTestBase(@
                 CallTimeoutCheckPeriod = TimeSpan.FromMilliseconds(20),
             });
         });
+
+        // act
         var client = services.RpcHub().GetClient<IReconnectTester>();
         var computed = await Computed.Capture(() => client.Delay(20, 500)).AsTask();
 
+        // assert
         await WaitFor(() => {
             listener.RecordObservableInstruments();
             return GetStageValue(measurements, RpcInstruments.OpenOutboundCallGauge.Name, "result_ready") > 0
@@ -81,6 +87,7 @@ public class FusionRpcBasicTest(ITestOutputHelper @out) : SimpleFusionTestBase(@
     [Fact]
     public async Task InboundComputeTraceIncludesResponseSerializationTest()
     {
+        // arrange
         await using var services = CreateServices();
         var connection = services.GetRequiredService<RpcTestClient>().GetConnection(x => !x.IsBackend);
         var peer = connection.ServerPeer;
@@ -96,26 +103,33 @@ public class FusionRpcBasicTest(ITestOutputHelper @out) : SimpleFusionTestBase(@
         call.Trace = trace;
         peer.InboundCalls.GetOrRegister(call).Should().BeSameAs(call);
 
+        // act
         await call.TryReprocess(0, default)!;
 
+        // assert
         trace.Error.Should().BeSameAs(call.SerializationError);
     }
 
     [Fact]
     public async Task PeerMonitorTest()
     {
+        // arrange
         var services = CreateServices();
         var testClient = services.GetRequiredService<RpcTestClient>();
         var clientPeer = testClient.GetConnection(x => !x.IsBackend).ClientPeer;
         var monitor = new RpcPeerStateMonitor(services.RpcHub(), clientPeer.Ref);
         var state = monitor.State;
+
+        // act + assert: connect
         await state.Computed.When(x => x.Kind == RpcPeerStateKind.JustConnected).WaitAsync(TimeSpan.FromSeconds(1));
         await state.Computed.When(x => x.Kind == RpcPeerStateKind.Connected).WaitAsync(TimeSpan.FromSeconds(2));
 
+        // act + assert: disconnect
         _ = clientPeer.Disconnect(new InvalidOperationException("Disconnected!"));
         await state.Computed.When(x => x.Kind == RpcPeerStateKind.JustDisconnected).WaitAsync(TimeSpan.FromSeconds(1));
         await state.Computed.When(x => x.Kind == RpcPeerStateKind.Disconnected).WaitAsync(TimeSpan.FromSeconds(5));
 
+        // act + assert: reconnect
         await testClient[clientPeer.Ref].Connect();
         await state.Computed.When(x => x.Kind == RpcPeerStateKind.JustConnected).WaitAsync(TimeSpan.FromSeconds(1));
         await state.Computed.When(x => x.Kind == RpcPeerStateKind.Connected).WaitAsync(TimeSpan.FromSeconds(2));

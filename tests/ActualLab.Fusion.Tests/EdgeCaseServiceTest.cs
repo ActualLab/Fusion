@@ -5,6 +5,8 @@ namespace ActualLab.Fusion.Tests;
 
 public class EdgeCaseServiceTest(ITestOutputHelper @out) : FusionTestBase(@out)
 {
+    protected override FusionTestFeatures Features => FusionTestFeatures.None;
+
     protected override void ConfigureTestServices(IServiceCollection services, bool isClient)
     {
         base.ConfigureTestServices(services, isClient);
@@ -18,35 +20,44 @@ public class EdgeCaseServiceTest(ITestOutputHelper @out) : FusionTestBase(@out)
     [Fact(Timeout = 30_000)]
     public async Task TestService()
     {
+        // arrange
         // await using var serving = await WebSocketHost.Serve();
         var service = Services.GetRequiredService<IEdgeCaseService>();
+
+        // act + assert
         await ActualTest(service);
     }
 
     [Fact(Timeout = 30_000)]
     public async Task TestClient()
     {
+        // arrange
         await ResetClientServices();
         await using var serving = await WebHost.Serve();
         var client = ClientServices.GetRequiredService<IEdgeCaseService>();
         // await client.SetSuffix("");
+
+        // act + assert
         await ActualTest(client);
     }
 
     [Fact(Timeout = 30_000)]
     public async Task TestNullable()
     {
+        // arrange
         await ResetClientServices();
         await using var serving = await WebHost.Serve();
         var client = ClientServices.GetRequiredService<IEdgeCaseService>();
         var actualService = WebServices.GetRequiredService<IEdgeCaseService>();
 
+        // act + assert: a non-null value
         (await client.GetNullable(1)).Should().Be((long?)1);
         using (Invalidation.Begin())
             _ = actualService.GetNullable(1);
         await Delay(0.2);
         (await client.GetNullable(1)).Should().Be((long?)1);
 
+        // act + assert: a null value
         var c = await Computed.Capture(() => client.GetNullable(0));
         c.Value.Should().Be(null);
         using (Invalidation.Begin())

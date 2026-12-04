@@ -18,12 +18,15 @@ public class FusionRpcCancellationTest(ITestOutputHelper @out) : SimpleFusionTes
     [Fact]
     public async Task CancelTest()
     {
+        // arrange
         var services = CreateServices();
         var client = services.RpcHub().GetClient<ICounterService>();
 
+        // act + assert: cancellation inside the call
         await Assert.ThrowsAnyAsync<OperationCanceledException>(async ()
             => await Computed.Capture(() => client.Get("cancel")));
 
+        // act + assert: a cancelled token
         using var cts = new CancellationTokenSource(100);
         // ReSharper disable once MethodSupportsCancellation
         await Assert.ThrowsAnyAsync<OperationCanceledException>(async ()
@@ -33,8 +36,10 @@ public class FusionRpcCancellationTest(ITestOutputHelper @out) : SimpleFusionTes
     [Theory(Timeout = 120_000)]
     [InlineData(false)]
     [InlineData(true)]
+    [Stress]
     public async Task ConcurrentCancelTest(bool useClient)
     {
+        // arrange
         var services = CreateServices();
         var server = services.RpcHub().GetServer<ICounterService>();
         var counters = useClient
@@ -47,6 +52,7 @@ public class FusionRpcCancellationTest(ITestOutputHelper @out) : SimpleFusionTes
             ? TimeSpan.FromMinutes(10)
             : TimeSpan.FromSeconds(30);
 
+        // act + assert
         await Enumerable.Range(0, 1_000)
             .Select(i => Task.Run(() => Test(i)))
             .Collect();
@@ -95,21 +101,23 @@ public class FusionRpcCancellationTest(ITestOutputHelper @out) : SimpleFusionTes
     [Fact]
     public async Task ReprocessCancelTest()
     {
+        // arrange
         var services = CreateServices();
         var client = services.RpcHub().GetClient<ICounterService>();
         var key = "cancel50";
         var timeout = TimeSpan.FromSeconds(1);
 
+        // act + assert: capture
         // ReSharper disable once MethodSupportsCancellation
         var c = await Computed.Capture(() => client.Get(key));
         c.Value.Should().Be(0);
 
-        // Test w/o CancellationToken
+        // act + assert: without a cancellation token
         await Test(CancellationToken.None);
         await client.Set(key, 0); // Post-test reset
         await Task.Delay(500);
 
-        // Test with CancellationToken
+        // act + assert: with a cancellation token
         using var cts = new CancellationTokenSource(60_000);
         await Test(cts.Token);
 

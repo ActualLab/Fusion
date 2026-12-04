@@ -6,8 +6,10 @@ namespace ActualLab.Fusion.Tests;
 public class ComputedStaticTest(ITestOutputHelper @out) : TestBase(@out)
 {
     [Fact]
+    [Slow]
     public async Task Test1()
     {
+        // arrange
         var services = Computed.DefaultServices;
         var time = services.GetRequiredService<IFusionTime>();
 
@@ -20,6 +22,8 @@ public class ComputedStaticTest(ITestOutputHelper @out) : TestBase(@out)
         });
 
         var t0 = await time.Now() - TimeSpan.FromSeconds(0.001);
+
+        // act + assert: the initial value
         var c = Computed.New(async ct => {
             var delta = await time.Now(TimeSpan.FromSeconds(0.5)).ConfigureAwait(false) - t0;
             var s = await testState.Use(ct).ConfigureAwait(false);
@@ -29,6 +33,7 @@ public class ComputedStaticTest(ITestOutputHelper @out) : TestBase(@out)
         c.Value.s.Should().BeNull();
         c.Value.delta.Should().Be(TimeSpan.Zero);
 
+        // act + assert: updates
         c = await c.Update();
         c = await c.When(x => x.delta > TimeSpan.FromSeconds(5));
         c.Value.s.Should().Be("xxx");
@@ -37,9 +42,11 @@ public class ComputedStaticTest(ITestOutputHelper @out) : TestBase(@out)
     [Fact]
     public async Task Test2()
     {
+        // arrange
         var services = Computed.DefaultServices;
         var time = services.GetRequiredService<IFusionTime>();
 
+        // act + assert
         var t0 = await time.Now();
         var c = Computed.New(TimeSpan.FromMilliseconds(1), async _ => await time.Now() - t0);
         c.Value.Should().Be(TimeSpan.FromMilliseconds(1));

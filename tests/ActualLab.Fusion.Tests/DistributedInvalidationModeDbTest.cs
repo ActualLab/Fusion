@@ -19,14 +19,15 @@ public class DistributedInvalidationModeDbTest(ITestOutputHelper @out) : FusionT
     [Fact]
     public async Task Distributed_InvalidatesOnTheOriginAndRecordsCalls()
     {
-        if (MustSkip()) return;
-
+        // arrange
         var kv = Services.GetRequiredService<DbDistributedInvalidationModeService>();
         var cGet = await Computed.Capture(() => kv.Get("ab"));
         var cCount = await Computed.Capture(() => kv.Count());
 
+        // act
         await Services.Commander().Call(new DbDistributedInvalidationModeService_Set("ab", 1));
 
+        // assert
         // The origin applies before the mutating call returns - exactly like Local
         cGet.IsConsistent().Should().BeFalse();
         cCount.IsConsistent().Should().BeFalse();
@@ -40,10 +41,10 @@ public class DistributedInvalidationModeDbTest(ITestOutputHelper @out) : FusionT
     [Fact]
     public async Task Distributed_StoresAnEventInsteadOfAnOperation()
     {
-        if (MustSkip()) return;
-
+        // act
         await Services.Commander().Call(new DbDistributedInvalidationModeService_Set("ab", 1));
 
+        // assert
         var scope = GetOperation().Scope!;
         scope.StoreMode.Should().Be(OperationStoreMode.Event);
         // An operation row would be read by every host only to find calls it must not apply itself
@@ -53,11 +54,11 @@ public class DistributedInvalidationModeDbTest(ITestOutputHelper @out) : FusionT
     [Fact]
     public async Task Distributed_EventRowCarriesTheCallsAndTheCommand()
     {
-        if (MustSkip()) return;
-
+        // act
         await Services.Commander().Call(new DbDistributedInvalidationModeService_Set("ab", 1));
         var operation = GetOperation();
 
+        // assert
         var dbEvent = await GetDbEvent(operation);
         dbEvent.Should().NotBeNull();
         var value = dbEvent!.ToModel().Value;
@@ -70,10 +71,10 @@ public class DistributedInvalidationModeDbTest(ITestOutputHelper @out) : FusionT
     [Fact]
     public async Task Distributed_CompletesTheEventRowOnceTheOriginIsDone()
     {
-        if (MustSkip()) return;
-
+        // act
         await Services.Commander().Call(new DbDistributedInvalidationModeService_Set("ab", 1));
 
+        // assert
         // Routing is fire-and-forget, so the completion lands shortly after the command returns.
         // The origin routes everything itself, so the recovery replay must never have to run.
         var operation = GetOperation();
@@ -86,8 +87,7 @@ public class DistributedInvalidationModeDbTest(ITestOutputHelper @out) : FusionT
     [Fact]
     public async Task DeferredInvalidationEvent_ReplaysTheRecordedCalls()
     {
-        if (MustSkip()) return;
-
+        // arrange
         await Services.Commander().Call(new DbDistributedInvalidationModeService_Set("ab", 1));
         var calls = GetOperation().InvalidationCalls;
 
@@ -96,9 +96,11 @@ public class DistributedInvalidationModeDbTest(ITestOutputHelper @out) : FusionT
         var cCount = await Computed.Capture(() => kv.Count());
         cGet.IsConsistent().Should().BeTrue();
 
+        // act
         // What the host that claims the event row does with it
         await Services.Commander().Call(OperationCompletion.New(null, calls.ToArray()));
 
+        // assert
         cGet.IsConsistent().Should().BeFalse();
         cCount.IsConsistent().Should().BeFalse();
     }

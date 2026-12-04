@@ -17,8 +17,11 @@ public class BuggyServiceTest(ITestOutputHelper @out) : SimpleFusionTestBase(@ou
     [Fact]
     public void BasicTest()
     {
+        // arrange
         var services = CreateServices();
         var testClient = services.GetRequiredService<RpcTestClient>();
+
+        // act + assert
         Assert.Throws<InvalidOperationException>(() => {
             _ = testClient.GetConnection(x => !x.IsBackend).ClientPeer;
         });

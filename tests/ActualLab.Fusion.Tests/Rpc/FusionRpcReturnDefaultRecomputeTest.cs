@@ -36,11 +36,15 @@ public class FusionRpcReturnDefaultRecomputeTest(ITestOutputHelper @out) : Simpl
     public async Task RecomputeAfterGCTest(
         bool mustCollect, bool mustHoldRemoteComputed, bool useCacheMode, bool keepAlive, string expected)
     {
+        // arrange
         var oldKeepAliveDuration = ComputedRegistry.Settings.PostInvalidateKeepAliveDurationForRemoteComputedWithCacheOrReturnDefaultCacheMode;
         if (!keepAlive)
             ComputedRegistry.Settings.PostInvalidateKeepAliveDurationForRemoteComputedWithCacheOrReturnDefaultCacheMode = TimeSpan.Zero;
         try {
+            // act
             var sequence = await GetSequence(mustCollect, mustHoldRemoteComputed, useCacheMode);
+
+            // assert
             var tail = sequence.SkipWhile(x => x != "v-1").Select(x => x ?? "<null>").ToDelimitedString(", ");
             tail.Should().Be(expected);
         }
@@ -52,6 +56,7 @@ public class FusionRpcReturnDefaultRecomputeTest(ITestOutputHelper @out) : Simpl
     [Fact]
     public async Task KeepAliveExpiresTest()
     {
+        // arrange
         var oldKeepAliveDuration = ComputedRegistry.Settings.PostInvalidateKeepAliveDurationForRemoteComputedWithCacheOrReturnDefaultCacheMode;
         ComputedRegistry.Settings.PostInvalidateKeepAliveDurationForRemoteComputedWithCacheOrReturnDefaultCacheMode = TimeSpan.FromSeconds(1);
         try {
@@ -59,10 +64,12 @@ public class FusionRpcReturnDefaultRecomputeTest(ITestOutputHelper @out) : Simpl
             var client = services.RpcHub().GetClient<IReturnDefaultTester>();
             var server = services.GetRequiredService<ReturnDefaultTester>();
 
+            // act + assert: the keep-alive period holds the computed
             var weakRef = await GetInvalidatedRemoteComputed(client, server);
             Collect();
             weakRef.TryGetTarget(out _).Should().BeTrue("the keep-alive period hasn't expired yet");
 
+            // assert: the keep-alive period expires
             await TestExt.When(() => {
                 Collect();
                 weakRef.TryGetTarget(out _).Should().BeFalse("the keep-alive period has expired");

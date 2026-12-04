@@ -26,9 +26,13 @@ public class DbLogEntrySerializerTest
     [InlineData(DataFormat.Text)]
     public void OperationRoundTrips(DataFormat format)
     {
+        // arrange
         var serializer = Get(format);
+
+        // act
         var dbOperation = new DbOperation(NewOperation(), serializer);
 
+        // assert
         // Only the column the format names is written
         if (format is DataFormat.Bytes) {
             dbOperation.CommandData.Should().NotBeNullOrEmpty();
@@ -51,10 +55,12 @@ public class DbLogEntrySerializerTest
     [InlineData(DataFormat.Text, DataFormat.Bytes)]
     public void ARowSurvivesAFormatChange(DataFormat writeFormat, DataFormat readFormat)
     {
+        // act
         // Changing the format must not strand the rows written before it: a read takes
         // whichever column carries the payload, not the one Format names
         var dbOperation = new DbOperation(NewOperation(), Get(writeFormat));
 
+        // assert
         AssertRoundTripped(dbOperation.ToModel(Get(readFormat)));
     }
 
@@ -63,11 +69,14 @@ public class DbLogEntrySerializerTest
     [InlineData(DataFormat.Text)]
     public void EventRoundTrips(DataFormat format)
     {
+        // arrange
         var serializer = Get(format);
         var @event = new OperationEvent("e-1", new KeyValueService_Set<string>("k", "v"));
 
+        // act
         var restored = new DbEvent(@event, serializer: serializer).ToModel(serializer);
 
+        // assert
         restored.Uuid.Should().Be("e-1");
         restored.Value.Should().BeOfType<KeyValueService_Set<string>>()
             .Which.Key.Should().Be("k");
@@ -78,10 +87,14 @@ public class DbLogEntrySerializerTest
     [InlineData(DataFormat.Text)]
     public void AnEventWithNoValueRoundTrips(DataFormat format)
     {
+        // arrange
         // The commit-verifier row writes neither column
         var serializer = Get(format);
+
+        // act
         var dbEvent = new DbEvent(NewOperation());
 
+        // assert
         dbEvent.ValueJson.Should().BeNull();
         dbEvent.ValueData.Should().BeNull();
         dbEvent.ToModel(serializer).Value.Should().BeNull();
@@ -97,6 +110,7 @@ public class DbLogEntrySerializerTest
     [Fact]
     public void ALegacyTextOnlyEventIsReadable()
     {
+        // arrange
         var value = new KeyValueService_Set<string>("k", "v");
         var dbEvent = new DbEvent {
             Uuid = "e-1",
@@ -104,9 +118,11 @@ public class DbLogEntrySerializerTest
             ValueData = null, // 14.x had no such column
         };
 
+        // act
         // Read with the default serializer, i.e. what an upgraded app has: Format = Bytes
         var restored = dbEvent.ToModel(Bytes);
 
+        // assert
         restored.Value.Should().BeOfType<KeyValueService_Set<string>>()
             .Which.Key.Should().Be("k");
     }
@@ -114,6 +130,7 @@ public class DbLogEntrySerializerTest
     [Fact]
     public void ALegacyTextOnlyOperationIsReadable()
     {
+        // arrange
         var command = new KeyValueService_Set<string>("k", "v");
         var dbOperation = new DbOperation {
             Uuid = "op-1",
@@ -122,8 +139,10 @@ public class DbLogEntrySerializerTest
             CommandData = null,
         };
 
+        // act
         var restored = dbOperation.ToModel(Bytes);
 
+        // assert
         restored.Command.Should().BeOfType<KeyValueService_Set<string>>()
             .Which.Key.Should().Be("k");
         // 14.x kept its invalidations in ItemsJson, which 15.0 neither reads nor has. The row is
@@ -138,11 +157,13 @@ public class DbLogEntrySerializerTest
     public void IgnoreUnusedColumnsLeavesOneColumnPerOperationPayload(
         DataFormat format, string mapped, string ignored)
     {
+        // act
         // An operation row is history the trimmer removes on age, so one column per payload is
         // safe for it in either format - unlike an event, see below
         using var dbContext = new LogEntryDbContext(format);
         var operationType = dbContext.Model.FindEntityType(typeof(DbOperation))!;
 
+        // assert
         operationType.FindProperty(mapped).Should().NotBeNull();
         operationType.FindProperty(ignored).Should().BeNull();
         operationType.FindProperty(mapped.Replace("Command", "InvalidationCalls")).Should().NotBeNull();
@@ -152,11 +173,13 @@ public class DbLogEntrySerializerTest
     [Fact]
     public void ValueJsonSurvivesIgnoreUnusedColumnsByDefault()
     {
+        // act
         // The point of MustDeserializeLegacyEvents: a delayed event can outlive any upgrade
         // window, so dropping the column its payload lives in would strand it
         using var dbContext = new LogEntryDbContext(DataFormat.Bytes);
         var eventType = dbContext.Model.FindEntityType(typeof(DbEvent))!;
 
+        // assert
         eventType.FindProperty("ValueData").Should().NotBeNull();
         eventType.FindProperty("ValueJson").Should().NotBeNull();
     }
@@ -164,9 +187,11 @@ public class DbLogEntrySerializerTest
     [Fact]
     public void ValueJsonIsDroppedOnlyWhenTheAppSaysSo()
     {
+        // act
         using var dbContext = new LogEntryDbContext(DataFormat.Bytes, mustDeserializeLegacyEvents: false);
         var eventType = dbContext.Model.FindEntityType(typeof(DbEvent))!;
 
+        // assert
         eventType.FindProperty("ValueData").Should().NotBeNull();
         eventType.FindProperty("ValueJson").Should().BeNull();
     }
@@ -176,10 +201,12 @@ public class DbLogEntrySerializerTest
     [InlineData(false)]
     public void TheFlagDoesNothingUnderText(bool mustDeserializeLegacyEvents)
     {
+        // act
         // Text writes ValueJson, so it's mapped either way and the flag has nothing to decide
         using var dbContext = new LogEntryDbContext(DataFormat.Text, mustDeserializeLegacyEvents);
         var eventType = dbContext.Model.FindEntityType(typeof(DbEvent))!;
 
+        // assert
         eventType.FindProperty("ValueJson").Should().NotBeNull();
         eventType.FindProperty("ValueData").Should().BeNull();
     }
@@ -187,6 +214,7 @@ public class DbLogEntrySerializerTest
     [Fact]
     public void ALegacyEventIsStillReadableAfterIgnoreUnusedColumns()
     {
+        // arrange
         // The two halves together: the column stays mapped, and a Bytes-format read still falls
         // back to it. This is the case the property exists for.
         var value = new KeyValueService_Set<string>("k", "v");
@@ -196,6 +224,7 @@ public class DbLogEntrySerializerTest
             ValueData = null,
         };
 
+        // act + assert
         using var dbContext = new LogEntryDbContext(DataFormat.Bytes);
         dbContext.Model.FindEntityType(typeof(DbEvent))!.FindProperty("ValueJson").Should().NotBeNull();
         dbEvent.ToModel(Bytes).Value.Should().BeOfType<KeyValueService_Set<string>>()
@@ -205,10 +234,12 @@ public class DbLogEntrySerializerTest
     [Fact]
     public void BothColumnsAreMappedByDefault()
     {
+        // act
         // Not calling the helper is what keeps a format change migration-free
         using var dbContext = new LogEntryDbContext(format: null);
         var operationType = dbContext.Model.FindEntityType(typeof(DbOperation))!;
 
+        // assert
         operationType.FindProperty("CommandJson").Should().NotBeNull();
         operationType.FindProperty("CommandData").Should().NotBeNull();
     }

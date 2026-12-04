@@ -11,6 +11,7 @@ using Microsoft.AspNetCore.Routing;
 
 namespace ActualLab.Fusion.Tests.Server;
 
+[Regression]
 public class FusionSessionBoundaryAuditRegressionTest
 {
     [Fact]

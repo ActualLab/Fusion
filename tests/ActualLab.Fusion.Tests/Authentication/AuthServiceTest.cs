@@ -10,6 +10,7 @@ using User = ActualLab.Fusion.Authentication.User;
 
 namespace ActualLab.Fusion.Tests.Authentication;
 
+[RequiresDb("Sqlite")]
 public class SqliteAuthServiceTest : AuthServiceTestBase
 {
     public SqliteAuthServiceTest(ITestOutputHelper @out) : base(@out)
@@ -19,12 +20,25 @@ public class SqliteAuthServiceTest : AuthServiceTestBase
     }
 }
 
+[RequiresDb("PostgreSql")]
 public class PostgreSqlAuthServiceTest : AuthServiceTestBase
 {
     public PostgreSqlAuthServiceTest(ITestOutputHelper @out) : base(@out)
         => DbType = FusionTestDbType.PostgreSql;
 }
 
+// PostgreSql classes get the Npgsql watcher by default; this one runs the Redis watcher on PostgreSql
+[RequiresDb("PostgreSql"), RequiresRedis]
+public class PostgreSqlRedisWatcherAuthServiceTest : AuthServiceTestBase
+{
+    public PostgreSqlRedisWatcherAuthServiceTest(ITestOutputHelper @out) : base(@out)
+    {
+        DbType = FusionTestDbType.PostgreSql;
+        UseNpgsqlOperationLogChangeTracking = false;
+    }
+}
+
+[RequiresDb("MariaDb")]
 public class MariaDbAuthServiceTest : AuthServiceTestBase
 {
     public MariaDbAuthServiceTest(ITestOutputHelper @out) : base(@out)
@@ -34,6 +48,7 @@ public class MariaDbAuthServiceTest : AuthServiceTestBase
     }
 }
 
+[RequiresDb("SqlServer")]
 public class SqlServerAuthServiceTest : AuthServiceTestBase
 {
     public SqlServerAuthServiceTest(ITestOutputHelper @out) : base(@out)
@@ -66,8 +81,7 @@ public abstract class AuthServiceTestBase(ITestOutputHelper @out) : FusionTestBa
     [Fact]
     public async Task ContainerConfigTest()
     {
-        if (MustSkip()) return;
-
+        // arrange
         await ResetClientServices();
         await using var serving = await WebHost.Serve();
         var hostId1 = WebServices.GetRequiredService<HostId>();
@@ -75,10 +89,12 @@ public abstract class AuthServiceTestBase(ITestOutputHelper @out) : FusionTestBa
         var notifier1 = WebServices.GetRequiredService<IOperationCompletionNotifier>();
         var notifier2 = Services.GetRequiredService<IOperationCompletionNotifier>();
 
+        // assert
         hostId1.Should().NotBe(hostId2);
         hostId1.Id.Should().NotBe(hostId2.Id);
         notifier1.Should().NotBe(notifier2);
 
+        // act + assert: auth service type
         var auth = Services.GetRequiredService<IAuth>();
         var tAuthService = typeof(DbAuthService<TestDbContext, DbAuthSessionInfo, DbAuthUser, long>);
         if (UseInMemoryAuthService)
@@ -89,19 +105,20 @@ public abstract class AuthServiceTestBase(ITestOutputHelper @out) : FusionTestBa
     [Fact]
     public async Task CreateUserTest()
     {
-        if (MustSkip()) return;
-
+        // arrange
         await ResetClientServices();
         await using var serving = await WebHost.Serve();
         var auth = Services.GetRequiredService<IAuth>();
         var authBackend = Services.GetRequiredService<IAuthBackend>();
         var authClient = ClientServices.GetRequiredService<IAuth>();
 
+        // act + assert: unknown users
         for (var i = -100; i < 100; i++) {
             var user = await authBackend.GetUser(DbShard.Single, i.ToString());
             user.Should().BeNull();
         }
 
+        // act + assert: create users
         var u1 = new User("Bob1").WithIdentity("g:1");
         var s1 = await CreateUser(u1);
         var u2 = new User("100500", "Bob2").WithIdentity("g:2");
@@ -129,8 +146,7 @@ public abstract class AuthServiceTestBase(ITestOutputHelper @out) : FusionTestBa
     [Fact]
     public async Task BasicTest1()
     {
-        if (MustSkip()) return;
-
+        // arrange
         await ResetClientServices();
         await using var serving = await WebHost.Serve();
         var commander = Services.Commander();
@@ -142,6 +158,7 @@ public abstract class AuthServiceTestBase(ITestOutputHelper @out) : FusionTestBa
         var sessionB = Session.New();
         var bob = new User("Bob").WithIdentity("g:1");
 
+        // act + assert: sign in
         var session = sessionA;
         // Cached on the other host BEFORE the sign-in, so the sign-in has something stale to
         // invalidate there - without this the assertion below passes even when AuthBackend_SignIn's
@@ -159,7 +176,7 @@ public abstract class AuthServiceTestBase(ITestOutputHelper @out) : FusionTestBa
         user.Claims.Count.Should().Be(0);
         bob = user;
 
-        // Trying to edit user name
+        // act + assert: edit the user name
         var newName = "Bobby";
         await webCommander.Call(new Auth_EditUser(session, newName));
         user = await webAuth.GetUser(session);
@@ -167,7 +184,7 @@ public abstract class AuthServiceTestBase(ITestOutputHelper @out) : FusionTestBa
         user!.Name.Should().Be(newName);
         bob = bob with { Name = newName };
 
-        // Checking if the client is able to see the same user & sessions
+        // act + assert: the client sees the same user and sessions
         user = await authClient.GetUser(sessionA);
         user.Should().NotBeNull();
         user!.Id.Should().Be(bob.Id);
@@ -178,7 +195,7 @@ public abstract class AuthServiceTestBase(ITestOutputHelper @out) : FusionTestBa
         user!.Id.Should().Be(bob.Id);
         user.ToClaimsPrincipal().Identity!.IsAuthenticated.Should().BeTrue();
 
-        // Checking if local service is able to see the same user & sessions
+        // act + assert: the local service sees the same user and sessions
         if (!UseInMemoryAuthService) { // In-memory auth services don't share the state
             // The pre-sign-in capture must have been invalidated on this host too
             await cOtherHostUser!.When(x => x is not null).WaitAsync(TimeSpan.FromSeconds(5));
@@ -188,11 +205,11 @@ public abstract class AuthServiceTestBase(ITestOutputHelper @out) : FusionTestBa
             user.ToClaimsPrincipal().Identity!.IsAuthenticated.Should().BeTrue();
         }
 
-        // Checking guest session
+        // act + assert: guest session
         user = await authClient.GetUser(sessionB);
         user.Should().BeNull();
 
-        // Checking sign-out
+        // act + assert: sign out
         session = sessionA;
         await WebServices.Commander().Call(new Auth_SignOut(session));
         user = await webAuth.GetUser(session);
@@ -210,8 +227,7 @@ public abstract class AuthServiceTestBase(ITestOutputHelper @out) : FusionTestBa
     [Fact]
     public async Task BasicTest2()
     {
-        if (MustSkip()) return;
-
+        // arrange
         await ResetClientServices();
         await using var serving = await WebHost.Serve();
         var commander = Services.Commander();
@@ -227,6 +243,7 @@ public abstract class AuthServiceTestBase(ITestOutputHelper @out) : FusionTestBa
             .WithClaim("id2", "bob")
             .WithIdentity("g:1");
 
+        // act + assert: sign in
         var session = sessionA;
         // Cached on the other host BEFORE the sign-in, so the sign-in has something stale to
         // invalidate there - without this the assertion below passes even when AuthBackend_SignIn's
@@ -245,6 +262,7 @@ public abstract class AuthServiceTestBase(ITestOutputHelper @out) : FusionTestBa
         user.Claims["id"].Should().Be("bob");
         _ = user.Identities.Single(); // Client-side users shouldn't have them
 
+        // act + assert: sign in again with a changed claim
         bob = bob.WithClaim("id", "robert");
         await webCommander.Call(new AuthBackend_SignIn(session, bob));
         user = await webAuth.GetUser(session);
@@ -252,21 +270,21 @@ public abstract class AuthServiceTestBase(ITestOutputHelper @out) : FusionTestBa
         user!.Claims.Count.Should().Be(2);
         user.Claims["id"].Should().Be("robert");
 
-        // Server-side methods to get the same user
+        // act + assert: server-side methods return the same user
         var sameUser = await webAuthBackend.GetUser(DbShard.Single, user.Id);
         sameUser!.Id.Should().Be(user.Id);
         sameUser.Name.Should().Be(user.Name);
         sameUser.Identities.Keys.Select(i => i.Id).Should().BeEquivalentTo("g:1");
         bob = user;
 
-        // Checking if the client is able to see the same user & sessions
+        // act + assert: the client sees the same user and sessions
         user = await authClient.GetUser(session);
         user.Should().NotBeNull();
         user!.Id.Should().Be(bob.Id);
         user.ToClaimsPrincipal().Identity!.IsAuthenticated.Should().BeTrue();
         user.Claims.Count.Should().Be(2);
 
-        // Checking if local service is able to see the same user & sessions
+        // act + assert: the local service sees the same user and sessions
         if (!UseInMemoryAuthService) { // In-memory auth services don't share the state
             // The pre-sign-in capture must have been invalidated on this host too
             await cOtherHostUser!.When(x => x is not null).WaitAsync(TimeSpan.FromSeconds(5));
@@ -276,12 +294,12 @@ public abstract class AuthServiceTestBase(ITestOutputHelper @out) : FusionTestBa
             user.ToClaimsPrincipal().Identity!.IsAuthenticated.Should().BeTrue();
         }
 
-        // Checking guest session
+        // act + assert: guest session
         session = sessionB;
         user = await authClient.GetUser(session);
         user.Should().BeNull();
 
-        // Checking sign-out
+        // act + assert: sign out
         await webCommander.Call(new Auth_SignOut(sessionA));
         user = await webAuth.GetUser(sessionA);
         user.Should().BeNull();
@@ -298,14 +316,17 @@ public abstract class AuthServiceTestBase(ITestOutputHelper @out) : FusionTestBa
     [Fact]
     public async Task GuestTest1()
     {
-        if (MustSkip()) return;
-
+        // arrange
         var auth = Services.GetRequiredService<IAuth>();
 
+        // act
         var session = Session.New();
         var user = await auth.GetUser(session);
+
+        // assert
         user.Should().BeNull();
 
+        // act + assert: guest user
         user = user.OrGuest();
         user.Id.Should().Be("");
         user.ToClaimsPrincipal().Identity!.IsAuthenticated.Should().BeFalse();
@@ -315,11 +336,12 @@ public abstract class AuthServiceTestBase(ITestOutputHelper @out) : FusionTestBa
     [Fact]
     public async Task GuestTest2()
     {
-        if (MustSkip()) return;
-
+        // arrange
         var commander = Services.Commander();
 
         var session = Session.New();
+
+        // act + assert
         await Assert.ThrowsAsync<InvalidOperationException>(async() => {
             try {
                 var guest = new User("notANumber", "Guest").WithIdentity("n:1");
@@ -335,11 +357,11 @@ public abstract class AuthServiceTestBase(ITestOutputHelper @out) : FusionTestBa
     [Fact]
     public async Task EditTest()
     {
-        if (MustSkip()) return;
-
+        // arrange
         var commander = Services.Commander();
         var auth = Services.GetRequiredService<IAuth>();
 
+        // act + assert: sign in
         var session = Session.New();
         var bob = new User("Bob").WithIdentity("b:1");
         await commander.Call(new AuthBackend_SignIn(session, bob));
@@ -347,6 +369,7 @@ public abstract class AuthServiceTestBase(ITestOutputHelper @out) : FusionTestBa
         user.Should().NotBeNull();
         user!.Name.Should().Be("Bob");
 
+        // act + assert: edit
         await commander.Call(new Auth_EditUser(session, "John"));
         user = await auth.GetUser(session);
         user.Should().NotBeNull();
@@ -356,8 +379,7 @@ public abstract class AuthServiceTestBase(ITestOutputHelper @out) : FusionTestBa
     [Fact]
     public async Task GetUserSessionsIsInvalidatedWhenAnotherSessionIsUpdated()
     {
-        if (MustSkip()) return;
-
+        // arrange
         // AuthBackend_SetupSession is the case that isolates the intermediate GetUserSessions
         // overload: its invalidation block touches GetUserSessions(shard, userId) but not
         // GetUser(shard, userId), so nothing else can invalidate the outer computed on its behalf.
@@ -371,9 +393,11 @@ public abstract class AuthServiceTestBase(ITestOutputHelper @out) : FusionTestBa
         await commander.Call(new AuthBackend_SignIn(sessionA, bob));
         await commander.Call(new AuthBackend_SignIn(sessionB, bob));
 
+        // act + assert: capture
         var c = await Computed.Capture(() => auth.GetUserSessions(sessionA));
         c.Value.Select(s => s.SessionHash).Should().BeEquivalentTo(sessionA.Hash, sessionB.Hash);
 
+        // act + assert: setup the other session
         await commander.Call(new AuthBackend_SetupSession(sessionB, "1.2.3.4", "TestAgent"));
         await c.WhenInvalidated().WaitAsync(TimeSpan.FromSeconds(5));
 
@@ -384,11 +408,11 @@ public abstract class AuthServiceTestBase(ITestOutputHelper @out) : FusionTestBa
     [Fact]
     public async Task SessionOptionsTest()
     {
-        if (MustSkip()) return;
-
+        // arrange
         var commander = Services.Commander();
         var auth = Services.GetRequiredService<IAuth>();
 
+        // act + assert: setup session
         var session = Session.New();
         await commander.Call(new AuthBackend_SetupSession(
             session, "1.1.1.1", "TestAgent", PropertyBag.Empty.Set("a", 1)));
@@ -396,6 +420,7 @@ public abstract class AuthServiceTestBase(ITestOutputHelper @out) : FusionTestBa
         sessionInfo.Should().NotBeNull();
         sessionInfo!.Options["a"].Should().Be(1);
 
+        // act + assert: set session options
         await commander.Call(new AuthBackend_SetSessionOptions(
             session, PropertyBag.Empty.Set("b", "x").KeylessSet(true), sessionInfo.Version));
         sessionInfo = await auth.GetSessionInfo(session);
@@ -409,12 +434,17 @@ public abstract class AuthServiceTestBase(ITestOutputHelper @out) : FusionTestBa
     [Fact]
     public async Task SignOutOfUnknownSessionMustNotWriteAnything()
     {
-        if (MustSkip() || UseInMemoryAuthService) return;
+        // arrange
+        if (UseInMemoryAuthService)
+            return;
 
         var commander = Services.Commander();
+
+        // act
         for (var i = 0; i < 10; i++)
             await commander.Call(new Auth_SignOut(Session.New()));
 
+        // assert
         await using var dbContext = await CreateDbContext();
         (await EntityFrameworkQueryableExtensions.CountAsync(dbContext.AuthSessions)).Should().Be(0);
         (await EntityFrameworkQueryableExtensions.CountAsync(dbContext.Operations)).Should().Be(0);
@@ -424,19 +454,20 @@ public abstract class AuthServiceTestBase(ITestOutputHelper @out) : FusionTestBa
     [Fact]
     public async Task LongFlowTest()
     {
-        if (MustSkip()) return;
-
+        // arrange
         var commander = Services.Commander();
         var auth = Services.GetRequiredService<IAuth>();
         var authBackend = Services.GetRequiredService<IAuthBackend>();
         var sessionA = Session.New();
         var sessionB = Session.New();
 
+        // act + assert: no sessions
         var sessions = await auth.GetUserSessions(sessionA);
         sessions.Length.Should().Be(0);
         sessions = await auth.GetUserSessions(sessionB);
         sessions.Length.Should().Be(0);
 
+        // act + assert: sign in to session A
         var bob = new User("Bob").WithIdentity("g:1");
         await commander.Call(new AuthBackend_SignIn(sessionA, bob));
         var user = await auth.GetUser(sessionA);
@@ -449,6 +480,7 @@ public abstract class AuthServiceTestBase(ITestOutputHelper @out) : FusionTestBa
         sessions = await auth.GetUserSessions(sessionB);
         sessions.Length.Should().Be(0);
 
+        // act + assert: sign in to session B
         await commander.Call(new AuthBackend_SignIn(sessionB, bob));
         user = await auth.GetUser(sessionB);
         user.Should().NotBeNull();
@@ -459,6 +491,7 @@ public abstract class AuthServiceTestBase(ITestOutputHelper @out) : FusionTestBa
         sessions = await auth.GetUserSessions(sessionB);
         sessions.Select(s => s.SessionHash).Should().BeEquivalentTo(sessionA.Hash, sessionB.Hash);
 
+        // act + assert: sign out of session A
         await commander.Call(new Auth_SignOut(sessionA));
         (await auth.IsSignOutForced(sessionB)).Should().BeFalse();
         user = await auth.GetUser(sessionA);
@@ -469,6 +502,7 @@ public abstract class AuthServiceTestBase(ITestOutputHelper @out) : FusionTestBa
         sessions = await auth.GetUserSessions(sessionB);
         sessions.Select(s => s.SessionHash).Should().BeEquivalentTo(sessionB.Hash);
 
+        // act + assert: sign in to session A again
         await commander.Call(new AuthBackend_SignIn(sessionA, bob));
         user = await auth.GetUser(sessionA);
         user.Should().NotBeNull();
@@ -479,6 +513,7 @@ public abstract class AuthServiceTestBase(ITestOutputHelper @out) : FusionTestBa
         sessions = await auth.GetUserSessions(sessionB);
         sessions.Select(s => s.SessionHash).Should().BeEquivalentTo(sessionA.Hash, sessionB.Hash);
 
+        // act + assert: forced sign-out of session B
         await commander.Call(new Auth_SignOut(sessionB, true));
         (await auth.IsSignOutForced(sessionB)).Should().BeTrue();
         (await auth.GetAuthInfo(sessionB))!.IsSignOutForced.Should().BeTrue();
@@ -490,6 +525,7 @@ public abstract class AuthServiceTestBase(ITestOutputHelper @out) : FusionTestBa
         sessions = await auth.GetUserSessions(sessionB);
         sessions.Length.Should().Be(0);
 
+        // act + assert: a forced sign-out blocks session B
         await Assert.ThrowsAsync<SecurityException>(async() => {
             _ = await auth.GetAuthInfo(sessionB);
             await commander.Call(new AuthBackend_SetupSession(sessionB));

@@ -5,6 +5,7 @@ using ActualLab.Tests;
 
 namespace ActualLab.Fusion.Tests.TypeScriptRpc;
 
+[RequiresNode]
 public class RpcTypeScriptGeneratorTest
 {
     [Fact]

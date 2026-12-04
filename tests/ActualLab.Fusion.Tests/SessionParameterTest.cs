@@ -8,6 +8,7 @@ public class SessionParameterTest(ITestOutputHelper @out) : SimpleFusionTestBase
     [Fact]
     public async Task BasicTest()
     {
+        // arrange
         using var stopCts = new CancellationTokenSource();
         var cancellationToken = stopCts.Token;
 
@@ -26,11 +27,13 @@ public class SessionParameterTest(ITestOutputHelper @out) : SimpleFusionTestBase
         var sessionA = Session.New();
         var sessionB = Session.New();
 
+        // act + assert: increment in session A
         var x1 = await counters.Get("x", sessionA);
         await counters.Increment("x", sessionA);
         var x2 = await counters.Get("x", sessionA);
         x2.Should().Be(x1 + 1);
 
+        // act + assert: capture
         var session = sessionA;
         var aaComputed = await Computed.Capture(() => counters.Get("a", session));
         _ = Task.Run(() => Watch(nameof(aaComputed), aaComputed));
@@ -41,6 +44,7 @@ public class SessionParameterTest(ITestOutputHelper @out) : SimpleFusionTestBase
         var baComputed = await Computed.Capture(() => counters.Get("a", session));
         _ = Task.Run(() => Watch(nameof(baComputed), baComputed));
 
+        // act + assert: increments in session A
         session = sessionA;
         await counters.Increment("a", session);
         (await aaComputed.UpdateUntyped()).Value.Should().Be(1);
@@ -51,6 +55,7 @@ public class SessionParameterTest(ITestOutputHelper @out) : SimpleFusionTestBase
         (await abComputed.UpdateUntyped()).Value.Should().Be(1);
         (await baComputed.UpdateUntyped()).Value.Should().Be(0);
 
+        // act + assert: increments in session B
         session = sessionB;
         await counters.Increment("a", session);
         (await aaComputed.UpdateUntyped()).Value.Should().Be(1);

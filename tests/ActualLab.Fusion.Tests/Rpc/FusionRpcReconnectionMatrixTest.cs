@@ -26,15 +26,18 @@ public class FusionRpcReconnectionMatrixTest(ITestOutputHelper @out) : SimpleFus
     [Fact]
     public async Task F1_DisconnectBeforeSend_NormalFlow()
     {
+        // arrange
         await using var services = CreateServices();
         var (client, server, connection) = Resolve(services);
         var callKey = NextCallKey();
 
+        // act
         await connection.Disconnect();
         var task = client.Compute(callKey, 200, 200);
         await Delay(0.05);
         await connection.Connect();
 
+        // assert
         var result = await task.WaitAsync(TimeSpan.FromSeconds(3));
         result.Should().Be(callKey);
 
@@ -47,16 +50,19 @@ public class FusionRpcReconnectionMatrixTest(ITestOutputHelper @out) : SimpleFus
     [Fact]
     public async Task F2_DisconnectMidExec_NoResend()
     {
+        // arrange
         await using var services = CreateServices();
         var (client, server, connection) = Resolve(services);
         var callKey = NextCallKey();
 
+        // act
         var task = client.Compute(callKey, 400, 400);
         await Delay(0.1); // call sent, body ~100ms in
         await connection.Disconnect();
         await Delay(0.05); // outage 50ms — server still S-Working at ~150ms
         await connection.Connect();
 
+        // assert
         var result = await task.WaitAsync(TimeSpan.FromSeconds(3));
         result.Should().Be(callKey);
 
@@ -69,16 +75,19 @@ public class FusionRpcReconnectionMatrixTest(ITestOutputHelper @out) : SimpleFus
     [Fact]
     public async Task F3_DisconnectMidExec_ResultReadyDuringOutage()
     {
+        // arrange
         await using var services = CreateServices();
         var (client, server, connection) = Resolve(services);
         var callKey = NextCallKey();
 
+        // act
         var task = client.Compute(callKey, 200, 400);
         await Delay(0.05); // call sent, body ~50ms in
         await connection.Disconnect();
         await Delay(0.3); // outage 300ms — body finished (200ms) but invalidation not yet (would be at 600ms)
         await connection.Connect();
 
+        // assert
         var result = await task.WaitAsync(TimeSpan.FromSeconds(3));
         result.Should().Be(callKey);
 
@@ -100,16 +109,19 @@ public class FusionRpcReconnectionMatrixTest(ITestOutputHelper @out) : SimpleFus
     [Fact]
     public async Task F4_DisconnectMidExec_InvalidatedDuringOutage()
     {
+        // arrange
         await using var services = CreateServices();
         var (client, server, connection) = Resolve(services);
         var callKey = NextCallKey();
 
+        // act
         var task = client.Compute(callKey, 100, 100);
         await Delay(0.03); // call sent, body ~30ms in
         await connection.Disconnect();
         await Delay(0.4); // outage 400ms — body done (100ms) + invalidation (200ms total) fired during outage
         await connection.Connect();
 
+        // assert
         var result = await task.WaitAsync(TimeSpan.FromSeconds(3));
         result.Should().Be(callKey);
 
@@ -127,10 +139,12 @@ public class FusionRpcReconnectionMatrixTest(ITestOutputHelper @out) : SimpleFus
     [Fact]
     public async Task F5_DisconnectAfterResult_BeforeServerInvalidation()
     {
+        // arrange
         await using var services = CreateServices();
         var (client, server, connection) = Resolve(services);
         var callKey = NextCallKey();
 
+        // act + assert: the result
         var task = client.Compute(callKey, 200, 400);
         var result = await task.WaitAsync(TimeSpan.FromSeconds(3)); // ~200ms total
         result.Should().Be(callKey);
@@ -139,10 +153,12 @@ public class FusionRpcReconnectionMatrixTest(ITestOutputHelper @out) : SimpleFus
             .AsTask().WaitAsync(TimeSpan.FromSeconds(1));
         computed.IsConsistent().Should().BeTrue();
 
+        // act
         await connection.Disconnect();
         await Delay(0.1); // outage 100ms — server still S-ResultReady, no invalidation yet (would fire at 600ms)
         await connection.Connect();
 
+        // assert
         await computed.WhenInvalidated().WaitAsync(TimeSpan.FromSeconds(3));
 
         await AssertServerInvocationCount(server, callKey, expected: 1);
@@ -155,10 +171,12 @@ public class FusionRpcReconnectionMatrixTest(ITestOutputHelper @out) : SimpleFus
     [Fact]
     public async Task F6_DisconnectAfterResult_InvalidatedDuringOutage()
     {
+        // arrange
         await using var services = CreateServices();
         var (client, server, connection) = Resolve(services);
         var callKey = NextCallKey();
 
+        // act + assert: the result
         var task = client.Compute(callKey, 100, 100);
         var result = await task.WaitAsync(TimeSpan.FromSeconds(3)); // ~100ms
         result.Should().Be(callKey);
@@ -167,10 +185,12 @@ public class FusionRpcReconnectionMatrixTest(ITestOutputHelper @out) : SimpleFus
             .AsTask().WaitAsync(TimeSpan.FromSeconds(1));
         computed.IsConsistent().Should().BeTrue();
 
+        // act
         await connection.Disconnect();
         await Delay(0.3); // outage 300ms — server-side invalidation (200ms total) fires during outage
         await connection.Connect();
 
+        // assert
         await computed.WhenInvalidated().WaitAsync(TimeSpan.FromSeconds(3));
 
         await AssertServerInvocationCount(server, callKey, expected: 1);

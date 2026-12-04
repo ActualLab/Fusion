@@ -16,9 +16,11 @@ public class InvalidationGuardTest(ITestOutputHelper @out) : SimpleFusionTestBas
     [Fact]
     public async Task ANestedCommandDuringAnInvalidationPassThrows()
     {
+        // arrange
         var services = CreateHostServices();
         var service = services.GetRequiredService<InvalidationGuardTestService>();
 
+        // act + assert
         await Assert.ThrowsAsync<InvalidOperationException>(
             () => services.Commander().Call(new InvalidationGuardTestService_RunNested(PassKind.Invalidation)));
 
@@ -29,9 +31,11 @@ public class InvalidationGuardTest(ITestOutputHelper @out) : SimpleFusionTestBas
     [Fact]
     public async Task ANestedCommandDuringACapturePassThrows()
     {
+        // arrange
         var services = CreateHostServices();
         var service = services.GetRequiredService<InvalidationGuardTestService>();
 
+        // act + assert
         // A capture pass isn't an invalidation pass - it carries no CallOptions.Invalidate - but a
         // command started from one would run for real inside the operation's open transaction, so
         // the guard has to reject it too
@@ -44,21 +48,26 @@ public class InvalidationGuardTest(ITestOutputHelper @out) : SimpleFusionTestBas
     [Fact]
     public async Task ANestedCommandOutsideAPassRuns()
     {
+        // arrange
         var services = CreateHostServices();
         var service = services.GetRequiredService<InvalidationGuardTestService>();
 
+        // act
         // What the guard must not do: reject the nested commands that CommandR exists to compose
         await services.Commander().Call(new InvalidationGuardTestService_RunNested(PassKind.None));
 
+        // assert
         service.InnerRunCount.Should().Be(1);
     }
 
     [Fact]
     public async Task AnOutermostCommandIsUnaffectedByAnAmbientPass()
     {
+        // arrange
         var services = CreateHostServices();
         var service = services.GetRequiredService<InvalidationGuardTestService>();
 
+        // act + assert: inside the pass
         // Commander.Run suppresses the context flow for an outermost command, so the pass doesn't
         // reach it and there is nothing for the guard to reject. This pins the asymmetry the guard's
         // own comment relies on - if it ever stopped holding, the case above would be a false pass.
@@ -67,6 +76,7 @@ public class InvalidationGuardTest(ITestOutputHelper @out) : SimpleFusionTestBas
             await services.Commander().Call(new InvalidationGuardTestService_Inner());
         }
 
+        // assert: after the pass
         service.InnerRunCount.Should().Be(1);
     }
 

@@ -46,15 +46,18 @@ public class FusionRpcCallTypeDowngradeTest(ITestOutputHelper @out) : TestBase(@
     [Fact]
     public async Task RegularCallToComputeMethodTest()
     {
+        // arrange
         await using var serverServices = BuildServerServices();
         var bridge = new CrossHubRpcClient.Bridge(serverServices.RpcHub());
         await using var clientServices = BuildClientServices(bridge);
 
+        // act + assert: calls
         var client = clientServices.RpcHub().GetClient<ICallTypeDowngradeCounterClient>();
         await client.Set("a", 42);
         (await client.Get("a")).Should().Be(42);
         (await client.Get("b")).Should().Be(0);
 
+        // act + assert: the server doesn't retain the call
         // Server must not retain the call after responding (no Stage 2 invalidation hold).
         var serverPeer = bridge.ServerPeer ?? throw new InvalidOperationException("No server peer was created.");
         for (var i = 0; i < 50 && serverPeer.InboundCalls.Count > 0; i++)

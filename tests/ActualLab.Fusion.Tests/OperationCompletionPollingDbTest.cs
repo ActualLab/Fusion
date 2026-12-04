@@ -7,6 +7,7 @@ namespace ActualLab.Fusion.Tests;
 // operation only by polling - the same as when a change notification is lost. With a zero
 // StartOffset, a start entry lookup bound sliding with "now" would never find the entry,
 // so the test fails deterministically unless the bound is fixed at the reader's first lookup.
+[Regression]
 public class OperationCompletionPollingDbTest : OperationCompletionDbTest
 {
     // Lets the other host's reader make its first start entry lookup before the command runs

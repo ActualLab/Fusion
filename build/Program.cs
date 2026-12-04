@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
+using System.Xml.Linq;
 using Bullseye;
 using CliWrap;
 using CliWrap.Buffered;
@@ -35,7 +36,9 @@ internal static class Program
     /// <param name="configuration">The configuration for building</param>
     /// <param name="framework">The framework to build for</param>
     /// <param name="testScope">The scope for the "test" target: core | rpc | fusion | all</param>
-    /// <param name="testMode">The mode for the "test" target: fast | full</param>
+    /// <param name="testMode">The mode for the "test" target: quick | fast | full</param>
+    /// <param name="testFilter">An extra "dotnet test --filter" expression for the "test" target</param>
+    /// <param name="testRpcFormat">The RPC wire format tests use by default (e.g. mempack6c), for the "test" target</param>
     private static async Task Main(
         string[] arguments,
         bool clear,
@@ -54,7 +57,9 @@ internal static class Program
         string configuration = "",
         string framework = "",
         string testScope = "",
-        string testMode = "")
+        string testMode = "",
+        string testFilter = "",
+        string testRpcFormat = "")
     {
         var publicBuildEnvVar = Environment.GetEnvironmentVariable("PUBLIC_BUILD")?.Trim() ?? "";
         var isPublicRelease = false;
@@ -197,6 +202,7 @@ internal static class Program
                     .Add("--no-restore")
                     .Add("--blame")
                     .Add("--collect:\"XPlat Code Coverage\"")
+                    .AddOption("--filter", GetUnavailableServicesFilter(printExclusions: true))
                     .Add("--results-directory").Add(testOutputPath)
                     .AddOption("-c", configuration)
                     .AddOption("-f", framework)
@@ -215,74 +221,82 @@ internal static class Program
         });
 
         // Runs tests split into parallel groups; see tests/README.md.
-        // Usage: dotnet run --project build -- test [--test-scope core|rpc|fusion|all] [--test-mode fast|full]
-        // (or Run-Tests.cmd / Run-Tests.ps1 in the repository root)
+        // Usage: dotnet run --project build -- test [--test-scope core|interception|rpc|redis|fusion|all]
+        //   [--test-mode quick|fast|full] [--test-filter <expr>] [--test-rpc-format <key>]
+        // (or Run-Tests.cmd in the repository root)
         Target("test", async () => {
             var scope = testScope.IsNullOrEmpty() ? "all" : testScope.ToLowerInvariant();
             var mode = testMode.IsNullOrEmpty() ? "fast" : testMode.ToLowerInvariant();
-            if (scope is not ("core" or "rpc" or "fusion" or "all"))
-                throw new InvalidOperationException($"Unknown test scope: '{scope}'. Use core, rpc, fusion, or all.");
-            if (mode is not ("fast" or "full"))
-                throw new InvalidOperationException($"Unknown test mode: '{mode}'. Use fast or full.");
+            TestProject[] allProjects = [
+                new("core", "ActualLab.Core.Tests", HasTimeSensitiveTests: true, HasPerformanceTests: true),
+                new("interception", "ActualLab.Interception.Tests", HasTimeSensitiveTests: false, HasPerformanceTests: true),
+                new("rpc", "ActualLab.Rpc.Tests", HasTimeSensitiveTests: true, HasPerformanceTests: true),
+                new("redis", "ActualLab.Redis.Tests", HasTimeSensitiveTests: true, HasPerformanceTests: false),
+                new("fusion", "ActualLab.Fusion.Tests", HasTimeSensitiveTests: true, HasPerformanceTests: true),
+                new("mesh", "ActualLab.Fusion.Mesh.Tests", HasTimeSensitiveTests: true, HasPerformanceTests: false),
+            ];
+            var projects = scope == "all" ? allProjects : allProjects.Where(p => p.Name == scope).ToArray();
+            if (projects.Length == 0)
+                throw new InvalidOperationException(
+                    $"Unknown test scope: '{scope}'. Use {string.Join(", ", allProjects.Select(p => p.Name))}, or all.");
+            if (mode is not ("quick" or "fast" or "full"))
+                throw new InvalidOperationException($"Unknown test mode: '{mode}'. Use quick, fast, or full.");
 
             var conf = configuration.IsNullOrEmpty() ? "Debug" : configuration;
             var fw = framework.IsNullOrEmpty() ? "net11.0" : framework;
-            var coreProject = FilePath.New("tests") & "ActualLab.Tests" & "ActualLab.Tests.csproj";
-            var fusionProject = FilePath.New("tests") & "ActualLab.Fusion.Tests" & "ActualLab.Fusion.Tests.csproj";
-            var meshProject = FilePath.New("tests") & "ActualLab.Fusion.Mesh.Tests" & "ActualLab.Fusion.Mesh.Tests.csproj";
             var runsPath = artifactsPath & "tests" & "runs" & DateTime.Now.ToString("yyMMdd-HHmmss");
             CreateDir(runsPath, true);
             KillStaleTestHosts();
 
-            // Building ActualLab.Fusion.Tests builds ActualLab.Tests too (it's a project reference)
-            var buildProjects = scope is "core" or "rpc" ? [coreProject] : new[] { fusionProject, meshProject };
-            foreach (var buildProject in buildProjects)
+            foreach (var project in projects)
                 await Cli.Wrap(dotnetExePath).WithArguments(args => args
-                        .Add("build").Add(buildProject)
+                        .Add("build").Add(project.Path)
                         .AddOption("-c", conf)
                         .AddOption("-f", fw)
                     ).ToConsole()
                     .ExecuteAsync(cancellationToken).ConfigureAwait(false);
 
-            var timingFilter = "Category=TimeSensitiveTests|Category=PerformanceTests";
-            var phaseA = new List<TestGroup>();
-            if (scope is "core" or "all")
-                phaseA.Add(new("core", coreProject, "Category!=Rpc&Category!=TimeSensitiveTests&Category!=PerformanceTests"));
-            if (scope is "rpc" or "all")
-                phaseA.Add(new("rpc", coreProject, "Category=Rpc&Category!=TimeSensitiveTests"));
-            if (scope is "fusion" or "all") {
-                phaseA.Add(new("fusion", fusionProject, "Category!=TimeSensitiveTests"));
-                phaseA.Add(new("mesh", meshProject, "Category!=TimeSensitiveTests"));
-            }
+            var unavailableServicesFilter = GetUnavailableServicesFilter(printExclusions: true);
+            const string notTs = "Category!=TimeSensitiveTests";
+            const string notPerf = "Category!=PerformanceTests";
+            var notHeavy = mode == "quick" ? "&Category!=Slow&Category!=Stress" : "";
 
-            var phaseB = new List<TestGroup>();
-            switch (scope) {
-            case "all":
-                phaseB.Add(new("core-ts", coreProject, timingFilter));
-                break;
-            case "core":
-                phaseB.Add(new("core-ts", coreProject, $"({timingFilter})&Category!=Rpc"));
-                break;
-            case "rpc":
-                phaseB.Add(new("rpc-ts", coreProject, "Category=TimeSensitiveTests&Category=Rpc"));
-                break;
-            }
-            if (scope is "fusion" or "all") {
-                phaseB.Add(new("fusion-ts", fusionProject, "Category=TimeSensitiveTests"));
-                phaseB.Add(new("mesh-ts", meshProject, "Category=TimeSensitiveTests"));
-            }
+            // Phase A: parallel processes, no time-sensitive or performance tests
+            var phaseA = projects
+                .Select(p => new TestGroup(p.Name, p.Path, $"{notTs}&{notPerf}{notHeavy}"))
+                .ToList();
+            // Phase B: the time-sensitive slice of each project; the collection runs sequentially
+            // within its process, and the processes of different projects run concurrently
+            var phaseB = projects
+                .Where(p => p.HasTimeSensitiveTests)
+                .Select(p => new TestGroup($"{p.Name}-ts", p.Path, $"Category=TimeSensitiveTests&{notPerf}{notHeavy}",
+                    IsEmptyAllowed: mode == "quick"))
+                .ToList();
+            // Phase C: performance tests and benchmarks, sequentially and exclusively.
+            // Most of them are FullRunOnly, i.e. they're reported as skipped outside of the full mode.
+            var phaseC = mode == "quick"
+                ? []
+                : projects
+                    .Where(p => p.HasPerformanceTests)
+                    .Select(p => new TestGroup($"{p.Name}-perf", p.Path, "Category=PerformanceTests"))
+                    .ToList();
 
             var startedAt = Stopwatch.StartNew();
             Console.WriteLine($"Phase A - parallel runners: {string.Join(", ", phaseA.Select(g => g.Name))}");
             var results = (await Task.WhenAll(phaseA.Select(RunTestGroup)).ConfigureAwait(false)).ToList();
-            Console.WriteLine($"Phase B - exclusive runners: {string.Join(", ", phaseB.Select(g => g.Name))}");
-            foreach (var group in phaseB)
-                results.Add(await RunTestGroup(group).ConfigureAwait(false));
+            Console.WriteLine($"Phase B - concurrent time-sensitive runners: {string.Join(", ", phaseB.Select(g => g.Name))}");
+            results.AddRange(await Task.WhenAll(phaseB.Select(RunTestGroup)).ConfigureAwait(false));
+            if (phaseC.Count != 0) {
+                Console.WriteLine($"Phase C - exclusive performance runners: {string.Join(", ", phaseC.Select(g => g.Name))}");
+                foreach (var group in phaseC)
+                    results.Add(await RunTestGroup(group).ConfigureAwait(false));
+            }
 
             Console.WriteLine();
-            Console.WriteLine($"Scope: {scope}, mode: {mode}, total time: {startedAt.Elapsed.TotalSeconds:F0}s, logs: {runsPath}");
+            Console.WriteLine($"Scope: {scope}, mode: {mode}{(testRpcFormat.IsNullOrEmpty() ? "" : $", RPC format: {testRpcFormat}")}, total time: {startedAt.Elapsed.TotalSeconds:F0}s, logs: {runsPath}");
             foreach (var result in results)
                 Console.WriteLine($"  {result}");
+            ReportSlowTests(runsPath, mode);
             var failedTests = results.SelectMany(r => r.FailedTests).ToArray();
             if (failedTests.Length != 0) {
                 Console.WriteLine("Failed tests:");
@@ -290,19 +304,22 @@ internal static class Program
                     Console.WriteLine($"  {failedTest}");
             }
             if (results.Any(r => !r.IsPassed))
-                throw new InvalidOperationException("Some tests failed or a test runner crashed.");
+                throw new InvalidOperationException("Some tests failed, a test runner crashed, or a group ran no tests.");
 
             return;
 
             async Task<TestGroupResult> RunTestGroup(TestGroup group) {
                 var logPath = runsPath & $"{group.Name}.log";
+                var filter = testFilter.IsNullOrEmpty() ? group.Filter : $"({group.Filter})&({testFilter})";
+                if (!unavailableServicesFilter.IsNullOrEmpty())
+                    filter = $"({filter})&{unavailableServicesFilter}";
                 var groupStartedAt = Stopwatch.StartNew();
                 var result = await Cli.Wrap(dotnetExePath).WithArguments(args => args
                         .Add("test").Add(group.Project)
                         .AddOption("-c", conf)
                         .AddOption("-f", fw)
                         .Add("--no-build")
-                        .Add("--filter").Add(group.Filter)
+                        .Add("--filter").Add(filter)
                         .Add("--logger").Add($"trx;LogFileName={group.Name}.trx")
                         .Add("--results-directory").Add(runsPath)
                         // A test that never completes (e.g. an RPC call awaiting a connection that
@@ -315,12 +332,15 @@ internal static class Program
                     .WithEnvironmentVariables(e => {
                         if (mode == "full")
                             e.Set("ActualLab_FullTestRun", "1");
+                        if (!testRpcFormat.IsNullOrEmpty())
+                            e.Set("ActualLab_Tests_RpcFormat", testRpcFormat);
                     })
                     .WithValidation(CommandResultValidation.None)
                     .WithStandardOutputPipe(PipeTarget.ToFile(logPath))
                     .WithStandardErrorPipe(PipeTarget.ToFile(runsPath & $"{group.Name}.err.log"))
                     .ExecuteAsync(cancellationToken).ConfigureAwait(false);
-                var groupResult = TestGroupResult.Parse(group.Name, result.ExitCode, groupStartedAt.Elapsed, logPath);
+                var isEmptyAllowed = group.IsEmptyAllowed || !testFilter.IsNullOrEmpty();
+                var groupResult = TestGroupResult.Parse(group.Name, result.ExitCode, groupStartedAt.Elapsed, logPath, isEmptyAllowed);
                 Console.WriteLine($"  {groupResult}");
                 return groupResult;
             }
@@ -385,6 +405,77 @@ internal static class Program
             }
             DeleteDir(dirPath);
             dirIndex++;
+        }
+    }
+
+    // In "quick" mode every test that is still running is supposed to be fast, so anything slower
+    // than SlowTestThreshold lacks a [Slow] / [Stress] marker; other modes just list the slowest tests.
+    private static void ReportSlowTests(FilePath runsPath, string mode)
+    {
+        var slowTestThreshold = TimeSpan.FromSeconds(5);
+        XNamespace ns = "http://microsoft.com/schemas/VisualStudio/TeamTest/2010";
+        var tests = Directory.EnumerateFiles(runsPath, "*.trx")
+            .SelectMany(path => {
+                var group = Path.GetFileNameWithoutExtension(path);
+                return XDocument.Load(path).Descendants(ns + "UnitTestResult")
+                    .Select(r => (
+                        Group: group,
+                        Name: (string?)r.Attribute("testName") ?? "",
+                        Duration: TimeSpan.TryParse((string?)r.Attribute("duration"), CultureInfo.InvariantCulture, out var d)
+                            ? d : TimeSpan.Zero));
+            })
+            .OrderByDescending(t => t.Duration)
+            .ToList();
+        if (mode == "quick") {
+            var slowTests = tests.Where(t => t.Duration >= slowTestThreshold).ToList();
+            if (slowTests.Count == 0)
+                return;
+
+            Console.ForegroundColor = ConsoleColor.Yellow;
+            Console.WriteLine($"Tests slower than {slowTestThreshold.TotalSeconds:F0}s - mark them [Slow] or [Stress]:");
+            Console.ResetColor();
+            foreach (var t in slowTests)
+                Console.WriteLine($"  {t.Duration.TotalSeconds,6:F1}s [{t.Group}] {t.Name}");
+            return;
+        }
+
+        Console.WriteLine("Slowest tests:");
+        foreach (var t in tests.Take(10))
+            Console.WriteLine($"  {t.Duration.TotalSeconds,6:F1}s [{t.Group}] {t.Name}");
+    }
+
+    // Tests marked [RequiresDb(kind)] / [RequiresRedis] fail when their service is down, so they're excluded.
+    // The DB rules mirror FusionTestDbTypeExt.IsAvailable in tests/ActualLab.Fusion.Tests/FusionTestDbType.cs.
+    private static string GetUnavailableServicesFilter(bool printExclusions)
+    {
+        var isBuildAgent = !(Environment.GetEnvironmentVariable("GITHUB_RUN_ID") ?? "").IsNullOrEmpty()
+            || Version.TryParse(Environment.GetEnvironmentVariable("TEAMCITY_VERSION") ?? "", out _);
+        var enabledDbTypes = (Environment.GetEnvironmentVariable("ActualLab_Tests_DbTypes") ?? "")
+            .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        (string Kind, int Port)[] dbTypes = [("Sqlite", 0), ("PostgreSql", 5432), ("MariaDb", 3306), ("SqlServer", 1433)];
+        var excluded = new List<string>();
+        foreach (var (kind, port) in dbTypes) {
+            var isAvailable = enabledDbTypes.Count != 0 ? enabledDbTypes.Contains(kind)
+                : isBuildAgent ? false
+                : port == 0 || CanConnect(port);
+            if (!isAvailable)
+                excluded.Add($"RequiresDb.{kind}");
+        }
+        if (!CanConnect(6379))
+            excluded.Add("RequiresRedis");
+        if (printExclusions && excluded.Count != 0)
+            Console.WriteLine($"Unavailable services, excluded categories: {string.Join(", ", excluded)}");
+        return string.Join("&", excluded.Select(x => $"Category!={x}"));
+
+        static bool CanConnect(int port) {
+            try {
+                using var client = new System.Net.Sockets.TcpClient();
+                return client.ConnectAsync("127.0.0.1", port).Wait(250);
+            }
+            catch {
+                return false;
+            }
         }
     }
 
@@ -490,18 +581,25 @@ internal static class Program
 
     // Nested types
 
-    private sealed record TestGroup(string Name, FilePath Project, string Filter);
+    private sealed record TestProject(string Name, string ProjectName, bool HasTimeSensitiveTests, bool HasPerformanceTests)
+    {
+        public FilePath Path => FilePath.New("tests") & ProjectName & $"{ProjectName}.csproj";
+    }
+
+    private sealed record TestGroup(string Name, FilePath Project, string Filter, bool IsEmptyAllowed = false);
 
     private sealed record TestGroupResult(
         string Name, int ExitCode, TimeSpan Elapsed,
-        int Passed, int Failed, int Skipped, string[] FailedTests)
+        int Passed, int Failed, int Skipped, string[] FailedTests, bool IsEmptyAllowed)
     {
-        public bool IsPassed => ExitCode == 0 && Failed == 0;
+        public bool IsEmpty => Passed + Failed + Skipped == 0;
+        public bool IsPassed => ExitCode == 0 && Failed == 0 && (IsEmptyAllowed || !IsEmpty);
 
-        public static TestGroupResult Parse(string name, int exitCode, TimeSpan elapsed, FilePath logPath)
+        public static TestGroupResult Parse(
+            string name, int exitCode, TimeSpan elapsed, FilePath logPath, bool isEmptyAllowed)
         {
             var text = File.Exists(logPath) ? File.ReadAllText(logPath) : "";
-            var summary = Regex.Match(text, @"(?:Passed|Failed)!\s+-\s+Failed:\s+(\d+),\s+Passed:\s+(\d+),\s+Skipped:\s+(\d+)");
+            var summary = Regex.Match(text, @"(?:Passed|Failed|Skipped)!\s+-\s+Failed:\s+(\d+),\s+Passed:\s+(\d+),\s+Skipped:\s+(\d+)");
             var failedTests = Regex.Matches(text, @"^\s+Failed (.+?) \[", RegexOptions.Multiline)
                 .Select(m => m.Groups[1].Value)
                 .Distinct()
@@ -511,12 +609,13 @@ internal static class Program
                     int.Parse(summary.Groups[2].Value, CultureInfo.InvariantCulture),
                     int.Parse(summary.Groups[1].Value, CultureInfo.InvariantCulture),
                     int.Parse(summary.Groups[3].Value, CultureInfo.InvariantCulture),
-                    failedTests)
-                : new(name, exitCode, elapsed, 0, 0, 0, failedTests);
+                    failedTests, isEmptyAllowed)
+                : new(name, exitCode, elapsed, 0, 0, 0, failedTests, isEmptyAllowed);
         }
 
         public override string ToString()
-            => $"{Name,-9} : {(IsPassed ? "OK    " : "FAILED")} - " +
-                $"failed: {Failed}, passed: {Passed}, skipped: {Skipped}, time: {Elapsed.TotalSeconds:F0}s";
+            => $"{Name,-11} : {(IsPassed ? "OK    " : "FAILED")} - " +
+                $"failed: {Failed}, passed: {Passed}, skipped: {Skipped}, time: {Elapsed.TotalSeconds:F0}s" +
+                (IsEmpty && !IsEmptyAllowed ? " - NO TESTS RAN" : "");
     }
 }

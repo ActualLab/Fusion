@@ -7,7 +7,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\ActualLab.Fusion.Mesh\ActualLab.Fusion.Mesh.csproj" />
     <ProjectReference Include="..\..\src\ActualLab.Testing\ActualLab.Testing.csproj" />
-    <ProjectReference Include="..\ActualLab.Tests\ActualLab.Tests.csproj" />
+    <ProjectReference Include="..\ActualLab.Tests.Common\ActualLab.Tests.Common.csproj" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\ActualLab.Generators\ActualLab.Generators.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />

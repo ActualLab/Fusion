@@ -7,9 +7,14 @@ public class AttributeInheritanceTest(ITestOutputHelper @out) : SimpleFusionTest
     [Fact]
     public async Task BasicTest()
     {
+        // arrange
         var services = CreateServicesWithComputeService<AttributeTestService, AttributeTestServiceImpl>();
         var s = services.GetRequiredService<AttributeTestService>();
+
+        // act
         var c = await Computed.Capture(() => s.PublicMethod());
+
+        // assert
         c.Value.Should().BeTrue();
     }
 }

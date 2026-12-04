@@ -5,6 +5,7 @@ using Microsoft.Net.Http.Headers;
 
 namespace ActualLab.Fusion.Tests.Server;
 
+[Regression]
 public class FusionWebAuditRegressionTest
 {
     [Fact]

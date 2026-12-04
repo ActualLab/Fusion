@@ -6,6 +6,7 @@ using MessagePack;
 
 namespace ActualLab.Fusion.Tests;
 
+[RequiresDb("Sqlite")]
 public class SqliteReprocessorTest : OperationReprocessorTestBase
 {
     public SqliteReprocessorTest(ITestOutputHelper @out) : base(@out)
@@ -31,11 +32,14 @@ public abstract class OperationReprocessorTestBase(ITestOutputHelper @out) : Fus
     [Fact]
     public async Task UuidIsPreservedAcrossRetriesTest()
     {
+        // arrange
         var tester = Services.GetRequiredService<ReprocessTester>();
         tester.FailBeforeCommit = 2;
 
+        // act
         var attempt = await Services.Commander().Call(new ReprocessTester_Run());
 
+        // assert
         attempt.Should().Be(3); // Succeeded on the 3rd attempt (2 transient failures first)
         tester.ExecutionCount.Should().Be(3);
         tester.ObservedUuids.Distinct().Should().HaveCount(1); // The same Uuid was reused on every retry
@@ -44,11 +48,13 @@ public abstract class OperationReprocessorTestBase(ITestOutputHelper @out) : Fus
     [Fact]
     public async Task NoRetryAfterManualCommitTest()
     {
+        // arrange
         // Item 12: a scope committed manually must never re-enter the pipeline, even if the
         // handler throws a transient error afterwards - re-execution would double-apply its effects.
         var tester = Services.GetRequiredService<ReprocessTester>();
         tester.CommitThenThrow = true;
 
+        // act + assert
         await Assert.ThrowsAnyAsync<Exception>(
             () => Services.Commander().Call(new ReprocessTester_Run()));
 

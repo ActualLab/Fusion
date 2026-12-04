@@ -19,8 +19,10 @@ public class SafeDispatcherTest
     public void WrapIfUnsafeShouldWrapOnlyUnsafeDispatchers()
     {
         WithSafeDispatcherEnabled(() => {
+            // act + assert: an unsafe dispatcher
             SafeDispatcher.WrapIfUnsafe(Dispatcher.CreateDefault()).Should().BeOfType<SafeDispatcher>();
 
+            // act + assert: a safe dispatcher
             var testDispatcher = new TestDispatcher();
             SafeDispatcher.WrapIfUnsafe(testDispatcher).Should().BeSameAs(testDispatcher);
         });
@@ -29,10 +31,12 @@ public class SafeDispatcherTest
     [Fact]
     public async Task CheckAccessShouldBeDelegatedToTheWrappedDispatcher()
     {
+        // arrange
         var dispatcher = Dispatcher.CreateDefault();
         var safeDispatcher = WithSafeDispatcherEnabled(() => SafeDispatcher.WrapIfUnsafe(dispatcher));
         safeDispatcher.Should().BeOfType<SafeDispatcher>();
 
+        // act + assert
         safeDispatcher.CheckAccess().Should().BeFalse();
         await dispatcher.InvokeAsync(() => safeDispatcher.CheckAccess().Should().BeTrue()).WaitAsync(Timeout);
     }
@@ -53,6 +57,7 @@ public class SafeDispatcherTest
     [InlineData(true)]
     public async Task EveryOverloadShouldRunItsWorkItem(bool mustSuppressFlow)
     {
+        // arrange
         var dispatcher = WithSafeDispatcherEnabled(() => SafeDispatcher.WrapIfUnsafe(Dispatcher.CreateDefault()));
         var callCount = 0;
         var hasAccessInside = true;
@@ -63,6 +68,7 @@ public class SafeDispatcherTest
             Interlocked.Increment(ref callCount);
         }
 
+        // act
         // The work items are queued inside the suppressed-flow block, but awaited outside of it:
         // an AsyncFlowControl must be disposed on the thread that created it.
         Task actionTask, asyncActionTask;
@@ -74,6 +80,7 @@ public class SafeDispatcherTest
             asyncFuncTask = dispatcher.InvokeAsync(async () => { Body(); await Task.CompletedTask; return 4; });
         }
 
+        // assert
         await Task.WhenAll(actionTask, asyncActionTask, funcTask, asyncFuncTask).WaitAsync(Timeout);
         (await funcTask).Should().Be(3);
         (await asyncFuncTask).Should().Be(4);

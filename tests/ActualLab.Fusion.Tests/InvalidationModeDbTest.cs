@@ -16,15 +16,16 @@ public class InvalidationModeDbTest(ITestOutputHelper @out) : FusionTestBase(@ou
     [Fact]
     public async Task Replicated_InvalidatesLocallyAndRecordsCallsOnTheOperation()
     {
-        if (MustSkip()) return;
-
+        // arrange
         var kv = Services.GetRequiredService<DbInvalidationModeService>();
         var cGet = await Computed.Capture(() => kv.Get("ab"));
         var cCount = await Computed.Capture(() => kv.Count());
         var cLength = await Computed.Capture(() => kv.CountOfLength(2));
 
+        // act
         await Services.Commander().Call(new DeferredInvalidationModeService_Set("ab", 1));
 
+        // assert
         cGet.IsConsistent().Should().BeFalse();
         cCount.IsConsistent().Should().BeFalse();
         cLength.IsConsistent().Should().BeFalse();
@@ -41,11 +42,9 @@ public class InvalidationModeDbTest(ITestOutputHelper @out) : FusionTestBase(@ou
         calls[2].Arguments.Get<int>(0).Should().Be(2);
     }
 
-    [Fact]
+    [Fact, Regression]
     public async Task ADelegatingCommand_TakesTheReplicatedModeOfItsNestedCommand()
     {
-        if (MustSkip()) return;
-
         // Regression: the outer command declares Any, so the nested Replicated handler decides -
         // before this rule the operation was deferred as Local and never left the origin host
         var kv = Services.GetRequiredService<DbInvalidationModeService>();
@@ -64,13 +63,13 @@ public class InvalidationModeDbTest(ITestOutputHelper @out) : FusionTestBase(@ou
     [Fact]
     public async Task Replicated_RecordedCallsSurviveTheOperationLogRow()
     {
-        if (MustSkip()) return;
-
+        // act
         await Services.Commander().Call(new DeferredInvalidationModeService_Set("ab", 1));
         var operation = GetOperation();
 
         var restored = new DbOperation(operation).ToModel().InvalidationCalls;
 
+        // assert
         restored.Select(x => x.MethodName).Should().Equal("Get:2", "Count:1", "CountOfLength:2");
         restored.Select(x => x.ServiceType).Should().AllBeEquivalentTo(operation.InvalidationCalls[0].ServiceType);
         // The arguments keep their exact types: they travel in RPC's own encoding, against an
@@ -84,10 +83,10 @@ public class InvalidationModeDbTest(ITestOutputHelper @out) : FusionTestBase(@ou
     [Fact]
     public async Task Replicated_StoresTheOperation()
     {
-        if (MustSkip()) return;
-
+        // act
         await Services.Commander().Call(new DeferredInvalidationModeService_Set("ab", 1));
 
+        // assert
         // The row is what carries the calls to the other hosts, so "auto" has to keep it
         GetOperation().Scope!.HasStoredOperation.Should().BeTrue();
     }
@@ -95,10 +94,10 @@ public class InvalidationModeDbTest(ITestOutputHelper @out) : FusionTestBase(@ou
     [Fact]
     public async Task Local_DoesNotStoreTheOperation()
     {
-        if (MustSkip()) return;
-
+        // act
         await Services.Commander().Call(new DbLocalInvalidationModeService_Set("ab", 1));
 
+        // assert
         var operation = Services.GetRequiredService<OperationCapture>().Operations
             .Single(x => x.Command is DbLocalInvalidationModeService_Set);
         // Nothing reads this operation on the other hosts: its handler isn't replayed and
@@ -106,11 +105,9 @@ public class InvalidationModeDbTest(ITestOutputHelper @out) : FusionTestBase(@ou
         operation.Scope!.HasStoredOperation.Should().BeFalse();
     }
 
-    [Fact]
+    [Fact, Regression]
     public async Task Local_AppliesAManuallyRecordedCallOnTheOriginToo()
     {
-        if (MustSkip()) return;
-
         // Regression: ApplyDeferredInvalidations returned as soon as it had run the Local blocks,
         // so a call the handler added by hand was applied on every other host but not on this one
         var kv = Services.GetRequiredService<DbLocalPlusManualCallService>();
@@ -143,11 +140,13 @@ public class InvalidationModeDbTest(ITestOutputHelper @out) : FusionTestBase(@ou
     [Fact]
     public async Task Replicated_RecordsAProtectedComputeMethod()
     {
-        if (MustSkip()) return;
-
+        // arrange
         var kv = Services.GetRequiredService<IDbProtectedInvalidationService>();
+
+        // act
         await Services.Commander().Call(new DbProtectedInvalidationService_Set("ab", 1));
 
+        // assert
         var operation = Services.GetRequiredService<OperationCapture>().Operations
             .Single(x => x.Command is DbProtectedInvalidationService_Set);
         var calls = operation.InvalidationCalls;
@@ -157,6 +156,7 @@ public class InvalidationModeDbTest(ITestOutputHelper @out) : FusionTestBase(@ou
         calls[0].ServiceType.Resolve().Should().Be(typeof(IDbProtectedInvalidationService));
         calls[1].ServiceType.Resolve().Should().Be(typeof(DbProtectedInvalidationService));
 
+        // act + assert: the calls survive the row and apply
         // Both have to survive the operation log row and apply on the host that reads it
         var restored = new DbOperation(operation).ToModel().InvalidationCalls;
         var cGet = await Computed.Capture(() => kv.Get("ab"));

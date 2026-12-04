@@ -8,6 +8,7 @@ public class SessionResolverTest
     [Fact]
     public void BasicTest()
     {
+        // arrange
         var services = new ServiceCollection()
             .AddFusion(fusion => {
                 fusion.AddInMemoryAuthService();
@@ -16,7 +17,7 @@ public class SessionResolverTest
 
         var session = new Session(RandomStringGenerator.Default.Next());
 
-        // Root
+        // act + assert: the root container
         var c = (IServiceProvider)services;
         c.IsScoped().Should().BeFalse();
 
@@ -29,7 +30,7 @@ public class SessionResolverTest
         sp.HasSession.Should().BeFalse();
         sp.SessionTask.IsCompleted.Should().BeFalse();
 
-        // Scoped
+        // act + assert: a scope
         using var scope = c.CreateScope();
         c = scope.ServiceProvider;
         c.IsScoped().Should().BeTrue();

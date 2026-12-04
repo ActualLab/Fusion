@@ -19,6 +19,7 @@ public class ScreenshotServiceTest(ITestOutputHelper @out) : SimpleFusionTestBas
     [Fact]
     public async Task BasicTest()
     {
+        // arrange
         if (OSInfo.IsAnyUnix)
             // Screenshots don't work on Unix
             return;
@@ -26,6 +27,7 @@ public class ScreenshotServiceTest(ITestOutputHelper @out) : SimpleFusionTestBas
         await using var services = CreateServices();
         var client = services.RpcHub().GetClient<IScreenshotService>();
 
+        // act + assert
         var c = await GetScreenshotComputed(client);
         for (var i = 0; i < 10; i++) {
             c.Value.Image.Length.Should().BeGreaterThan(0);
@@ -37,8 +39,10 @@ public class ScreenshotServiceTest(ITestOutputHelper @out) : SimpleFusionTestBas
     }
 
     [Fact(Timeout = 30_000)]
+    [Slow]
     public async Task ReconnectTest()
     {
+        // arrange
         if (OSInfo.IsAnyUnix)
             // Screenshots don't work on Unix
             return;
@@ -47,6 +51,7 @@ public class ScreenshotServiceTest(ITestOutputHelper @out) : SimpleFusionTestBas
         var connection = services.GetRequiredService<RpcTestClient>().GetConnection(x => !x.IsBackend);
         var client = services.RpcHub().GetClient<IScreenshotService>();
 
+        // act + assert
         var c = await GetScreenshotComputed(client);
         for (var i = 0; i < 50; i++) {
             WriteLine($"Iteration {i}...");

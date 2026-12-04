@@ -3,6 +3,7 @@ using ActualLab.Testing.Collections;
 namespace ActualLab.Fusion.Tests;
 
 [Collection(nameof(TimeSensitiveTests)), Trait("Category", nameof(TimeSensitiveTests))]
+[Regression]
 public class InvalidationWhileComputingTest(ITestOutputHelper @out) : SimpleFusionTestBase(@out)
 {
     private static readonly TimeSpan OneSecond = TimeSpan.FromSeconds(1);

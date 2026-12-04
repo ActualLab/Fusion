@@ -13,6 +13,7 @@ using Microsoft.AspNetCore.Http;
 
 namespace ActualLab.Fusion.Tests.Extensions;
 
+[Regression]
 public class FusionServiceBoundaryAuditRegressionTest
 {
     [Fact]

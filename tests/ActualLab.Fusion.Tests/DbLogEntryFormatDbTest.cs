@@ -33,16 +33,17 @@ public abstract class DbLogEntryFormatDbTestBase : FusionTestBase
     [Fact]
     public async Task AReplicatedOperationRoundTripsThroughItsRow()
     {
-        if (MustSkip()) return;
-
+        // arrange
         // The registered serializer is the one this test asked for
         Services.GetRequiredService<DbLogEntrySerializer>().Format.Should().Be(Format);
 
         var kv = Services.GetRequiredService<DbInvalidationModeService>();
         var cGet = await Computed.Capture(() => kv.Get("ab"));
 
+        // act
         await Services.Commander().Call(new DeferredInvalidationModeService_Set("ab", 1));
 
+        // assert
         // The local pass ran
         cGet.IsConsistent().Should().BeFalse();
 
@@ -50,6 +51,7 @@ public abstract class DbLogEntryFormatDbTestBase : FusionTestBase
             .Single(x => x.Command is DeferredInvalidationModeService_Set);
         operation.Scope!.HasStoredOperation.Should().BeTrue();
 
+        // act + assert: read the row back and apply it
         // What a reading host does: pull the row, decode it, apply the recorded calls
         var dbOperation = await GetDbOperation(operation.Uuid);
         AssertPayloadColumns(dbOperation);
@@ -68,11 +70,13 @@ public abstract class DbLogEntryFormatDbTestBase : FusionTestBase
     [Fact]
     public async Task AnEventRoundTripsThroughItsRow()
     {
-        if (MustSkip()) return;
-
+        // arrange
         var catcher = Services.GetRequiredService<EventCatcher>();
+
+        // act
         await Services.Commander().Call(new EventQueue_Add(new EventQueue_Item("fmt-1", new EventCatcher_Event("fmt-1"), default, default)));
 
+        // assert
         // The event log reader has to decode the row this format wrote. Events is a reactive
         // state, so When(...) re-evaluates as the reader makes progress.
         await ComputedTest.When(async ct => {

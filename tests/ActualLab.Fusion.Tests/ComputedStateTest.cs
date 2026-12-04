@@ -11,6 +11,7 @@ public class ComputedStateTest(ITestOutputHelper @out) : SimpleFusionTestBase(@o
     [InlineData(true, Transiency.SuperTransient)]
     public async Task BasicTest(bool computeSynchronously, Transiency errorTransiency)
     {
+        // arrange
         var services = CreateServices(services => {
             services.AddTransiencyResolver<Computed>(_ => e => {
                 var result = e is InvalidOperationException ? errorTransiency : Transiency.Unknown;
@@ -31,6 +32,7 @@ public class ComputedStateTest(ITestOutputHelper @out) : SimpleFusionTestBase(@o
                 return Task.FromResult(value);
             });
 
+        // act + assert: the initial value
         var c = s.Computed;
         if (computeSynchronously) {
             c.IsConsistent().Should().BeTrue();
@@ -41,15 +43,18 @@ public class ComputedStateTest(ITestOutputHelper @out) : SimpleFusionTestBase(@o
             c.Value.Should().Be(-1);
         }
 
+        // act + assert: the first use
         (await s.Use()).Should().Be(1);
         c = s.Computed;
         c.IsConsistent().Should().BeTrue();
         c.Value.Should().Be(1);
 
+        // act + assert: the repeated use
         (await s.Use()).Should().Be(1);
         s.Computed.Should().BeSameAs(c);
         c.IsConsistent().Should().BeTrue();
 
+        // act + assert: invalidation
         c.Invalidate();
         c.IsConsistent().Should().BeFalse();
         (await s.Use()).Should().Be(2);
@@ -57,10 +62,12 @@ public class ComputedStateTest(ITestOutputHelper @out) : SimpleFusionTestBase(@o
         c.IsConsistent().Should().BeTrue();
         c.Value.Should().Be(2);
 
+        // act + assert: the repeated use
         (await s.Use()).Should().Be(2);
         s.Computed.Should().BeSameAs(c);
         c.IsConsistent().Should().BeTrue();
 
+        // act + assert: an error
         c.Invalidate();
         c.IsConsistent().Should().BeFalse();
         await Assert.ThrowsAsync<InvalidOperationException>(() => s.Use());
@@ -68,6 +75,7 @@ public class ComputedStateTest(ITestOutputHelper @out) : SimpleFusionTestBase(@o
         c.IsConsistent().Should().BeTrue();
         c.Error!.Message.Should().Be("3");
 
+        // act + assert: the error invalidation delay
         await Task.Delay(c.Options.TransientErrorInvalidationDelay.MultiplyBy(2));
         if (errorTransiency.IsAnyTransient()) {
             c.IsConsistent().Should().BeFalse();
@@ -88,6 +96,7 @@ public class ComputedStateTest(ITestOutputHelper @out) : SimpleFusionTestBase(@o
     [Fact]
     public async Task NonTransientErrorHorizonAutoInvalidatesTest()
     {
+        // arrange
         var services = CreateServices(services => {
             services.AddTransiencyResolver<Computed>(_ => e =>
                 (e is InvalidOperationException ? Transiency.NonTransient : Transiency.Unknown)
@@ -110,11 +119,13 @@ public class ComputedStateTest(ITestOutputHelper @out) : SimpleFusionTestBase(@o
                 throw new InvalidOperationException("boom");
             });
 
+        // act + assert: an error
         await Assert.ThrowsAsync<InvalidOperationException>(() => state.Use());
         var c = state.Computed;
         c.HasError.Should().BeTrue();
         c.IsConsistent().Should().BeTrue();
 
+        // act + assert: the error horizon
         // A non-transient error must auto-invalidate once the configured error horizon elapses
         await c.WhenInvalidated().WaitAsync(horizon + TimeSpan.FromSeconds(3));
         c.IsInvalidated().Should().BeTrue();
@@ -123,6 +134,7 @@ public class ComputedStateTest(ITestOutputHelper @out) : SimpleFusionTestBase(@o
     [Fact]
     public async Task ThrowingTransiencyResolverIsTreatedAsTransientTest()
     {
+        // arrange
         var services = CreateServices(services => {
             services.AddTransiencyResolver<Computed>(_ => _ => throw new InvalidOperationException("resolver is broken"));
         });
@@ -144,11 +156,13 @@ public class ComputedStateTest(ITestOutputHelper @out) : SimpleFusionTestBase(@o
                 throw new InvalidOperationException("boom");
             });
 
+        // act + assert: an error
         await Assert.ThrowsAsync<InvalidOperationException>(() => state.Use());
         var c = state.Computed;
         c.HasError.Should().BeTrue();
         c.IsConsistent().Should().BeTrue();
 
+        // act + assert: the transient error delay
         // A throwing TransiencyResolver is classified as transient, so the error auto-invalidates
         // via TransientErrorInvalidationDelay instead of being cached until the horizon (here disabled).
         await c.WhenInvalidated().WaitAsync(delay + TimeSpan.FromSeconds(3));
@@ -158,6 +172,7 @@ public class ComputedStateTest(ITestOutputHelper @out) : SimpleFusionTestBase(@o
     [Fact]
     public async Task TerminalErrorIgnoresNonTransientHorizonTest()
     {
+        // arrange
         var services = CreateServices(services => {
             services.AddTransiencyResolver<Computed>(_ => e =>
                 (e is InvalidOperationException ? Transiency.Terminal : Transiency.Unknown)
@@ -180,11 +195,13 @@ public class ComputedStateTest(ITestOutputHelper @out) : SimpleFusionTestBase(@o
                 throw new InvalidOperationException("boom");
             });
 
+        // act + assert: an error
         await Assert.ThrowsAsync<InvalidOperationException>(() => state.Use());
         var c = state.Computed;
         c.HasError.Should().BeTrue();
         c.IsConsistent().Should().BeTrue();
 
+        // act + assert: the error horizon is ignored
         // A Terminal error uses AutoInvalidationDelay (MaxValue here), so the NonTransientErrorInvalidationDelay
         // horizon must NOT invalidate it - retrying a Terminal error can never help.
         await Task.Delay(horizon.MultiplyBy(4));
@@ -194,6 +211,7 @@ public class ComputedStateTest(ITestOutputHelper @out) : SimpleFusionTestBase(@o
     [Fact]
     public async Task NonTransientErrorHonorsAutoInvalidationDelayTest()
     {
+        // arrange
         var services = CreateServices(services => {
             services.AddTransiencyResolver<Computed>(_ => e =>
                 (e is InvalidOperationException ? Transiency.NonTransient : Transiency.Unknown)
@@ -217,11 +235,13 @@ public class ComputedStateTest(ITestOutputHelper @out) : SimpleFusionTestBase(@o
                 throw new InvalidOperationException("boom");
             });
 
+        // act + assert: an error
         await Assert.ThrowsAsync<InvalidOperationException>(() => state.Use());
         var c = state.Computed;
         c.HasError.Should().BeTrue();
         c.IsConsistent().Should().BeTrue();
 
+        // act + assert: AutoInvalidationDelay
         // min(AutoInvalidationDelay, NonTransientErrorInvalidationDelay) applies, so a short AutoInvalidationDelay
         // still caps the error lifetime even when NonTransientErrorInvalidationDelay is infinite (legacy contract).
         await c.WhenInvalidated().WaitAsync(horizon + TimeSpan.FromSeconds(3));
@@ -231,6 +251,7 @@ public class ComputedStateTest(ITestOutputHelper @out) : SimpleFusionTestBase(@o
     [Fact]
     public async Task InvalidatedEventFiresForBornInvalidatedGenerationTest()
     {
+        // arrange
         // A dependency that invalidates the state's computed while it is still computing makes
         // the published generation "born invalidated". The per-generation Invalidated event must
         // still fire for it (previously it was skipped because the snapshot didn't yet point to
@@ -257,6 +278,7 @@ public class ComputedStateTest(ITestOutputHelper @out) : SimpleFusionTestBase(@o
         var invalidatedCount = 0;
         state.Invalidated += (_, _) => Interlocked.Increment(ref invalidatedCount);
 
+        // act
         // Wait for the first real computation to reach the gate
         await Task.Delay(300);
         computeCount.Should().Be(1);
@@ -270,6 +292,7 @@ public class ComputedStateTest(ITestOutputHelper @out) : SimpleFusionTestBase(@o
         computeGate.SetResult(default);
         await Task.Delay(300);
 
+        // assert
         invalidatedCount.Should().Be(1,
             "the Invalidated event must fire exactly once for a generation that was invalidated while computing");
     }
@@ -277,6 +300,7 @@ public class ComputedStateTest(ITestOutputHelper @out) : SimpleFusionTestBase(@o
     [Fact]
     public async Task InvalidatedEventIsExactlyOncePerGenerationTest()
     {
+        // arrange
         // Double-fire repro: an Updated handler that synchronously invalidates the just-published
         // computed makes the callback path (StateBoundComputed.OnInvalidated -> State.OnInvalidated)
         // raise the state-level Invalidated event while SetComputed is still inside its lock (the
@@ -314,10 +338,12 @@ public class ComputedStateTest(ITestOutputHelper @out) : SimpleFusionTestBase(@o
             s.Computed.Invalidate(); // Synchronous: InvalidationDelay is 0 for a ComputedState
         };
 
+        // act
         // Force a fresh generation whose Updated handler runs the invalidation above.
         dep.Value = 1;
         await Task.Delay(300);
 
+        // assert
         targetInvalidations.Should().Be(1,
             "the Invalidated event must fire exactly once even when the generation is invalidated "
             + "from within its own Updated handler");
@@ -326,6 +352,7 @@ public class ComputedStateTest(ITestOutputHelper @out) : SimpleFusionTestBase(@o
     [Fact]
     public async Task RecomputeDuringComputationTest()
     {
+        // arrange
         // This test reproduces the MixedStateComponent bug:
         // if Recompute() is called while a computation is in progress,
         // it targets the old (already invalidated) computed via state.Computed,
@@ -361,6 +388,7 @@ public class ComputedStateTest(ITestOutputHelper @out) : SimpleFusionTestBase(@o
         // MutableState.Updated triggers State.Recompute()
         mutableState.Updated += (_, _) => _ = state.Recompute();
 
+        // act + assert: the initial computation
         // Let initial computation (#1, reading "v0") start and complete
         await Task.Delay(100);
         computeCount.Should().Be(1);
@@ -368,6 +396,7 @@ public class ComputedStateTest(ITestOutputHelper @out) : SimpleFusionTestBase(@o
         await Task.Delay(200);
         state.Value.Should().Be("v0");
 
+        // act + assert: set v1, then v2 while computing
         // Step 1: Set v1 — this triggers Recompute(), starts computation #2.
         // Use a new gate to pause #2 mid-computation.
         computeGate = TaskCompletionSourceExt.New<Unit>();
@@ -385,6 +414,7 @@ public class ComputedStateTest(ITestOutputHelper @out) : SimpleFusionTestBase(@o
         computeGate.SetResult(default);
         await Task.Delay(500);
 
+        // assert
         // BUG (before fix): state shows "v1" even though MutableState is "v2"
         var stateValue = state.Value;
         var mutableValue = mutableState.Value;

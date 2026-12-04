@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Components;
 
 namespace ActualLab.Fusion.Tests.Blazor;
 
+[Regression]
 public class FusionBlazorCoreAuditRegressionTest
 {
     [Fact]

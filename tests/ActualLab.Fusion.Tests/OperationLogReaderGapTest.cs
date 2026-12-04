@@ -7,6 +7,7 @@ using ActualLab.Testing.Logging;
 
 namespace ActualLab.Fusion.Tests;
 
+[Regression]
 public class OperationLogReaderGapTest(ITestOutputHelper @out) : FusionTestBase(@out)
 {
     private readonly CapturingLoggerProvider _loggerProvider = new();
@@ -232,39 +233,12 @@ public class OperationLogReaderGapTest(ITestOutputHelper @out) : FusionTestBase(
         (content.Split("was processed").Length - 1).Should().Be(1);
     }
 
-    [Fact]
-    public async Task ResolveFrontGapTest()
-    {
-        var reader = CreateReader(new());
-        var counters = Services.GetRequiredService<CounterService>();
-        await counters.Set("frontGap", 1);
-        var computed = await Computed.Capture(() => counters.Get("frontGap"));
-        computed.IsConsistent().Should().BeTrue();
-
-        var dbContext = await CreateDbContext();
-        await using var _ = dbContext;
-        dbContext.Operations.Add(NewDbOperation(10));
-        dbContext.Operations.Add(NewDbOperation(100));
-        await dbContext.SaveChangesAsync();
-
-        // Normal gap: entries below the cursor survive -> no sweep
-        var nextIndex = await reader.RunResolveFrontGap(dbContext, 50, 100);
-        nextIndex.Should().Be(50);
-        computed.IsConsistent().Should().BeTrue();
-
-        // Coverage loss: no entries below the cursor -> pessimistic full sweep
-        nextIndex = await reader.RunResolveFrontGap(dbContext, 5, 10);
-        nextIndex.Should().Be(10);
-        reader.GetNextIndex().Should().Be(10);
-        computed.IsConsistent().Should().BeFalse();
-    }
-
     // Private methods
 
     private GapTestLogReader CreateReader(DbOperationLogReader<TestDbContext>.Options options)
         => new(options, Services);
 
-    private static DbOperation NewDbOperation(long index)
+    internal static DbOperation NewDbOperation(long index)
         => new() {
             Index = index,
             Uuid = $"test-op-{index}",

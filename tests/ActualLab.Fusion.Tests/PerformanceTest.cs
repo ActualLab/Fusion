@@ -8,24 +8,28 @@ namespace ActualLab.Fusion.Tests;
 
 #pragma warning disable CS0162 // Unreachable code detected
 
+[RequiresDb("Sqlite")]
 public class PerformanceTest_Sqlite : PerformanceTestBase
 {
     public PerformanceTest_Sqlite(ITestOutputHelper @out) : base(@out)
         => DbType = FusionTestDbType.Sqlite;
 }
 
+[RequiresDb("PostgreSql")]
 public class PerformanceTest_PostgreSql : PerformanceTestBase
 {
     public PerformanceTest_PostgreSql(ITestOutputHelper @out) : base(@out)
         => DbType = FusionTestDbType.PostgreSql;
 }
 
+[RequiresDb("MariaDb")]
 public class PerformanceTest_MariaDb : PerformanceTestBase
 {
     public PerformanceTest_MariaDb(ITestOutputHelper @out) : base(@out)
         => DbType = FusionTestDbType.MariaDb;
 }
 
+[RequiresDb("SqlServer")]
 public class PerformanceTest_SqlServer : PerformanceTestBase
 {
     public PerformanceTest_SqlServer(ITestOutputHelper @out) : base(@out)
@@ -68,7 +72,7 @@ public abstract class PerformanceTestBase : FusionTestBase
     }
 
     // [Fact]
-    [Fact(Skip = "Performance")]
+    [FullRunOnlyFact]
     public async Task ComputedPerformanceTest()
     {
         if (TestRunnerInfo.IsBuildAgent())

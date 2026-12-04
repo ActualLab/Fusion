@@ -13,12 +13,14 @@ public class UserPropertiesTest : FusionTestBase
     [Fact]
     public void BasicTest()
     {
+        // act + assert: a named user
         var user = new User("none", "none");
         var cp = user.ToClaimsPrincipal();
         cp.Claims.Count().Should().Be(3);
         var ci = cp.Identities.Single();
         ci.IsAuthenticated.Should().BeTrue();
 
+        // act + assert: a claim and an identity
         user = user
             .WithClaim("a", "b")
             .WithIdentity("Google/1", "Secret");
@@ -31,12 +33,14 @@ public class UserPropertiesTest : FusionTestBase
         userId.Should().Be("1");
         user.Identities[uid].Should().Be("Secret");
 
+        // act + assert: claims principal
         cp = user.ToClaimsPrincipal();
         cp.Claims.Count().Should().Be(4);
         ci = cp.Identities.Single();
         ci.IsAuthenticated.Should().BeTrue();
         cp.Identity.Should().BeSameAs(ci);
 
+        // act + assert: guest
         user = User.NewGuest();
         user.Name.Should().Be(User.GuestName);
         user.IsGuest().Should().BeTrue();
@@ -56,12 +60,15 @@ public class UserPropertiesTest : FusionTestBase
     [Fact]
     public void ToClientSideUserMustNotMutateSharedState()
     {
+        // arrange
         var alice = new User("alice", "Alice").WithIdentity("Google/1", "AliceSecret");
         var bob = new User("bob", "Bob").WithIdentity("Github/2", "BobSecret");
 
+        // act
         var maskedAlice = alice.ToClientSideUser();
         var maskedBob = bob.ToClientSideUser();
 
+        // assert
         maskedAlice.Identities.Should().NotBeSameAs(maskedBob.Identities);
         maskedAlice.Identities.Keys.Single().Id.Should().Be("Google/<hidden>");
         maskedBob.Identities.Keys.Single().Id.Should().Be("Github/<hidden>");
@@ -73,11 +80,13 @@ public class UserPropertiesTest : FusionTestBase
     [Fact]
     public void ParseTest()
     {
+        // arrange
         (string AuthType, string UserId) Parse(UserIdentity userIdentity) {
             var (authType, userId) = userIdentity;
             return (authType, userId);
         }
 
+        // act + assert
         Parse("1").Should().Be((UserIdentity.DefaultSchema, "1"));
         Parse("1/2").Should().Be(("1", "2"));
         Parse("1\\/2").Should().Be((UserIdentity.DefaultSchema, "1/2"));

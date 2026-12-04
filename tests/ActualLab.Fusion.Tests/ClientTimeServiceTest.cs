@@ -7,6 +7,8 @@ namespace ActualLab.Fusion.Tests;
 [Collection(nameof(TimeSensitiveTests)), Trait("Category", nameof(TimeSensitiveTests))]
 public class ClientTimeServiceTest(ITestOutputHelper @out) : FusionTestBase(@out)
 {
+    protected override FusionTestFeatures Features => FusionTestFeatures.None;
+
     protected override void ConfigureTestServices(IServiceCollection services, bool isClient)
     {
         base.ConfigureTestServices(services, isClient);
@@ -25,11 +27,14 @@ public class ClientTimeServiceTest(ITestOutputHelper @out) : FusionTestBase(@out
     [Fact]
     public async Task Test1()
     {
+        // arrange
         var epsilon = GetEpsilon();
 
         await ResetClientServices();
         await using var serving = await WebHost.Serve();
         var client = ClientServices.GetRequiredService<ITimeService>();
+
+        // act + assert: the current time
         var cTime = await Computed.Capture(() => client.GetTime());
 
         cTime.Options.AutoInvalidationDelay.Should().Be(ComputedOptions.Default.AutoInvalidationDelay);
@@ -39,6 +44,7 @@ public class ClientTimeServiceTest(ITestOutputHelper @out) : FusionTestBase(@out
         }
         (DateTime.Now - cTime.Value).Should().BeLessThan(epsilon);
 
+        // act + assert: auto-invalidation
         await TestExt.When(
             () => cTime.IsConsistent().Should().BeFalse(),
             TimeSpan.FromSeconds(5));
@@ -49,6 +55,7 @@ public class ClientTimeServiceTest(ITestOutputHelper @out) : FusionTestBase(@out
     [Fact]
     public async Task Test2()
     {
+        // arrange
         var epsilon = GetEpsilon();
         if (TestRunnerInfo.IsBuildAgent())
             epsilon = epsilon.MultiplyBy(2);
@@ -57,6 +64,7 @@ public class ClientTimeServiceTest(ITestOutputHelper @out) : FusionTestBase(@out
         await using var serving = await WebHost.Serve();
         var service = ClientServices.GetRequiredService<ITimeService>();
 
+        // act + assert
         for (int i = 0; i < 20; i++) {
             var time = await service.GetTime();
             (DateTime.Now - time).Should().BeLessThan(epsilon);
@@ -69,10 +77,12 @@ public class ClientTimeServiceTest(ITestOutputHelper @out) : FusionTestBase(@out
     [Fact]
     public async Task TestInvalidation()
     {
+        // arrange
         await ResetClientServices();
         await using var serving = await WebHost.Serve();
         var service = ClientServices.GetRequiredService<ITimeService>();
 
+        // act + assert
         using (Invalidation.Begin()) {
             var time = await service.GetTime();
             time.Should().Be(default);
@@ -84,13 +94,16 @@ public class ClientTimeServiceTest(ITestOutputHelper @out) : FusionTestBase(@out
     [Fact]
     public async Task TestFormattedTime()
     {
+        // arrange
         await ResetClientServices();
         await using var serving = await WebHost.Serve();
         var service = ClientServices.GetRequiredService<ITimeService>();
 
+        // act + assert: special formats
         (await service.GetFormattedTime("")).Should().Be("");
         (await service.GetFormattedTime("null")).Should().Be(null);
 
+        // act + assert: a time format
         var format = "{0:s}";
         var matchCount = 0;
         for (int i = 0; i < 20; i++) {
@@ -108,10 +121,12 @@ public class ClientTimeServiceTest(ITestOutputHelper @out) : FusionTestBase(@out
     [Fact]
     public async Task TestNoMethod()
     {
+        // arrange
         await ResetClientServices();
         await using var serving = await WebHost.Serve();
         var service = ClientServices.GetRequiredService<ITimeService>();
 
+        // act + assert
         await Assert.ThrowsAsync<RpcException>(async () => {
             await service.GetTimeNoMethod();
         });

@@ -6,14 +6,18 @@ using ActualLab.Interception;
 using ActualLab.Reflection;
 using ActualLab.Serialization;
 using ActualLab.CommandR.Operations;
+using ActualLab.Testing.Collections;
 
 namespace ActualLab.Fusion.Tests.Internal;
 
+// Asserts on process-global meters, so it runs in the exclusive time-sensitive slice
+[Collection(nameof(TimeSensitiveTests)), Trait("Category", nameof(TimeSensitiveTests))]
 public sealed class InvalidationDiagnosticsTest(ITestOutputHelper @out) : SimpleFusionTestBase(@out)
 {
     [Fact]
     public async Task PassMetricsTest()
     {
+        // arrange
         // Read before the listener is installed: FusionInstruments' static ctor creates the
         // ActivitySource, which notifies every listener already present - and ShouldListenTo would
         // then read the static field that same ctor hasn't assigned yet
@@ -47,6 +51,7 @@ public sealed class InvalidationDiagnosticsTest(ITestOutputHelper @out) : Simple
             measurements.Enqueue(NewMeasurement(instrument.Name, value, tags)));
         meterListener.Start();
 
+        // act
         using var services = CreateDiagnosticServices();
         var handler = services.GetRequiredService<FusionOperationCompletionHandler>();
         var calls = ImmutableList.Create(NewInvocation("Get"));
@@ -55,6 +60,7 @@ public sealed class InvalidationDiagnosticsTest(ITestOutputHelper @out) : Simple
         services.GetRequiredService<InvalidationFailureInjector>().MustFail = true;
         await handler.ApplyLocalInvalidations(calls);
 
+        // assert
         // Both passes now carry the same generated source, so the failure tag is what tells
         // them apart
         activities.Should().HaveCount(2);
@@ -76,6 +82,7 @@ public sealed class InvalidationDiagnosticsTest(ITestOutputHelper @out) : Simple
     [Fact]
     public async Task DropMetricTest()
     {
+        // arrange
         using var services = CreateDiagnosticServices();
         var handler = services.GetRequiredService<FusionOperationCompletionHandler>();
         // Read before the listener is installed - see PassMetricsTest. Here the re-entrancy is
@@ -91,9 +98,11 @@ public sealed class InvalidationDiagnosticsTest(ITestOutputHelper @out) : Simple
         meterListener.SetMeasurementEventCallback<long>((_, value, _, _) => Interlocked.Add(ref drops, value));
         meterListener.Start();
 
+        // act
         // An unresolvable method can't be applied, and a local pass has no one to throw to
         await handler.ApplyLocalInvalidations(ImmutableList.Create(NewInvocation("NoSuchMethod")));
 
+        // assert
         Volatile.Read(ref drops).Should().Be(1);
     }
 

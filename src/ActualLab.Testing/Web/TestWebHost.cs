@@ -1,3 +1,4 @@
+using System.Net.Sockets;
 using Microsoft.Extensions.Hosting;
 using ActualLab.IO;
 #if NETCOREAPP
@@ -10,6 +11,7 @@ using Microsoft.AspNetCore.Hosting.Server.Features;
 using Microsoft.AspNetCore.Server.Kestrel.Core;
 #else
 using Owin;
+using System.Net;
 using System.Net.Http;
 using System.Web.Http;
 #endif
@@ -38,13 +40,18 @@ public interface ITestWebHost : IDisposable
 /// </summary>
 public abstract class TestWebHostBase : ITestWebHost
 {
+    private const int MaxBindRetryCount = 3;
+
+    private bool _hasStarted;
+
     protected Lazy<IHost> HostLazy { get; set; }
 
     public IHost Host => HostLazy.Value;
     public IServiceProvider Services => Host.Services;
     public IServer Server => Services.GetRequiredService<IServer>();
     public ILoggerFactory LoggerFactory => Services.GetRequiredService<ILoggerFactory>();
-    public Uri ServerUri { get; }
+    // Changes only if the first Serve() call finds the port taken; restarts keep it
+    public Uri ServerUri { get; private set; }
 
     protected TestWebHostBase(bool useHttps = false)
     {
@@ -69,8 +76,7 @@ public abstract class TestWebHostBase : ITestWebHost
 
     public async Task<IAsyncDisposable> Serve(bool disposeOnStop = true)
     {
-        var host = Host;
-        await host.StartAsync().ConfigureAwait(false);
+        await StartHost().ConfigureAwait(false);
         var addresses = Server.Features.Get<IServerAddressesFeature>();
         var serverUri = addresses?.Addresses?.FirstOrDefault();
         var log = LoggerFactory.CreateLogger(GetType());
@@ -150,6 +156,47 @@ public abstract class TestWebHostBase : ITestWebHost
     }
 
     protected virtual void ConfigureHost(IHostBuilder builder) { }
+
+    // Private methods
+
+    private async Task StartHost()
+    {
+        for (var retryCount = 0;; retryCount++) {
+            var host = Host;
+            try {
+                await host.StartAsync().ConfigureAwait(false);
+                _hasStarted = true;
+                return;
+            }
+            catch (Exception e) when (!_hasStarted && retryCount < MaxBindRetryCount && IsAddressInUse(e)) {
+                // Another process took the port between its allocation and this bind
+                await host.StopAsync().SilentAwait(false);
+                if (host is IAsyncDisposable asyncDisposable)
+                    await asyncDisposable.DisposeAsync().SilentAwait(false);
+                else
+                    host.Dispose();
+                ServerUri = WebTestHelpers.GetLocalUri(WebTestHelpers.GetUnusedTcpPort(), ServerUri.Scheme);
+                HostLazy = new Lazy<IHost>(CreateHost);
+            }
+        }
+    }
+
+    private static bool IsAddressInUse(Exception error)
+    {
+        for (var e = error; e is not null; e = e.InnerException) {
+            if (e is SocketException { SocketErrorCode: SocketError.AddressAlreadyInUse })
+                return true;
+#if NETFRAMEWORK
+            // HttpListener: ERROR_SHARING_VIOLATION or ERROR_ALREADY_EXISTS
+            if (e is HttpListenerException { ErrorCode: 32 or 183 })
+                return true;
+#endif
+            if (e is AggregateException { InnerExceptions.Count: > 1 } ae)
+                return ae.InnerExceptions.Any(IsAddressInUse);
+        }
+
+        return false;
+    }
 
 #if NETCOREAPP
     protected virtual HttpProtocols WebHostProtocols => HttpProtocols.Http1AndHttp2;

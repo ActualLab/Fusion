@@ -10,17 +10,21 @@ public class CounterServiceTest(ITestOutputHelper @out) : SimpleFusionTestBase(@
     [Fact]
     public async Task BasicTest()
     {
+        // arrange
         var services = CreateServices();
         var counters = services.GetRequiredService<CounterService>();
 
+        // act + assert: no computed yet
         var c = Computed.GetExisting(() => counters.Get("a"));
         c.Should().BeNull();
 
+        // act + assert: capture
         c = await Computed.Capture(() => counters.Get("a"));
         c.Value.Should().Be(0);
         var c1 = Computed.GetExisting(() => counters.Get("a"));
         c1.Should().BeSameAs(c);
 
+        // act + assert: increment
         await counters.Increment("a");
         c.IsConsistent().Should().BeFalse();
         c1 = Computed.GetExisting(() => counters.Get("a"));
@@ -30,9 +34,11 @@ public class CounterServiceTest(ITestOutputHelper @out) : SimpleFusionTestBase(@
     [Fact]
     public async Task LongWaitTest()
     {
+        // arrange
         var services = CreateServices();
         var counters = services.GetRequiredService<CounterService>();
 
+        // act + assert: a computing computed
         var key = "a wait";
         var getTask = counters.Get(key);
         await Delay(0.1);
@@ -40,6 +46,7 @@ public class CounterServiceTest(ITestOutputHelper @out) : SimpleFusionTestBase(@
         var c = Computed.GetExisting(() => counters.Get(key));
         c!.ConsistencyState.Should().Be(ConsistencyState.Computing);
 
+        // act + assert: invalidation while computing
         using (Invalidation.Begin())
             _ = counters.Get(key);
 
@@ -47,6 +54,7 @@ public class CounterServiceTest(ITestOutputHelper @out) : SimpleFusionTestBase(@
         c1.Should().BeSameAs(c);
         c1!.ConsistencyState.Should().Be(ConsistencyState.Computing);
 
+        // act + assert: the computation completes
         await getTask;
         await Delay(0.1);
         c.ConsistencyState.Should().Be(ConsistencyState.Invalidated);
@@ -58,10 +66,11 @@ public class CounterServiceTest(ITestOutputHelper @out) : SimpleFusionTestBase(@
     [Fact]
     public async Task ConcurrentWaitTest()
     {
+        // arrange
         var services = CreateServices();
         var counters = services.GetRequiredService<CounterService>();
 
-        // Case 1: Tasks for both keys are started, but just the first one is used
+        // act + assert: tasks for both keys are started, but just the first one is used
         await counters.Set("x", 1);
         await counters.Set("y wait", 2);
         var sw = new Stopwatch();
@@ -71,7 +80,7 @@ public class CounterServiceTest(ITestOutputHelper @out) : SimpleFusionTestBase(@
         c.Value.Should().Be(1);
         ComputedImpl.GetDependencies(c).Length.Should().Be(1);
 
-        // Case 2: both keys are used
+        // act + assert: both keys are used
         await counters.Set("x", 0);
         await counters.Set("y wait", 2); // Just to make sure it gets recomputed
         sw = new Stopwatch();
@@ -81,7 +90,7 @@ public class CounterServiceTest(ITestOutputHelper @out) : SimpleFusionTestBase(@
         c.Value.Should().Be(2);
         ComputedImpl.GetDependencies(c).Length.Should().Be(2);
 
-        // Case 3: first key throws an error
+        // act + assert: the first key throws an error
         await counters.Set("x fail", 0);
         await counters.Set("y wait", 2); // Just to make sure it gets recomputed
         sw = new Stopwatch();
@@ -95,10 +104,12 @@ public class CounterServiceTest(ITestOutputHelper @out) : SimpleFusionTestBase(@
     [Fact(Timeout = 30_000)]
     public async Task ConcurrentInvalidationAndRecomputeKeepsLatestGenerationRegistered()
     {
+        // arrange
         var services = CreateServices();
         var counters = services.GetRequiredService<CounterService>();
         const string key = "registry-race";
 
+        // act + assert
         for (var round = 0; round < 100; round++) {
             var previous = await Computed.Capture(() => counters.Get(key));
             var operations = Enumerable.Range(0, 16).Select(worker => Task.Run(async () => {

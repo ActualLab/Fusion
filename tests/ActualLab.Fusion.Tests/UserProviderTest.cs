@@ -22,6 +22,7 @@ public class UserProviderTest(ITestOutputHelper @out) : FusionTestBase(@out)
     [Fact]
     public async Task InvalidateEverythingTest()
     {
+        // arrange
         var commander = Services.Commander();
         var users = Services.GetRequiredService<IUserService>();
         // We need at least 1 user to see count invalidation messages
@@ -30,6 +31,7 @@ public class UserProviderTest(ITestOutputHelper @out) : FusionTestBase(@out)
             Name = "Chuck Norris",
         }));
 
+        // act
         var u1 = await users.Get(int.MaxValue);
         var c1 = await Computed.Capture(() => users.Count());
 
@@ -38,6 +40,7 @@ public class UserProviderTest(ITestOutputHelper @out) : FusionTestBase(@out)
         var u2 = await users.Get(int.MaxValue);
         var c2 = await Computed.Capture(() => users.Count());
 
+        // assert
         u2.Should().NotBeSameAs(u1);
         u2!.Id.Should().Be(u1!.Id);
         u2.Name.Should().Be(u1.Name);
@@ -49,6 +52,7 @@ public class UserProviderTest(ITestOutputHelper @out) : FusionTestBase(@out)
     [Fact]
     public async Task InvalidationTest()
     {
+        // arrange
         var commander = Services.Commander();
         var users = Services.GetRequiredService<IUserService>();
         // We need at least 1 user to see count invalidation messages
@@ -58,6 +62,7 @@ public class UserProviderTest(ITestOutputHelper @out) : FusionTestBase(@out)
         }));
         var userCount = await users.Count();
 
+        // act + assert: delete a missing user
         var u = new DbUser() {
             Id = 1000,
             Name = "Bruce Lee"
@@ -67,6 +72,8 @@ public class UserProviderTest(ITestOutputHelper @out) : FusionTestBase(@out)
         // Thus count shouldn't change
         (await users.Count()).Should().Be(userCount);
         // But after this line the could should change
+
+        // act + assert: add a user
         await commander.Call(new UserService_Add(u));
 
         var u1 = await users.Get(u.Id);
@@ -76,9 +83,11 @@ public class UserProviderTest(ITestOutputHelper @out) : FusionTestBase(@out)
         u1.Name.Should().Be(u.Name);
         (await users.Count()).Should().Be(++userCount);
 
+        // act + assert: repeated get
         var u2 = await users.Get(u.Id);
         u2.Should().BeSameAs(u1);
 
+        // act + assert: update the user
         u = u with { Name = "Jackie Chan" };
         await commander.Call(new UserService_Update(u)); // u.Name change
 
@@ -93,6 +102,7 @@ public class UserProviderTest(ITestOutputHelper @out) : FusionTestBase(@out)
     [Fact]
     public async Task StandaloneComputedTest()
     {
+        // arrange
         var commander = Services.Commander();
         var stateFactory = Services.StateFactory();
         var users = Services.GetRequiredService<IUserService>();
@@ -114,12 +124,14 @@ public class UserProviderTest(ITestOutputHelper @out) : FusionTestBase(@out)
         await sText.Update();
         sText.Updated += (s, _) => Log?.LogInformation($"{s.Value}");
 
+        // act
         for (var i = 1; i <= 10; i += 1) {
             u = u with { Name = $"Chuck Norris Lvl{i}" };
             await commander.Call(new UserService_Add(u, true));
             await Task.Delay(100);
         }
 
+        // assert
         var text = await sText.Use();
         text.Should().EndWith("Lvl10");
     }
@@ -127,6 +139,7 @@ public class UserProviderTest(ITestOutputHelper @out) : FusionTestBase(@out)
     [Fact]
     public async Task SuppressTest()
     {
+        // arrange
         var stateFactory = Services.StateFactory();
         var time = Services.GetRequiredService<ITimeService>();
         var count1 = 0;
@@ -156,6 +169,7 @@ public class UserProviderTest(ITestOutputHelper @out) : FusionTestBase(@out)
             });
         await s12.Update();
 
+        // act + assert
         var v12a = await s12.Use();
         s1.Computed.Invalidate(); // Should increment c1 & impact c12
         var v12b = await s12.Use();
@@ -168,6 +182,7 @@ public class UserProviderTest(ITestOutputHelper @out) : FusionTestBase(@out)
     [Fact]
     public async Task MultiHostInvalidationTest()
     {
+        // arrange
         var users = Services.GetRequiredService<IUserService>();
         await ResetClientServices();
         await using var _ = await WebHost.Serve();
@@ -194,6 +209,7 @@ public class UserProviderTest(ITestOutputHelper @out) : FusionTestBase(@out)
             await cCount.When(x => x == count1).WaitAsync(syncTimeout);
         }
 
+        // act + assert
         for (var i = 0; i < 5; i++) {
             var id1 = i * 2;
             var id2 = id1 + 1;

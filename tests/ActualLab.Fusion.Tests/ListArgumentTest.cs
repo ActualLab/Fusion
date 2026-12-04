@@ -7,14 +7,17 @@ public class ListArgumentTest(ITestOutputHelper @out) : SimpleFusionTestBase(@ou
     [Fact]
     public async Task BasicTest()
     {
+        // arrange
         var services = CreateServicesWithComputeService<MathService>();
         var math = services.GetRequiredService<MathService>();
 
+        // act + assert: a null list
         var c1 = await Computed.Capture(() => math.Sum(null));
         c1.Value.Should().Be(0);
         var c2 = await Computed.Capture(() => math.Sum(null));
         c2.Should().BeSameAs(c1);
 
+        // act + assert: lists
         for (var i = 0; i < 10; i++) {
             var values = Enumerable.Range(0, i).ToArray();
             c1 = await Computed.Capture(() => math.Sum(values));

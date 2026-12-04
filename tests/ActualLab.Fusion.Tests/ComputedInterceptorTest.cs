@@ -4,6 +4,8 @@ namespace ActualLab.Fusion.Tests;
 
 public class ComputedInterceptorTest(ITestOutputHelper @out) : FusionTestBase(@out)
 {
+    protected override FusionTestFeatures Features => FusionTestFeatures.None;
+
     protected override void ConfigureTestServices(IServiceCollection services, bool isClient)
     {
         base.ConfigureTestServices(services, isClient);
@@ -15,6 +17,7 @@ public class ComputedInterceptorTest(ITestOutputHelper @out) : FusionTestBase(@o
     [Fact]
     public async Task AutoRecomputeTest()
     {
+        // arrange
         var stateFactory = Services.StateFactory();
         var time = Services.GetRequiredService<ITimeService>();
         var c = await Computed.Capture(() => time.GetTimeWithOffset(TimeSpan.FromSeconds(1)));
@@ -26,9 +29,12 @@ public class ComputedInterceptorTest(ITestOutputHelper @out) : FusionTestBase(@o
         state.Updated += (s, _)
             => Log?.LogInformation($"{++count} -> {s.Value:hh:mm:ss:fff}");
 
+        // act + assert: updates
         await TestExt.When(
             () => count.Should().BeGreaterThan(2),
             TimeSpan.FromSeconds(5));
+
+        // act + assert: no updates after the disposal
         var lastCount = count;
         state.Dispose();
 
@@ -39,8 +45,10 @@ public class ComputedInterceptorTest(ITestOutputHelper @out) : FusionTestBase(@o
     [Fact]
     public async Task CancellationTest()
     {
+        // arrange
         var time = Services.GetRequiredService<ITimeService>();
 
+        // act + assert
         for (var i = 0; i < 5; i++) {
             await Task.Delay(300);
             var cts = new CancellationTokenSource();
@@ -64,13 +72,16 @@ public class ComputedInterceptorTest(ITestOutputHelper @out) : FusionTestBase(@o
     [Fact]
     public async Task InvalidationAndCachingTest1()
     {
+        // arrange
         var time = Services.GetRequiredService<ITimeService>();
 
+        // act
         var c1 = await Computed.Capture(() => time.GetTime());
 
         // Wait for time invalidation
         await Task.Delay(500);
 
+        // assert
         var c2a = await Computed.Capture(() => time.GetTime());
         c2a.Should().NotBeSameAs(c1);
         var c2b = await Computed.Capture(() => time.GetTime());
@@ -82,8 +93,11 @@ public class ComputedInterceptorTest(ITestOutputHelper @out) : FusionTestBase(@o
     {
         // TODO: Fix the test so that it starts right after the time invalidation,
         // otherwise it has a tiny chance of failure
+
+        // arrange
         var time = Services.GetRequiredService<ITimeService>();
 
+        // act + assert: capture
         var c1 = await Computed.Capture(() => time.GetTimeWithOffset(TimeSpan.FromSeconds(1)));
         c1.Should().NotBeNull();
         var c2 = await Computed.Capture(() => time.GetTimeWithOffset(TimeSpan.FromSeconds(2)));
@@ -95,6 +109,7 @@ public class ComputedInterceptorTest(ITestOutputHelper @out) : FusionTestBase(@o
         c1.Should().BeSameAs(c1a);
         c2.Should().BeSameAs(c2a);
 
+        // act + assert: capture after the invalidation
         // Wait for time invalidation
         await Task.Delay(500);
 
@@ -107,12 +122,14 @@ public class ComputedInterceptorTest(ITestOutputHelper @out) : FusionTestBase(@o
     [Fact]
     public async Task InvalidationReturnsCompletedDefaultsForEveryAsyncShape()
     {
+        // arrange
         var time = Services.GetRequiredService<ITimeService>();
         var taskComputed = await Computed.Capture(() => time.GetTime());
         var valueTaskComputed = await Computed.Capture(() => time.GetTimeAsValueTask());
         using var cancellationSource = new CancellationTokenSource();
         cancellationSource.Cancel();
 
+        // act + assert: invalidation calls
         using (Invalidation.Begin()) {
             var task = time.GetTime(cancellationSource.Token);
             task.IsCompletedSuccessfully.Should().BeTrue();
@@ -123,6 +140,7 @@ public class ComputedInterceptorTest(ITestOutputHelper @out) : FusionTestBase(@o
             valueTask.Result.Should().Be(default);
         }
 
+        // assert: invalidation
         await taskComputed.WhenInvalidated().WaitAsync(TimeSpan.FromSeconds(1));
         await valueTaskComputed.WhenInvalidated().WaitAsync(TimeSpan.FromSeconds(1));
     }

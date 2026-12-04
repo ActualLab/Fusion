@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace ActualLab.Fusion.Tests.Extensions;
 
+[Regression]
 public class FusionExtensionsAuditRegressionTest
 {
     [Fact]

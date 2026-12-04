@@ -15,6 +15,7 @@ public class SerializationTest(ITestOutputHelper @out) : TestBase(@out)
     [Fact]
     public void SessionSerialization()
     {
+        // act + assert
         default(Session).AssertPassesThroughAllSerializers(Out);
         new Session("0123456789-0123456789").AssertPassesThroughAllSerializers(Out);
     }
@@ -22,9 +23,11 @@ public class SerializationTest(ITestOutputHelper @out) : TestBase(@out)
     [Fact]
     public void UserSerialization()
     {
+        // act + assert: a plain user
         var user = new User("b", "bob");
         AssertEqual(user.PassThroughAllSerializers(Out), user);
 
+        // act + assert: a user with claims and identities
         user = new User("b", "bob") { Version = 3 }
             .WithClaim("email1", "bob1@bob.bom")
             .WithClaim("email2", "bob2@bob.bom")
@@ -41,7 +44,7 @@ public class SerializationTest(ITestOutputHelper @out) : TestBase(@out)
     {
         StringAsSymbolMemoryPackFormatterAttribute.IsEnabled = true;
         try {
-            // Old to new
+            // act + assert: old to new
             var oldUser = new Types.OldUser("b", "bob");
             var newUser = AssertPassesThroughMemoryPack<Types.OldUser, User>(oldUser, AssertEqual);
             newUser.Claims.Count.Should().Be(0);
@@ -56,7 +59,7 @@ public class SerializationTest(ITestOutputHelper @out) : TestBase(@out)
             newUser.Claims.Count.Should().Be(2);
             newUser.Identities.Count.Should().Be(2);
 
-            // New to old
+            // act + assert: new to old
             newUser = new User("b", "bob");
             oldUser = AssertPassesThroughMemoryPack<User, Types.OldUser>(newUser, AssertEqual);
             oldUser.Claims.Count.Should().Be(0);
@@ -80,7 +83,10 @@ public class SerializationTest(ITestOutputHelper @out) : TestBase(@out)
     [Fact]
     public void TestCommandSerialization()
     {
+        // act
         var c = new Types.TestCommand<HasStringId>("1", new("2")).PassThroughAllSerializers();
+
+        // assert
         c.Id.Should().Be("1");
         c.Value!.Id.Should().Be("2");
     }
@@ -88,13 +94,18 @@ public class SerializationTest(ITestOutputHelper @out) : TestBase(@out)
     [Fact]
     public void ScreenshotSerialization()
     {
+        // arrange
         var s = new Screenshot {
             Width = 10,
             Height = 20,
             CapturedAt = Moment.Now,
             Image = [1, 2, 3],
         };
+
+        // act
         var t = s.PassThroughAllSerializers();
+
+        // assert
         t.Width.Should().Be(s.Width);
         t.Height.Should().Be(s.Height);
         t.CapturedAt.Should().Be(s.CapturedAt);
@@ -104,8 +115,13 @@ public class SerializationTest(ITestOutputHelper @out) : TestBase(@out)
     [Fact]
     public void DbUserSerialization()
     {
+        // arrange
         var u = new DbUser { Id = 1, Name = "Alice", Email = "alice@test.com" };
+
+        // act
         var t = u.PassThroughAllSerializers(Out);
+
+        // assert
         t.Id.Should().Be(u.Id);
         t.Name.Should().Be(u.Name);
         t.Email.Should().Be(u.Email);
@@ -114,12 +130,17 @@ public class SerializationTest(ITestOutputHelper @out) : TestBase(@out)
     [Fact]
     public void DbChatSerialization()
     {
+        // arrange
         var c = new DbChat {
             Id = 42,
             Title = "Test Chat",
             Author = new DbUser { Id = 1, Name = "Alice", Email = "alice@test.com" },
         };
+
+        // act
         var t = c.PassThroughAllSerializers(Out);
+
+        // assert
         t.Id.Should().Be(c.Id);
         t.Title.Should().Be(c.Title);
         t.Author.Id.Should().Be(c.Author.Id);
@@ -129,6 +150,7 @@ public class SerializationTest(ITestOutputHelper @out) : TestBase(@out)
     [Fact]
     public void DbMessageSerialization()
     {
+        // arrange
         var m = new DbMessage {
             Id = 100,
             Date = new DateTime(2025, 1, 15, 12, 0, 0, DateTimeKind.Utc),
@@ -140,7 +162,11 @@ public class SerializationTest(ITestOutputHelper @out) : TestBase(@out)
                 Author = new DbUser { Id = 1, Name = "Alice", Email = "alice@test.com" },
             },
         };
+
+        // act
         var t = m.PassThroughAllSerializers(Out);
+
+        // assert
         t.Id.Should().Be(m.Id);
         t.Date.Should().Be(m.Date);
         t.Text.Should().Be(m.Text);
@@ -151,18 +177,24 @@ public class SerializationTest(ITestOutputHelper @out) : TestBase(@out)
     [Fact]
     public void ByteStringSerialization()
     {
+        // arrange
         var s = new ByteString([1, 2, 3]);
+
+        // act + assert
         s.AssertPassesThroughAllSerializers();
     }
 
     [Fact]
     public void SessionAuthInfoSerialization()
     {
+        // arrange
         var si = new SessionAuthInfo(new Session(RandomStringGenerator.Default.Next())) {
             UserId = RandomStringGenerator.Default.Next(),
             AuthenticatedIdentity = new UserIdentity("a", "b"),
             IsSignOutForced = true,
         };
+
+        // act + assert
         Test(si);
 
         void Test(SessionAuthInfo s) {
@@ -177,6 +209,7 @@ public class SerializationTest(ITestOutputHelper @out) : TestBase(@out)
     [Fact]
     public void SessionInfoSerialization()
     {
+        // arrange
         var si = new SessionInfo(new Session(RandomStringGenerator.Default.Next())) {
             Version = 1,
             CreatedAt = Moment.Now,
@@ -190,6 +223,8 @@ public class SerializationTest(ITestOutputHelper @out) : TestBase(@out)
                 .KeylessSet((Symbol)"test")
                 .KeylessSet(true),
         };
+
+        // act + assert
         si.Options.Count.Should().Be(2);
         Test(si);
 
@@ -214,11 +249,13 @@ public class SerializationTest(ITestOutputHelper @out) : TestBase(@out)
     [InlineData(typeof(MessagePackByteSerializer))]
     public void ByteSerializerStringSerialization(Type serializerType)
     {
+        // arrange
         var serializer = (IByteSerializer)serializerType
             .GetProperty("Default", BindingFlags.Static | BindingFlags.Public)!
             .GetValue(null)!;
         var typedSerializer = serializer.ToTyped<string?>();
 
+        // act
         for (var i = 1; i <= 1000; i++) {
             var s = i < 0 ? null : new string('\0', i);
             var bytes = new ByteString(typedSerializer.Write(s).WrittenMemory);

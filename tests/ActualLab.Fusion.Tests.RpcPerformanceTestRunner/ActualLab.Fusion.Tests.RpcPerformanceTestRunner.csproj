@@ -22,6 +22,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\ActualLab.Fusion.Tests\ActualLab.Fusion.Tests.csproj" />
+    <ProjectReference Include="..\ActualLab.Rpc.Tests\ActualLab.Rpc.Tests.csproj" />
   </ItemGroup>
 
   <ItemGroup>

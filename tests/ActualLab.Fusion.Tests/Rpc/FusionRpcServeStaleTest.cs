@@ -38,26 +38,31 @@ public class FusionRpcServeStaleTest(ITestOutputHelper @out) : SimpleFusionTestB
     [Fact]
     public async Task SupersededStaleComputedMustSynchronizeTest()
     {
+        // arrange
         using var listener = new StaleValueListener();
         var operations = listener.Operations;
         await using var services = CreateServices();
         var connection = services.GetRequiredService<RpcTestClient>().GetConnection(x => !x.IsBackend);
         var client = services.RpcHub().GetClient<IServeStaleTester>();
 
+        // act + assert: the synchronized value
         var c1 = (RemoteComputed<string>)await Computed.Capture(() => client.Get("1"));
         c1.Value.Should().Be("v-1");
         c1.WhenSynchronized.IsCompleted.Should().BeTrue();
 
+        // act + assert: disconnected, serve-stale
         await connection.Disconnect();
         c1.Invalidate();
         var c2 = (RemoteComputed<string>)await c1.Update(); // Disconnected + cached value -> serve-stale
         c2.Value.Should().Be("v-1");
         c2.WhenSynchronized.IsCompleted.Should().BeFalse();
 
+        // act + assert: serve-stale again
         c2.Invalidate();
         var c3 = (RemoteComputed<string>)await c2.Update(); // Serve-stale again, c2 is superseded
         c3.WhenSynchronized.IsCompleted.Should().BeFalse();
 
+        // act + assert: reconnected
         await connection.Connect();
         await c3.WhenSynchronized.WaitAsync(Timeout); // The update sent on reconnect gets "match"
         c3.IsConsistent().Should().BeTrue("a confirmed stale value must stay in place");
@@ -71,24 +76,29 @@ public class FusionRpcServeStaleTest(ITestOutputHelper @out) : SimpleFusionTestB
     [Fact]
     public async Task MidCallDisconnectStaleComputedMustSynchronizeTest()
     {
+        // arrange
         using var listener = new StaleValueListener();
         var operations = listener.Operations;
         await using var services = CreateServices();
         var connection = services.GetRequiredService<RpcTestClient>().GetConnection(x => !x.IsBackend);
         var client = services.RpcHub().GetClient<IServeStaleTester>();
 
+        // act + assert: the synchronized value
         var c1 = (RemoteComputed<string>)await Computed.Capture(() => client.Get("1"));
         c1.WhenSynchronized.IsCompleted.Should().BeTrue();
 
+        // act + assert: disconnected, serve-stale
         await connection.Disconnect();
         c1.Invalidate();
         var c2 = (RemoteComputed<string>)await c1.Update(); // Disconnected + cached value -> serve-stale
         c2.WhenSynchronized.IsCompleted.Should().BeFalse();
 
+        // act + assert: reconnected
         await connection.Connect();
         await c2.WhenSynchronized.WaitAsync(Timeout);
         c2.IsConsistent().Should().BeTrue();
 
+        // act + assert: mid-call disconnect
         c2.Invalidate();
         _inboundCallDelayMs = 1000;
         var updateTask = c2.Update();
@@ -97,6 +107,7 @@ public class FusionRpcServeStaleTest(ITestOutputHelper @out) : SimpleFusionTestB
         var c3 = (RemoteComputed<string>)await updateTask;
         c3.WhenSynchronized.IsCompleted.Should().BeFalse();
 
+        // act + assert: reconnected again
         _inboundCallDelayMs = 0;
         await connection.Connect();
         await c3.WhenSynchronized.WaitAsync(Timeout); // The resent call gets "match"
@@ -111,15 +122,18 @@ public class FusionRpcServeStaleTest(ITestOutputHelper @out) : SimpleFusionTestB
     [Fact]
     public async Task ReconnectWithinTimeoutMidCallYieldsFreshValueTest()
     {
+        // arrange
         using var listener = new StaleValueListener();
         var operations = listener.Operations;
         await using var services = CreateServices();
         var connection = services.GetRequiredService<RpcTestClient>().GetConnection(x => !x.IsBackend);
         var client = services.RpcHub().GetClient<IServeStaleTester>();
 
+        // act + assert: the synchronized value
         var c1 = (RemoteComputed<string>)await Computed.Capture(() => client.GetWithCacheFallbackDelay("1"));
         c1.WhenSynchronized.IsCompleted.Should().BeTrue();
 
+        // act + assert: a reconnect within CacheFallbackDelay
         c1.Invalidate();
         _inboundCallDelayMs = 1000;
         var updateTask = c1.Update();
@@ -137,6 +151,7 @@ public class FusionRpcServeStaleTest(ITestOutputHelper @out) : SimpleFusionTestB
     [Fact]
     public async Task NoReconnectMidCallServesStaleAfterTimeoutTest()
     {
+        // arrange
         using var listener = new StaleValueListener();
         var operations = listener.Operations;
         await using var services = CreateServices();
@@ -144,9 +159,11 @@ public class FusionRpcServeStaleTest(ITestOutputHelper @out) : SimpleFusionTestB
         var clientPeer = connection.ClientPeer;
         var client = services.RpcHub().GetClient<IServeStaleTester>();
 
+        // act + assert: the synchronized value
         var c1 = (RemoteComputed<string>)await Computed.Capture(() => client.GetWithCacheFallbackDelay("1"));
         c1.WhenSynchronized.IsCompleted.Should().BeTrue();
 
+        // act + assert: mid-call disconnect without a reconnect
         c1.Invalidate();
         _inboundCallDelayMs = 1000;
         var sw = Stopwatch.StartNew();
@@ -162,6 +179,7 @@ public class FusionRpcServeStaleTest(ITestOutputHelper @out) : SimpleFusionTestB
         var pendingCall = clientPeer.OutboundCalls.Single();
         pendingCall.ResultTask.IsCompleted.Should().BeFalse("the call must stay registered for the resend");
 
+        // act + assert: reconnected
         _inboundCallDelayMs = 0;
         await connection.Connect();
         await c2.WhenSynchronized.WaitAsync(Timeout);
@@ -173,6 +191,7 @@ public class FusionRpcServeStaleTest(ITestOutputHelper @out) : SimpleFusionTestB
     [Fact]
     public async Task NotConnectedAtCallTimeServesStaleAfterTimeoutTest()
     {
+        // arrange
         using var listener = new StaleValueListener();
         var operations = listener.Operations;
         await using var services = CreateServices();
@@ -180,9 +199,11 @@ public class FusionRpcServeStaleTest(ITestOutputHelper @out) : SimpleFusionTestB
         var client = services.RpcHub().GetClient<IServeStaleTester>();
         var server = services.GetRequiredService<ServeStaleTester>();
 
+        // act + assert: the synchronized value
         var c1 = (RemoteComputed<string>)await Computed.Capture(() => client.GetWithCacheFallbackDelay("1"));
         c1.WhenSynchronized.IsCompleted.Should().BeTrue();
 
+        // act + assert: disconnected at call time
         await connection.Disconnect();
         server.Set("1", "b"); // Changes while the client is offline
         c1.Invalidate();
@@ -193,6 +214,7 @@ public class FusionRpcServeStaleTest(ITestOutputHelper @out) : SimpleFusionTestB
         c2.WhenSynchronized.IsCompleted.Should().BeFalse();
         operations.Should().BeEquivalentTo("connection_check");
 
+        // act + assert: reconnected
         await connection.Connect();
         await c2.WhenSynchronized.WaitAsync(Timeout);
         c2.IsInvalidated().Should().BeTrue("the fresh value must displace the stale one");
@@ -206,6 +228,7 @@ public class FusionRpcServeStaleTest(ITestOutputHelper @out) : SimpleFusionTestB
     [Fact]
     public async Task ReconnectWithinTimeoutAtCallTimeYieldsFreshValueTest()
     {
+        // arrange
         using var listener = new StaleValueListener();
         var operations = listener.Operations;
         await using var services = CreateServices();
@@ -213,9 +236,11 @@ public class FusionRpcServeStaleTest(ITestOutputHelper @out) : SimpleFusionTestB
         var client = services.RpcHub().GetClient<IServeStaleTester>();
         var server = services.GetRequiredService<ServeStaleTester>();
 
+        // act + assert: the synchronized value
         var c1 = (RemoteComputed<string>)await Computed.Capture(() => client.GetWithCacheFallbackDelay("1"));
         c1.WhenSynchronized.IsCompleted.Should().BeTrue();
 
+        // act + assert: a reconnect within CacheFallbackDelay
         await connection.Disconnect();
         server.Set("1", "b");
         c1.Invalidate();
@@ -232,15 +257,18 @@ public class FusionRpcServeStaleTest(ITestOutputHelper @out) : SimpleFusionTestB
     [Fact]
     public async Task ParkedReconnectServesStaleImmediatelyTest()
     {
+        // arrange
         using var listener = new StaleValueListener();
         var operations = listener.Operations;
         await using var services = CreateServices();
         var connection = services.GetRequiredService<RpcTestClient>().GetConnection(x => !x.IsBackend);
         var client = services.RpcHub().GetClient<IServeStaleTester>();
 
+        // act + assert: the synchronized value
         var c1 = (RemoteComputed<string>)await Computed.Capture(() => client.GetWithCacheFallbackDelay("1"));
         c1.WhenSynchronized.IsCompleted.Should().BeTrue();
 
+        // act + assert: a parked reconnect
         _reconnectDelayer!.ParkDelay = TimeSpan.FromMinutes(1); // As if the OS reported "offline"
         await connection.Disconnect();
         c1.Invalidate();
@@ -252,6 +280,7 @@ public class FusionRpcServeStaleTest(ITestOutputHelper @out) : SimpleFusionTestB
         c2.WhenSynchronized.IsCompleted.Should().BeFalse();
         operations.Should().BeEquivalentTo("connection_check");
 
+        // act + assert: reconnected
         _reconnectDelayer.ParkDelay = null;
         _reconnectDelayer.CancelDelays();
         await connection.Connect();
@@ -262,12 +291,14 @@ public class FusionRpcServeStaleTest(ITestOutputHelper @out) : SimpleFusionTestB
     [Fact]
     public async Task ColdMissWithoutConnectTimeoutKeepsWaitingTest()
     {
+        // arrange
         using var listener = new StaleValueListener();
         var operations = listener.Operations;
         await using var services = CreateServices();
         var connection = services.GetRequiredService<RpcTestClient>().GetConnection(x => !x.IsBackend);
         var client = services.RpcHub().GetClient<IServeStaleTester>();
 
+        // act + assert: a cold miss
         await connection.Disconnect();
         var getTask = client.GetNoCache("1"); // Nothing to fall back to, ConnectTimeout = inf
         await Delay(1.5);
@@ -275,6 +306,7 @@ public class FusionRpcServeStaleTest(ITestOutputHelper @out) : SimpleFusionTestB
         await connection.Connect();
         (await getTask.WaitAsync(Timeout)).Should().Be("v-1");
 
+        // act + assert: mid-call disconnect
         // Same for a mid-call disconnect
         var c1 = (RemoteComputed<string>)Computed.GetExisting(() => client.GetNoCache("1"))!;
         c1.Invalidate();
@@ -285,6 +317,7 @@ public class FusionRpcServeStaleTest(ITestOutputHelper @out) : SimpleFusionTestB
         await Delay(1.5);
         updateTask.IsCompleted.Should().BeFalse();
 
+        // act + assert: reconnected
         _inboundCallDelayMs = 0;
         await connection.Connect();
         var c2 = (RemoteComputed<string>)await updateTask.WaitAsync(Timeout);
@@ -296,15 +329,18 @@ public class FusionRpcServeStaleTest(ITestOutputHelper @out) : SimpleFusionTestB
     [Fact]
     public async Task NoCacheFallsThroughToConnectTimeoutTest()
     {
+        // arrange
         using var listener = new StaleValueListener();
         var operations = listener.Operations;
         await using var services = CreateServices();
         var connection = services.GetRequiredService<RpcTestClient>().GetConnection(x => !x.IsBackend);
         var client = services.RpcHub().GetClient<IServeStaleTester>();
 
+        // act + assert: the synchronized value
         var c1 = (RemoteComputed<string>)await Computed.Capture(() => client.GetNoCacheWithBothTimeouts("1"));
         c1.Value.Should().Be("v-1");
 
+        // act + assert: mid-call disconnect
         // Mid-call disconnect on a method with both a CacheFallbackDelay (0.3s) and a ConnectTimeout (1s).
         // There is no cache entry, so the fallback handler declines and ConnectTimeout aborts the call.
         c1.Invalidate();
@@ -319,6 +355,7 @@ public class FusionRpcServeStaleTest(ITestOutputHelper @out) : SimpleFusionTestB
         c2.Error.Should().BeOfType<RpcTimeoutException>().Which.TimeoutKind.Should().Be(RpcTimeoutKind.Connect);
         operations.Should().BeEmpty("nothing was served");
 
+        // act + assert: reconnected
         _inboundCallDelayMs = 0;
         await connection.Connect();
         var c3 = (RemoteComputed<string>)await c2.Update();
@@ -329,11 +366,13 @@ public class FusionRpcServeStaleTest(ITestOutputHelper @out) : SimpleFusionTestB
     [Fact]
     public async Task ColdCacheMissMustSurfaceItsOwnErrorTest()
     {
+        // arrange
         await using var services = CreateServices();
         var connection = services.GetRequiredService<RpcTestClient>().GetConnection(x => !x.IsBackend);
         var client = services.RpcHub().GetClient<IServeStaleTester>();
         await connection.ClientPeer.WhenConnected(Timeout);
 
+        // act + assert: disconnected
         // Cache mode, but nothing cached for this key: the call is registered with a capture that
         // never gets a Call, because ConnectTimeout fails it before it is ever sent. Reading the
         // capture then has to cope with that instead of dereferencing the missing Call.
@@ -342,6 +381,7 @@ public class FusionRpcServeStaleTest(ITestOutputHelper @out) : SimpleFusionTestB
             () => client.GetWithConnectTimeout("cold").WaitAsync(Timeout));
         timeout.TimeoutKind.Should().Be(RpcTimeoutKind.Connect);
 
+        // act + assert: reconnected
         await connection.Connect();
         var c1 = (RemoteComputed<string>)await Computed.Capture(() => client.GetWithConnectTimeout("cold"));
         c1.Value.Should().Be("v-cold");
@@ -350,12 +390,14 @@ public class FusionRpcServeStaleTest(ITestOutputHelper @out) : SimpleFusionTestB
     [Fact]
     public async Task ColdMissFailsAfterConnectTimeoutTest()
     {
+        // arrange
         using var listener = new StaleValueListener();
         var operations = listener.Operations;
         await using var services = CreateServices();
         var connection = services.GetRequiredService<RpcTestClient>().GetConnection(x => !x.IsBackend);
         var client = services.RpcHub().GetClient<IServeStaleTester>();
 
+        // act + assert: a cold miss
         // Nothing to fall back to: the call fails like any other RPC call would
         await connection.Disconnect();
         var sw = Stopwatch.StartNew();
@@ -366,6 +408,7 @@ public class FusionRpcServeStaleTest(ITestOutputHelper @out) : SimpleFusionTestB
         var c1 = (RemoteComputed<string>)await Computed.Capture(() => client.GetNoCacheWithConnectTimeout("1"));
         c1.Value.Should().Be("v-1");
 
+        // act + assert: mid-call disconnect
         // Same for a mid-call disconnect: nothing to fall back to, so the in-flight call
         // is aborted once ConnectTimeout runs out, and the computed carries its error
         c1.Invalidate();
@@ -378,6 +421,7 @@ public class FusionRpcServeStaleTest(ITestOutputHelper @out) : SimpleFusionTestB
         sw.Elapsed.Should().BeGreaterThan(TimeSpan.FromSeconds(1.2), "ConnectTimeout must run out first");
         c2.Error.Should().BeOfType<RpcTimeoutException>().Which.TimeoutKind.Should().Be(RpcTimeoutKind.Connect);
 
+        // act + assert: reconnected
         _inboundCallDelayMs = 0;
         await connection.Connect();
         var c3 = (RemoteComputed<string>)await c2.Update();
@@ -421,12 +465,15 @@ public class FusionRpcServeStalePeerChangeTest(ITestOutputHelper @out) : SimpleF
     [Fact]
     public async Task NewPeerConfirmsStaleValueTest()
     {
+        // arrange
         await using var services = CreateServices();
         var (connection1, connection2) = CreateConnections(services);
         var client = services.RpcHub().GetClient<IServeStaleTester>();
 
+        // act
         var c2 = await ServeStale(client, connection1);
 
+        // assert
         // The new peer produces the same value, so the resent call gets "match"
         await SwitchTo(services, connection2);
         await c2.WhenSynchronized.WaitAsync(Timeout);
@@ -439,14 +486,17 @@ public class FusionRpcServeStalePeerChangeTest(ITestOutputHelper @out) : SimpleF
     [Fact]
     public async Task NewPeerDisplacesStaleValueTest()
     {
+        // arrange
         await using var services = CreateServices();
         var (connection1, connection2) = CreateConnections(services);
         var client = services.RpcHub().GetClient<IServeStaleTester>();
         var server = services.GetRequiredService<ServeStaleTester>();
 
+        // act
         var c2 = await ServeStale(client, connection1);
         server.Set("1", "b"); // Changes while the client is offline
 
+        // assert
         // The new peer produces a different value, so the resent call displaces the served one
         await SwitchTo(services, connection2);
         await c2.WhenSynchronized.WaitAsync(Timeout);
