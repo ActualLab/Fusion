@@ -229,18 +229,20 @@ internal static class Program
             var fw = framework.IsNullOrEmpty() ? "net11.0" : framework;
             var coreProject = FilePath.New("tests") & "ActualLab.Tests" & "ActualLab.Tests.csproj";
             var fusionProject = FilePath.New("tests") & "ActualLab.Fusion.Tests" & "ActualLab.Fusion.Tests.csproj";
+            var meshProject = FilePath.New("tests") & "ActualLab.Fusion.Mesh.Tests" & "ActualLab.Fusion.Mesh.Tests.csproj";
             var runsPath = artifactsPath & "tests" & "runs" & DateTime.Now.ToString("yyMMdd-HHmmss");
             CreateDir(runsPath, true);
             KillStaleTestHosts();
 
             // Building ActualLab.Fusion.Tests builds ActualLab.Tests too (it's a project reference)
-            var buildProject = scope is "core" or "rpc" ? coreProject : fusionProject;
-            await Cli.Wrap(dotnetExePath).WithArguments(args => args
-                    .Add("build").Add(buildProject)
-                    .AddOption("-c", conf)
-                    .AddOption("-f", fw)
-                ).ToConsole()
-                .ExecuteAsync(cancellationToken).ConfigureAwait(false);
+            var buildProjects = scope is "core" or "rpc" ? [coreProject] : new[] { fusionProject, meshProject };
+            foreach (var buildProject in buildProjects)
+                await Cli.Wrap(dotnetExePath).WithArguments(args => args
+                        .Add("build").Add(buildProject)
+                        .AddOption("-c", conf)
+                        .AddOption("-f", fw)
+                    ).ToConsole()
+                    .ExecuteAsync(cancellationToken).ConfigureAwait(false);
 
             var timingFilter = "Category=TimeSensitiveTests|Category=PerformanceTests";
             var phaseA = new List<TestGroup>();
@@ -248,8 +250,10 @@ internal static class Program
                 phaseA.Add(new("core", coreProject, "Category!=Rpc&Category!=TimeSensitiveTests&Category!=PerformanceTests"));
             if (scope is "rpc" or "all")
                 phaseA.Add(new("rpc", coreProject, "Category=Rpc&Category!=TimeSensitiveTests"));
-            if (scope is "fusion" or "all")
+            if (scope is "fusion" or "all") {
                 phaseA.Add(new("fusion", fusionProject, "Category!=TimeSensitiveTests"));
+                phaseA.Add(new("mesh", meshProject, "Category!=TimeSensitiveTests"));
+            }
 
             var phaseB = new List<TestGroup>();
             switch (scope) {
@@ -263,8 +267,10 @@ internal static class Program
                 phaseB.Add(new("rpc-ts", coreProject, "Category=TimeSensitiveTests&Category=Rpc"));
                 break;
             }
-            if (scope is "fusion" or "all")
+            if (scope is "fusion" or "all") {
                 phaseB.Add(new("fusion-ts", fusionProject, "Category=TimeSensitiveTests"));
+                phaseB.Add(new("mesh-ts", meshProject, "Category=TimeSensitiveTests"));
+            }
 
             var startedAt = Stopwatch.StartNew();
             Console.WriteLine($"Phase A - parallel runners: {string.Join(", ", phaseA.Select(g => g.Name))}");
