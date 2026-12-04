@@ -16,12 +16,12 @@ public sealed record RetryLogger(
             return;
 
         if (tryCount.HasValue)
-            Log.LogWarning(error,
+            Log.LogError(error,
                 // ReSharper disable once TemplateIsNotCompileTimeConstantProblem
                 "{Action} failed (#{FailedTryCount}/{TryCount}) - {Reason}",
                 Action, failedTryCount, tryCount.GetValueOrDefault(), reason);
         else
-            Log.LogWarning(error,
+            Log.LogError(error,
                 // ReSharper disable once TemplateIsNotCompileTimeConstantProblem
                 "{Action} failed (#{FailedTryCount}) - {Reason}",
                 Action, failedTryCount, reason);

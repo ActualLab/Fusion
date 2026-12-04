@@ -13,10 +13,10 @@ public class RpcHttpClient(IServiceProvider services) : RpcClient(services)
 {
     public RpcHttpClientOptions Options { get; } = services.GetRequiredService<RpcHttpClientOptions>();
 
-    // Every RPC connection holds its request open for as long as the connection lives, and
-    // SocketsHttpHandler can't carry two such requests over one HTTP/2 connection: the second one
-    // never receives its response headers. Sharing a single HttpClient would multiplex them onto
-    // one connection, so each connection gets its own - disposed together with it.
+    // Each connection gets its own HttpClient, disposed together with it. Connections sharing one
+    // HTTP/2 connection would share its flow-control window and Kestrel's output for it, so one
+    // response nobody drains could stall the others (see RpcHttpConnectionOwner). Disposing the
+    // client also closes its TCP connection, so a reconnect never reuses the old one.
     protected virtual HttpClient CreateHttpClient()
         => Options.HttpClientFactory.Invoke(Services);
 

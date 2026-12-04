@@ -13,9 +13,10 @@ public class SymbolModelBinder : IModelBinder
             throw new ArgumentNullException(nameof(bindingContext));
 
         try {
-            var sValue = bindingContext.ValueProvider.GetValue(bindingContext.ModelName).FirstValue ?? "";
-            var result = new Symbol(sValue);
-            bindingContext.Result = ModelBindingResult.Success(result);
+            var sValue = bindingContext.ValueProvider.GetValue(bindingContext.ModelName).FirstValue;
+            bindingContext.Result = sValue is null
+                ? ModelBindingResult.Failed()
+                : ModelBindingResult.Success(new Symbol(sValue));
         }
         catch (Exception) {
             bindingContext.Result = ModelBindingResult.Failed();

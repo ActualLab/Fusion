@@ -24,15 +24,18 @@ public sealed class ComponentInfo
     [UnconditionalSuppressMessage("Trimming", "IL2067", Justification = "We assume Blazor components' code is fully preserved")]
     public static ComponentInfo Get(
         [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.All)] Type componentType)
-        => ComponentInfoCache.GetOrAdd(componentType, static t => new ComponentInfo(t));
+    {
+        // Validated before GetOrAdd: a throwing factory would leave its entry in the static cache
+        if (!typeof(IComponent).IsAssignableFrom(componentType))
+            throw Errors.MustImplement<IComponent>(componentType, nameof(componentType));
+
+        return ComponentInfoCache.GetOrAdd(componentType, static t => new ComponentInfo(t));
+    }
 
     [UnconditionalSuppressMessage("Trimming", "IL2026", Justification = "We assume Blazor components' code is fully preserved")]
     private ComponentInfo(
         [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.All)] Type type)
     {
-        if (!typeof(IComponent).IsAssignableFrom(type))
-            throw Errors.MustImplement<IComponent>(type, nameof(type));
-
         DebugLog?.LogDebug("[+] ComponentInfo({Type})", type.GetName());
 
         ComponentInfo? parentComponentInfo = null;

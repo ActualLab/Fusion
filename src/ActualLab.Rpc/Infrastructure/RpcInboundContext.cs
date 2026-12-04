@@ -67,9 +67,10 @@ public sealed class RpcInboundContext
         // this method understands.
         var isDowngrade = MethodDef.CallType.Id != message.CallTypeId;
         if (isDowngrade && !MethodDef.CallType.DowngradeValidator.Invoke(message.CallTypeId)) {
+            var expectedCallTypeId = MethodDef.CallType.Id;
             MethodDef = Peer.Hub.SystemCallSender.NotFoundMethodDef;
             var (service, method) = message.MethodRef.GetServiceAndMethodName();
-            Call = new RpcInboundInvalidCallTypeCall<Unit>(this, MethodDef.CallType.Id, message.CallTypeId) {
+            Call = new RpcInboundInvalidCallTypeCall<Unit>(this, expectedCallTypeId, message.CallTypeId) {
                 // This prevents argument deserialization
                 Arguments = ArgumentList.New(service, method)
             };

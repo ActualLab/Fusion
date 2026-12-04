@@ -180,7 +180,7 @@ public static class AsyncChainExt
     public static AsyncChain RetryForever(this AsyncChain asyncChain, RetryDelaySeq retryDelays, ILogger? log = null)
         => asyncChain.RetryForever(retryDelays, null, log);
     public static AsyncChain RetryForever(this AsyncChain asyncChain, RetryDelaySeq retryDelays, MomentClock? clock, ILogger? log = null)
-        => new($"{asyncChain.Name}.RetryForever({retryDelays}", async cancellationToken => {
+        => new($"{asyncChain.Name}.RetryForever({retryDelays})", async cancellationToken => {
             clock ??= MomentClockSet.Default.CpuClock;
             var tryIndex = 0;
             while (true) {
@@ -210,7 +210,7 @@ public static class AsyncChainExt
     public static AsyncChain Retry(this AsyncChain asyncChain, RetryDelaySeq retryDelays, int? tryCount, MomentClock? clock, ILogger? log = null)
     {
         if (tryCount is not { } vTryCount)
-            return asyncChain.RetryForever(retryDelays, log);
+            return asyncChain.RetryForever(retryDelays, clock, log);
 
         return new($"{asyncChain.Name}.Retry({retryDelays}, {tryCount})",
             async cancellationToken => {

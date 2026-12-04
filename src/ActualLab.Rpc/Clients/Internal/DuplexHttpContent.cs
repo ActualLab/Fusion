@@ -20,15 +20,36 @@ public sealed class DuplexHttpContent : HttpContent
     public void Complete()
         => _whenCompleted.TrySetResult();
 
-    protected override async Task SerializeToStreamAsync(Stream stream, TransportContext? context)
-    {
-        _whenStreamReady.TrySetResult(stream);
-        await _whenCompleted.Task.ConfigureAwait(false);
-    }
+    protected override Task SerializeToStreamAsync(Stream stream, TransportContext? context)
+        => SerializeToStream(stream, CancellationToken.None);
+
+#if NET5_0_OR_GREATER
+    protected override Task SerializeToStreamAsync(
+        Stream stream, TransportContext? context, CancellationToken cancellationToken)
+        => SerializeToStream(stream, cancellationToken);
+#endif
 
     protected override bool TryComputeLength(out long length)
     {
         length = -1;
         return false;
+    }
+
+    // Private methods
+
+    private async Task SerializeToStream(Stream stream, CancellationToken cancellationToken)
+    {
+        try {
+            // SocketsHttpHandler doesn't flush HTTP/2 request headers when the request has content,
+            // so without this flush they may never leave the client until the body is written
+            await stream.FlushAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception e) {
+            // The response may still arrive, and whoever awaits WhenStreamReady then must not hang
+            _whenStreamReady.TrySetException(e);
+            throw;
+        }
+        _whenStreamReady.TrySetResult(stream);
+        await _whenCompleted.Task.ConfigureAwait(false);
     }
 }
