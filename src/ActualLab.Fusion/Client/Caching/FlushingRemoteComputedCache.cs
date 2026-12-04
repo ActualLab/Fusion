@@ -30,6 +30,7 @@ public abstract class FlushingRemoteComputedCache : RemoteComputedCache
     protected Task? FlushTask;
     protected Task FlushingTask = Task.CompletedTask;
     protected CancellationTokenSource FlushCts = new();
+    private long _swapCount;
 
     public new Options Settings { get; }
 
@@ -59,7 +60,7 @@ public abstract class FlushingRemoteComputedCache : RemoteComputedCache
         DefaultLog?.Log(Settings.LogLevel, "[+] {Key} = {Entry}", key, value);
         lock (Lock) {
             FlushQueue[key] = value;
-            FlushTask ??= DelayedFlush(null, FlushCts.Token);
+            _ = ScheduleFlush(null, FlushCts.Token);
         }
     }
 
@@ -68,7 +69,7 @@ public abstract class FlushingRemoteComputedCache : RemoteComputedCache
         DefaultLog?.Log(Settings.LogLevel, "[-] {Key}", key);
         lock (Lock) {
             FlushQueue[key] = null;
-            FlushTask ??= DelayedFlush(null, FlushCts.Token);
+            _ = ScheduleFlush(null, FlushCts.Token);
         }
     }
 
@@ -77,8 +78,7 @@ public abstract class FlushingRemoteComputedCache : RemoteComputedCache
         lock (Lock) {
             FlushCts.CancelAndDisposeSilently();
             FlushCts = new CancellationTokenSource();
-            var flushTask = FlushTask ??= DelayedFlush(TimeSpan.Zero, CancellationToken.None);
-            return flushTask;
+            return ScheduleFlush(TimeSpan.Zero, CancellationToken.None);
         }
     }
 
@@ -130,6 +130,7 @@ public abstract class FlushingRemoteComputedCache : RemoteComputedCache
 #endif
                 }
             }
+            _swapCount++;
             var flushingQueue = FlushingQueue = FlushQueue;
             selectedFlushingTask = FlushingTask = flushingQueue.Count == 0
                 ? Task.CompletedTask
@@ -144,6 +145,34 @@ public abstract class FlushingRemoteComputedCache : RemoteComputedCache
             Monitor.Exit(Lock);
 #endif
         }
-        await selectedFlushingTask.ConfigureAwait(false);
+        try {
+            await selectedFlushingTask.ConfigureAwait(false);
+        }
+        finally {
+            // The flushed entries are in the store now (or lost, if Flush failed), so Get must stop
+            // serving them from FlushingQueue: the store may drop them later, e.g. on Clear.
+            // A newer flush may have replaced FlushingQueue already, and then it owns it.
+            lock (Lock) {
+                if (ReferenceEquals(FlushingTask, selectedFlushingTask) && FlushingQueue.Count != 0)
+                    FlushingQueue = new();
+            }
+        }
+    }
+
+    // Private methods
+
+    // Must be called under Lock
+    private Task ScheduleFlush(TimeSpan? flushDelay, CancellationToken cancellationToken)
+    {
+        if (FlushTask is { } flushTask)
+            return flushTask;
+
+        var swapCount = _swapCount;
+        flushTask = DelayedFlush(flushDelay, cancellationToken);
+        // DelayedFlush may complete its swap synchronously (no delay, idle flush), and then it has already
+        // reset FlushTask: storing its task there would block every later flush.
+        if (_swapCount == swapCount)
+            FlushTask = flushTask;
+        return flushTask;
     }
 }

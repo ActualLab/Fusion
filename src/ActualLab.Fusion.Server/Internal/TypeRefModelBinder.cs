@@ -13,9 +13,10 @@ public class TypeRefModelBinder : IModelBinder
             throw new ArgumentNullException(nameof(bindingContext));
 
         try {
-            var sValue = bindingContext.ValueProvider.GetValue(bindingContext.ModelName).FirstValue ?? "";
-            var result = new TypeRef(sValue);
-            bindingContext.Result = ModelBindingResult.Success(result);
+            var sValue = bindingContext.ValueProvider.GetValue(bindingContext.ModelName).FirstValue;
+            bindingContext.Result = sValue is null
+                ? ModelBindingResult.Failed()
+                : ModelBindingResult.Success(new TypeRef(sValue));
         }
         catch (Exception) {
             bindingContext.Result = ModelBindingResult.Failed();

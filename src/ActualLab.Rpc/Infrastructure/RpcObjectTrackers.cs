@@ -209,6 +209,9 @@ public sealed class RpcSharedObjectTracker : RpcObjectTracker, IEnumerable<IRpcS
 {
     private long _lastId;
     private long _lastKeepAliveAt; // Moment
+    // Survives reconnects: otherwise a peer reconnecting more often than ObjectReleasePeriod is never checked.
+    // Only Maintain uses it, and RpcPeer starts a new Maintain only after the previous one ends.
+    private Moment _nextCheckAt;
     private readonly ConcurrentDictionary<long, IRpcSharedObject> _objects = new(HardwareInfo.ProcessorCountPo2, 17);
 
     public override int Count => _objects.Count;
@@ -249,11 +252,24 @@ public sealed class RpcSharedObjectTracker : RpcObjectTracker, IEnumerable<IRpcS
 
     public async Task Maintain(RpcPeerConnectionState connectionState, CancellationToken cancellationToken)
     {
-        LastKeepAliveAt = Moment.CpuNow;
+        var connectedAt = Moment.CpuNow;
+        var period = Limits.ObjectReleasePeriod;
+        LastKeepAliveAt = connectedAt;
+        if (_nextCheckAt == default)
+            _nextCheckAt = connectedAt + period;
         try {
             while (!cancellationToken.IsCancellationRequested) {
-                await Task.Delay(Limits.ObjectReleasePeriod, cancellationToken).ConfigureAwait(false);
-                var keepAliveDelay = Moment.CpuNow - LastKeepAliveAt;
+                var delay = _nextCheckAt - Moment.CpuNow;
+                if (delay > TimeSpan.Zero)
+                    await Task.Delay(delay, cancellationToken).ConfigureAwait(false);
+                var now = Moment.CpuNow;
+                _nextCheckAt = now + period;
+                // Right after an outage, our outbound calls still hold the backlog queued during it, and the remote
+                // peer hasn't re-acked the streams it reconnects to, so a connection younger than the period counts
+                // only what the remote peer controls and releases nothing. A peer that always reconnects within
+                // the period thus never gets its stale objects released: ObjectCountLimit bounds them.
+                var isMature = now - connectedAt >= period;
+                var keepAliveDelay = now - LastKeepAliveAt;
                 if (keepAliveDelay > Limits.KeepAliveTimeout) {
                     // Disconnect drops the error, so without this the cut looks like a graceful close in the log
                     Peer.Log.LogWarning(
@@ -265,7 +281,7 @@ public sealed class RpcSharedObjectTracker : RpcObjectTracker, IEnumerable<IRpcS
                     return;
                 }
 
-                if (GetCountLimitError() is { } countLimitError) {
+                if (GetCountLimitError(isMature) is { } countLimitError) {
                     // Reset first: it's what frees the trackers even if the same client reconnects
                     // (an unchanged peer never hits the RpcPeer.Reset call in OnRun). Reset also aborts
                     // in-flight inbound calls. The Disconnect that follows cancels the reader token,
@@ -275,10 +291,12 @@ public sealed class RpcSharedObjectTracker : RpcObjectTracker, IEnumerable<IRpcS
                     return;
                 }
 
-                var minLastKeepAliveAt = Moment.CpuNow - Limits.ObjectReleaseTimeout;
-                foreach (var (_, obj) in _objects)
-                    if (obj.LastKeepAliveAt < minLastKeepAliveAt && Unregister(obj))
-                        TryDispose(obj);
+                if (isMature) {
+                    var minLastKeepAliveAt = now - Limits.ObjectReleaseTimeout;
+                    foreach (var (_, obj) in _objects)
+                        if (obj.LastKeepAliveAt < minLastKeepAliveAt && Unregister(obj))
+                            TryDispose(obj);
+                }
             }
         }
         catch {
@@ -327,14 +345,16 @@ public sealed class RpcSharedObjectTracker : RpcObjectTracker, IEnumerable<IRpcS
 
     // Private methods
 
-    private RpcResourceLimitExceededException? GetCountLimitError()
+    // mustCountOwnItems = false counts only what the remote peer controls: inbound calls and shared objects
+    private RpcResourceLimitExceededException? GetCountLimitError(bool mustCountOwnItems)
     {
         var peer = Peer;
         var callCountLimit = Limits.CallCountLimit;
         if (callCountLimit != int.MaxValue) {
             var inboundCallCount = peer.InboundCalls.Count;
             var outboundCallCount = peer.OutboundCalls.Count;
-            if ((long)inboundCallCount + outboundCallCount > callCountLimit) {
+            var callCount = mustCountOwnItems ? (long)inboundCallCount + outboundCallCount : inboundCallCount;
+            if (callCount > callCountLimit) {
                 RpcInstruments.RegisterResourceLimitBreach("call");
                 peer.Log.LogWarning(
                     "'{Route}': call count limit is exceeded, resetting the peer: "
@@ -349,7 +369,8 @@ public sealed class RpcSharedObjectTracker : RpcObjectTracker, IEnumerable<IRpcS
         if (objectCountLimit != int.MaxValue) {
             var sharedObjectCount = Count;
             var remoteObjectCount = peer.RemoteObjects.Count;
-            if ((long)sharedObjectCount + remoteObjectCount > objectCountLimit) {
+            var objectCount = mustCountOwnItems ? (long)sharedObjectCount + remoteObjectCount : sharedObjectCount;
+            if (objectCount > objectCountLimit) {
                 RpcInstruments.RegisterResourceLimitBreach("object");
                 peer.Log.LogWarning(
                     "'{Route}': object count limit is exceeded, resetting the peer: "

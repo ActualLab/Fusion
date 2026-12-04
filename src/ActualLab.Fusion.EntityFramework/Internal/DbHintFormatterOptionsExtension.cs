@@ -16,7 +16,7 @@ public class DbHintFormatterOptionsExtension(Type dbHintFormatterType) : IDbCont
     public void ApplyServices(IServiceCollection services)
     {
         var hintFormatter = (IDbHintFormatter)DbHintFormatterType.CreateInstance();
-        services.AddSingleton(typeof(IDbHintFormatter), DbHintFormatterType);
+        services.AddSingleton(hintFormatter);
         hintFormatter.Configure(services);
     }
 

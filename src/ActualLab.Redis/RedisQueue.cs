@@ -1,4 +1,5 @@
 using StackExchange.Redis;
+using Errors = ActualLab.Internal.Errors;
 
 namespace ActualLab.Redis;
 
@@ -54,6 +55,11 @@ public sealed class RedisQueue : IAsyncDisposable
         await EnqueueSub.Subscribe().ConfigureAwait(false);
         var nextMessageTask = EnqueueSub.NextMessage();
         while (true) {
+            // WaitResultAsync below reports cancellation as a result, and Database.Get may complete synchronously
+            cancellationToken.ThrowIfCancellationRequested();
+            // A disposed EnqueueSub hands out cancelled message tasks, so the loop would spin w/o this check
+            if (EnqueueSub.StopToken.IsCancellationRequested)
+                throw Errors.AlreadyDisposed(GetType());
             var database = await RedisDb.Database.Get(cancellationToken).ConfigureAwait(false);
             var redisValue = await database.ListRightPopAsync(Key).ConfigureAwait(false);
             if (!redisValue.IsNullOrEmpty)
@@ -128,6 +134,11 @@ public sealed class RedisQueue<T> : IAsyncDisposable
         await EnqueueSub.Subscribe().ConfigureAwait(false);
         var nextMessageTask = EnqueueSub.NextMessage();
         while (true) {
+            // WaitResultAsync below reports cancellation as a result, and Database.Get may complete synchronously
+            cancellationToken.ThrowIfCancellationRequested();
+            // A disposed EnqueueSub hands out cancelled message tasks, so the loop would spin w/o this check
+            if (EnqueueSub.StopToken.IsCancellationRequested)
+                throw Errors.AlreadyDisposed(GetType());
             var database = await RedisDb.Database.Get(cancellationToken).ConfigureAwait(false);
             var value = await database.ListRightPopAsync(Key).ConfigureAwait(false);
             if (!value.IsNullOrEmpty)

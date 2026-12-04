@@ -94,6 +94,7 @@ public static class ExecutionContextExt
         Func<Task> taskFactory)
     {
         var oldTask = _task;
+        var oldTaskFactory = _taskFactory0;
         try {
             _taskFactory0 = taskFactory;
             ExecutionContext.Run(executionContext, static _ => _task = _taskFactory0.Invoke(), state: null);
@@ -101,6 +102,9 @@ public static class ExecutionContextExt
         }
         finally {
             _task = oldTask;
+            // Restored rather than kept: a later Start reuses the slot, and the outermost call
+            // must leave null here, or the thread keeps the factory's target alive
+            _taskFactory0 = oldTaskFactory;
         }
     }
 
@@ -110,6 +114,7 @@ public static class ExecutionContextExt
         object? state = null)
     {
         var oldTask = _task;
+        var oldTaskFactory = _taskFactory1;
         try {
             _taskFactory1 = taskFactory;
             ExecutionContext.Run(executionContext, static state => _task = _taskFactory1.Invoke(state), state);
@@ -117,6 +122,7 @@ public static class ExecutionContextExt
         }
         finally {
             _task = oldTask;
+            _taskFactory1 = oldTaskFactory;
         }
     }
 
@@ -125,6 +131,7 @@ public static class ExecutionContextExt
         Func<Task<T>> taskFactory)
     {
         var oldTask = _task;
+        var oldTaskFactory = _taskFactory0;
         try {
             _taskFactory0 = taskFactory;
             ExecutionContext.Run(executionContext, static _ => _task = _taskFactory0.Invoke(), state: null);
@@ -132,6 +139,7 @@ public static class ExecutionContextExt
         }
         finally {
             _task = oldTask;
+            _taskFactory0 = oldTaskFactory;
         }
     }
 
@@ -141,6 +149,7 @@ public static class ExecutionContextExt
         object? state = null)
     {
         var oldTask = _task;
+        var oldTaskFactory = _taskFactory1;
         try {
             _taskFactory1 = taskFactory;
             ExecutionContext.Run(executionContext, static state => _task = _taskFactory1.Invoke(state), state);
@@ -148,6 +157,7 @@ public static class ExecutionContextExt
         }
         finally {
             _task = oldTask;
+            _taskFactory1 = oldTaskFactory;
         }
     }
 }

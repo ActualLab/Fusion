@@ -35,11 +35,11 @@ public class ParameterComparerProvider
         if (comparerType is null)
             return DefaultParameterComparer.Instance;
 
-        return Cache.GetOrAdd(comparerType, static comparerType1 => {
-            if (!typeof(ParameterComparer).IsAssignableFrom(comparerType1))
-                throw Errors.MustBeAssignableTo<ParameterComparer>(comparerType1, nameof(comparerType));
-            return (ParameterComparer)comparerType1.CreateInstance();
-        });
+        // Validated before GetOrAdd: a throwing factory would leave its entry in the static cache
+        if (!typeof(ParameterComparer).IsAssignableFrom(comparerType))
+            throw Errors.MustBeAssignableTo<ParameterComparer>(comparerType, nameof(comparerType));
+
+        return Cache.GetOrAdd(comparerType, static comparerType1 => (ParameterComparer)comparerType1.CreateInstance());
     }
 
     [RequiresUnreferencedCode(UnreferencedCode.Reflection)]
