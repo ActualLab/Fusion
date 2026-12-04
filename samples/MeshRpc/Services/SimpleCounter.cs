@@ -1,5 +1,6 @@
 using System.Runtime.Serialization;
 using ActualLab.Rpc;
+using ActualLab.Fusion.Mesh;
 using MessagePack;
 using static Samples.MeshRpc.HostFactorySettings;
 
@@ -16,10 +17,10 @@ public interface ISimpleCounter : IRpcService
 // ReSharper disable once InconsistentNaming
 public sealed partial record SimpleCounter_Increment(
     [property: DataMember(Order = 0)] int Key
-) : ICommand<CounterWithOrigin>, IHasShardRef
+) : ICommand<CounterWithOrigin>, IHasShardKey
 {
     [IgnoreDataMember]
-    public ShardRef ShardRef => ShardRef.New(Key);
+    public int ShardKey => Key;
 }
 
 public class SimpleCounter(Host ownHost) : ISimpleCounter

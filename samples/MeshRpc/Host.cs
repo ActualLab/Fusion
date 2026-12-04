@@ -1,9 +1,9 @@
 using ActualLab.Fusion.Client.Caching;
+using ActualLab.Fusion.Mesh;
 using ActualLab.Fusion.Rpc;
 using ActualLab.Fusion.Server;
 using ActualLab.Fusion.Server.Rpc;
 using ActualLab.Rpc;
-using ActualLab.Rpc.Clients;
 using ActualLab.Rpc.Server;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.Hosting;
@@ -15,12 +15,17 @@ namespace Samples.MeshRpc;
 
 public sealed class Host : WorkerBase
 {
+    // CacheFallbackDelay: rerouting should always beat it, so a served cached value means rerouting
+    // was too slow - which is what TestRunner's staleness check is there to catch. The framework
+    // default is zero, i.e. serve the cached value the moment the peer drops.
+    private static readonly RpcCallTimeouts OutboundCallTimeouts = new(double.PositiveInfinity, 60) {
+        CacheFallbackDelay = TimeSpan.FromSeconds(1),
+    };
     private static readonly IRemoteComputedCache SharedRemoteComputedCache;
     private static int _lastId;
 
     public string Id { get; }
-    public HostRef Ref { get; }
-    public int Hash { get; }
+    public MeshNode Node { get; }
     public int PortSlot { get; }
     public RpcServiceMode ServiceMode { get; }
     public bool UseRemoteComputedCache { get; }
@@ -54,38 +59,30 @@ public sealed class Host : WorkerBase
         if (portSlot >= 0)
             id = $"{id}:{portSlot}";
         Id = id;
-        Ref = new HostRef(Id);
-        Hash = Random.Shared.Next();
         PortSlot = portSlot;
         Url = GetUrl(portSlot);
+        Node = ServiceMode == RpcServiceMode.Distributed
+            ? new MeshNode(Id, Url, MeshSettings.CounterRole)
+            : new MeshNode(Id, Url);
 
         var builder = WebApplication.CreateBuilder();
         builder.Logging.ClearProviders().AddDebug();
 
         var services = builder.Services;
 
-        // Fusion & RPC setup
+        // Fusion, RPC & mesh setup. Mesh refs are backend refs, so the backend RPC endpoint is exposed.
         var fusion = services.AddFusion();
-        fusion.AddWebServer();
-        services.AddSingleton<RpcHelpers>();
-        fusion.Rpc.AddWebSocketClient(c => {
-            var rpcHelpers = c.GetRequiredService<RpcHelpers>();
-            return RpcWebSocketClientOptions.Default with {
-                HostUrlResolver = rpcHelpers.HostUrlResolver,
-            };
-        });
-        services.AddSingleton<RpcOutboundCallOptions>(c => {
-            var rpcHelpers = c.GetRequiredService<RpcHelpers>();
-            return RpcOutboundCallOptions.Default with {
-                RouterFactory = rpcHelpers.RouterFactory,
-                TimeoutsProvider = rpcHelpers.TimeoutsProvider,
-            };
-        });
-        services.AddSingleton<RpcPeerOptions>(c => {
-            var rpcHelpers = c.GetRequiredService<RpcHelpers>();
-            return RpcPeerOptions.Default with {
-                ConnectionKindDetector = rpcHelpers.ConnectionKindDetector,
-            };
+        fusion.AddWebServer(exposeBackend: true);
+        fusion.AddMesh(Node, _ => ServiceMode == RpcServiceMode.Distributed
+            ? MeshOptions.Default with { DefaultShardScheme = MeshRegistry.CounterShards }
+            : MeshOptions.Default
+                .WithService<ISimpleCounter>(MeshRegistry.CounterShards)
+                .WithService<IFusionCounter>(MeshRegistry.CounterShards));
+        services.AddSingleton<MeshMembership>(_ => new SharedMeshMembership(Node));
+        fusion.AddMeshWebSocketClient();
+        services.AddSingleton(_ => RpcOutboundCallOptions.Default with {
+            RouterFactory = MeshRouter.RouterFactory,
+            TimeoutsProvider = static _ => OutboundCallTimeouts,
         });
         if (UseRemoteComputedCache)
             services.AddSingleton(SharedRemoteComputedCache);
@@ -133,7 +130,7 @@ public sealed class Host : WorkerBase
                 $"{this} failed: {e.GetType().Name}({e.Message}), {e.StackTrace}".PastelBg(ConsoleColor.DarkRed));
         }
         finally {
-            MeshState.Unregister(this);
+            MeshRegistry.Unregister(this);
         }
     }
 }

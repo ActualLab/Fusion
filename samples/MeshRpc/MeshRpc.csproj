@@ -9,6 +9,7 @@
   <!-- Fusion packages -->
   <ItemGroup>
     <ProjectReference Include="..\..\src\ActualLab.Fusion.Server\ActualLab.Fusion.Server.csproj" />
+    <ProjectReference Include="..\..\src\ActualLab.Fusion.Mesh\ActualLab.Fusion.Mesh.csproj" />
   </ItemGroup>
 
   <!-- Other packages -->

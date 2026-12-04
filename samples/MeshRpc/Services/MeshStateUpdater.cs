@@ -17,12 +17,12 @@ public class MeshStateUpdater(IServiceProvider services) : WorkerBase
             if (cancellationToken.IsCancellationRequested)
                 return;
 
-            MeshState.Register(ownHost);
+            MeshRegistry.Register(ownHost);
             await TaskExt.NeverEnding(applicationLifetime.ApplicationStopping).SilentAwait(false);
         }
         finally {
             // Console.WriteLine($"{ownHost}: unregistering...".Pastel(ConsoleColor.Yellow));
-            MeshState.Unregister(ownHost);
+            MeshRegistry.Unregister(ownHost);
         }
     }
 }

@@ -37,10 +37,9 @@ async Task AddHosts(CancellationToken cancellationToken = default)
     var clientHost = new Host(-1);
     clientHost.Start();
 
-    var meshState = MeshState.State;
     try {
         while (true) {
-            var hostCount = meshState.Value.Hosts.Length;
+            var hostCount = MeshRegistry.Hosts.Count;
             var addProbability = (MaxHostCount - hostCount) / (MaxHostCount - MinHostCount);
             if (Random.Shared.NextDouble() <= addProbability)
                 AddHost();
@@ -51,21 +50,21 @@ async Task AddHosts(CancellationToken cancellationToken = default)
     finally {
         await clientHost.DisposeAsync().ConfigureAwait(false);
         while (true) {
-            var hostCount = meshState.Value.Hosts.Length;
-            if (hostCount == 0)
+            var hosts = MeshRegistry.Hosts;
+            if (hosts.Count == 0)
                 break;
 
-            Console.WriteLine($"Stopping hosts (remaining: {hostCount})");
-            var host = meshState.Value.Hosts[0];
+            Console.WriteLine($"Stopping hosts (remaining: {hosts.Count})");
+            var host = hosts.First();
             await host.DisposeAsync().ConfigureAwait(false);
-            await meshState.Computed.When(x => !x.HostById.ContainsKey(host.Id)).ConfigureAwait(false);
+            await MeshRegistry.State.Computed.When(x => x[host.Node.Id] is null).ConfigureAwait(false);
         }
     }
 }
 
 static void AddHost()
 {
-    var hosts = MeshState.State.Value.Hosts;
+    var hosts = MeshRegistry.Hosts;
     var freePortSlots = Enumerable.Range(0, (int)MaxHostCount).Except(hosts.Select(h => h.PortSlot)).ToList();
     if (freePortSlots.Count <= 0)
         return;

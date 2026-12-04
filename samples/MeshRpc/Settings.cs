@@ -5,6 +5,7 @@ namespace Samples.MeshRpc;
 public static class MeshSettings
 {
     public const int ShardCount = 12;
+    public const string CounterRole = "counter";
 }
 
 public static class HostFactorySettings

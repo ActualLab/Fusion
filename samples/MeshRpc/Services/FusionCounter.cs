@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Runtime.Serialization;
 using ActualLab.Fusion.Operations.Internal;
+using ActualLab.Fusion.Mesh;
 using MessagePack;
 using static Samples.MeshRpc.HostFactorySettings;
 
@@ -18,10 +19,10 @@ public interface IFusionCounter : IComputeService
 // ReSharper disable once InconsistentNaming
 public sealed partial record FusionCounter_Increment(
     [property: DataMember(Order = 0)] int Key
-) : ICommand<CounterWithOrigin>, IHasShardRef
+) : ICommand<CounterWithOrigin>, IHasShardKey
 {
     [IgnoreDataMember]
-    public ShardRef ShardRef => ShardRef.New(Key);
+    public int ShardKey => Key;
 }
 
 public class FusionCounter(Host ownHost) : IFusionCounter
