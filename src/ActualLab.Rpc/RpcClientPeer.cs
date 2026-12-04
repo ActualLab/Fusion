@@ -109,6 +109,8 @@ public class RpcClientPeer : RpcPeer
                 if (winner == whenConnected)
                     return await whenConnected.ConfigureAwait(false);
 
+                // The next iteration waits on a new task, and this one fails with a terminal error, if any
+                _ = whenConnected.SuppressExceptions();
                 await whenReconnectsAtChanged.ConfigureAwait(false);
             }
         }
