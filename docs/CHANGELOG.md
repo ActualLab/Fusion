@@ -11,6 +11,21 @@ It isn't included into the NuGet package version.
 To track updates in real time, see ["Fusion/🎉Releases" on Voxt.ai](https://voxt.ai/chat/s-1KCdcYy9z2-uJVPKZsbEo).
 
 
+## 16.2.14+705eeb246 | npm: 16.2.14
+
+Release date: 2026-12-04
+
+A small hardening release. The npm packages are the same as 16.2.11 except for the version.
+
+### Changed
+- `MessagePackByteSerializer` throws `ArgumentException` when its options carry a `MessageProcessor`, e.g.
+  MessagePack's LZ4 compression: it reads values one at a time via `MessagePackReader`, which rejects
+  one, so such options used to write bytes it couldn't read back. Compress at the transport level
+  instead, e.g. with RPC's compressed wire formats.
+
+### Tests
+- The serialization golden files cover keyed MessagePack (`msgpack6k` / `msgpack6ck`).
+
 ## 16.2.11+48a00e303 | npm: 16.2.11
 
 Release date: 2026-12-04
