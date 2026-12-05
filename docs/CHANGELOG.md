@@ -11,6 +11,35 @@ It isn't included into the NuGet package version.
 To track updates in real time, see ["Fusion/🎉Releases" on Voxt.ai](https://voxt.ai/chat/s-1KCdcYy9z2-uJVPKZsbEo).
 
 
+## 16.2.23+9940aaecd | npm: 16.2.23
+
+Release date: 2026-12-05
+
+More NativeAOT coverage: these gaps were found while bringing up ActualChat's Android client on NativeAOT.
+The npm packages are the same as 16.2.19 except for the version.
+
+### Breaking Changes
+- A proxy's generated `KeepCode()` is no longer a `[ModuleInitializer]`. Each assembly now gets a single
+  `ActualLabProxyRoots` module initializer that calls `KeepCode()` of every non-generic proxy under one
+  `CodeKeeper.AlwaysFalse` check. This affects you only if you called `KeepCode()` yourself.
+
+### Added
+- A generic proxy's `KeepCode()` is a public static method of the generic proxy class, so an app can root
+  the closed types it uses, e.g. `if (CodeKeeper.AlwaysFalse) ActualLabProxies.IFooProxy<Bar>.KeepCode();`.
+
+### Fixed
+- Serialization roots now cover the type arguments of generic method calls (explicit, inferred and method
+  groups), e.g. `Kvas.Get<ChatId[]>(...)` or `StateFactory.NewKvasStored<Box<bool>>(...)`: no signature or
+  data member names these types, so their formatters failed with `TypeLoadException` under NativeAOT.
+  Calls in `.razor` `@code` blocks aren't seen: source generators don't see the Razor generator's output.
+- `RpcStream<T>` with a value-type `T` works under NativeAOT: the roots now include `T[]`, which its
+  batches are sent as.
+- Value-type `ComputedState<T>` and `ComputedStateComponent<T>` work under NativeAOT: the generic factories
+  they close with `MakeGenericType` are now kept.
+- `UICommander.Run`/`Start(ICommand)` with a command returning a value type (e.g. `Unit`) no longer throws
+  `NotSupportedException` under NativeAOT.
+
+
 ## 16.2.19+3e0263467 | npm: 16.2.19
 
 Release date: 2026-12-04
