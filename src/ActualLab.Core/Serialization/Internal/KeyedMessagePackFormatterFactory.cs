@@ -12,7 +12,9 @@ public sealed class KeyedMessagePackFormatterFactory : MessagePackFormatterFacto
     public static readonly KeyedMessagePackFormatterFactory Instance = new();
 
     // Set it before the first serialization: the resolvers cache every formatter they get
+    // Mapped types keep their own formatters here too, so StringKey's map layout doesn't claim them
     public static IEnumerable<MessagePackFormatterFactory> Factories { get; set; } = [
+        PrecompiledMessagePackFormatterFactory.Instance,
         StringKeyMessagePackFormatterFactory.Instance,
         DefaultMessagePackFormatterFactory.Instance,
     ];

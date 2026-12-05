@@ -7,8 +7,13 @@ namespace ActualLab.Tests.Generators;
 
 public class SerializationRootsGeneratorTest
 {
+    // The generated factory's NET9_0_OR_GREATER branch creates the formatters, so it must compile here too
     private static readonly CSharpParseOptions ParseOptions = new CSharpParseOptions(LanguageVersion.Preview)
-        .WithPreprocessorSymbols(SerializationRootsGenerator.EnableSymbol);
+        .WithPreprocessorSymbols(
+            SerializationRootsGenerator.EnableSymbol, "NET8_0_OR_GREATER", "NET9_0_OR_GREATER");
+    private const string Constraints
+        = "where TWriteBuffer : struct, SerializerFoundation.IWriteBuffer "
+        + "where TReadBuffer : struct, SerializerFoundation.IReadBuffer";
     private static readonly MetadataReference[] MetadataReferences = GetMetadataReferences();
 
     [Fact]
@@ -76,6 +81,214 @@ public class SerializationRootsGeneratorTest
         // so only its declaration with [MessagePackSerializable] makes MessagePack serve it under NativeAOT
         result.Diagnostics.Where(d => d.Id == "ALG0005").Select(d => d.GetMessage())
             .Should().ContainSingle().Which.Should().Contain("Demo.Page<long>");
+    }
+
+    [Fact]
+    public void DeclaredGenericFormattersShouldBeCreatedAndPrecompiled()
+    {
+        // arrange
+        var compilation = CreateCompilation($$"""
+            using System.Threading.Tasks;
+            using ActualLab;
+            using ActualLab.Serialization;
+            using ActualLab.Time;
+            using MessagePack;
+
+            [assembly: MessagePackGenericFormatter(typeof(Demo.Change<>), typeof(Demo.ChangeFormatter<,,>))]
+            [assembly: MessagePackGenericFormatter(typeof(Demo.Change<>), typeof(Demo.ChangeFormatter<,,>))]
+            [assembly: MessagePackGenericFormatter(typeof(Demo.Keyword<>), typeof(Demo.@class.@event<,,>))]
+            [assembly: MessagePackGenericFormatter(typeof(Demo.Pair<,>), typeof(Demo.Formatters.PairFormatter<,,,>))]
+            [assembly: MessagePackGenericFormatter(typeof(Demo.Global<>), typeof(GlobalFormatter<,,>))]
+            [assembly: MessagePackGenericFormatter(typeof(Demo.Bad<>), typeof(Demo.BadFormatter<,>))]
+            [assembly: MessagePackGenericFormatter(typeof(Demo.Closed<int>), typeof(Demo.ClosedFormatter<,,>))]
+            [assembly: MessagePackGenericFormatter(typeof(Demo.NotFormatted<>), typeof(Demo.NotAFormatter<,,>))]
+            [assembly: MessagePackGenericFormatter(typeof(Demo.Conflict<>), typeof(Demo.ConflictFormatter1<,,>))]
+            [assembly: MessagePackGenericFormatter(typeof(Demo.Conflict<>), typeof(Demo.ConflictFormatter2<,,>))]
+            [assembly: MessagePackGenericFormatter(typeof(Option<>), typeof(Demo.ForeignFormatter<,,>))]
+
+            public class GlobalFormatter<TWriteBuffer, TReadBuffer, T>
+                : Demo.FormatterBase<TWriteBuffer, TReadBuffer, Demo.Global<T>> {{Constraints}} { }
+
+            namespace Demo
+            {
+                public interface IService
+                {
+                    Task<Change<int>> Get(Change<Moment> change, Pair<string, long> pair, Global<int> global);
+                    Task<Keyword<int>> GetKeyword();
+                    Task<Bad<int>> GetBad(Closed<int> closed, NotFormatted<int> notFormatted, Conflict<int> conflict);
+                    Task<Option<long>> GetOption();
+                }
+
+                [MessagePackObject]
+                public class Change<T>
+                {
+                    [Key(0)] public T Value { get; set; } = default!;
+                }
+
+                public class Pair<T1, T2> { }
+                public class Keyword<T> { }
+                public class Global<T> { }
+                public class Bad<T> { }
+                public class Closed<T> { }
+                public class NotFormatted<T> { }
+                public class Conflict<T> { }
+
+                public abstract class FormatterBase<TWriteBuffer, TReadBuffer, TValue>
+                    : IMessagePackFormatter<TWriteBuffer, TReadBuffer, TValue> {{Constraints}}
+                {
+                    public void Initialize(MessagePackFormatterResolver resolver) { }
+                    public void Serialize(ref TWriteBuffer buffer, ref SerializeState state, TValue value) { }
+                    public void Deserialize(ref TReadBuffer buffer, ref DeserializeState state, ref TValue value) { }
+                }
+
+                public class ChangeFormatter<TWriteBuffer, TReadBuffer, T>
+                    : FormatterBase<TWriteBuffer, TReadBuffer, Change<T>> {{Constraints}} { }
+                public static class Formatters
+                {
+                    public class PairFormatter<TWriteBuffer, TReadBuffer, T1, T2>
+                        : FormatterBase<TWriteBuffer, TReadBuffer, Pair<T1, T2>> {{Constraints}} { }
+                }
+                public static class @class
+                {
+                    public class @event<TWriteBuffer, TReadBuffer, T>
+                        : FormatterBase<TWriteBuffer, TReadBuffer, Keyword<T>> {{Constraints}} { }
+                }
+                public class BadFormatter<TWriteBuffer, TReadBuffer> { }
+                public class ClosedFormatter<TWriteBuffer, TReadBuffer, T>
+                    : FormatterBase<TWriteBuffer, TReadBuffer, Closed<T>> {{Constraints}} { }
+                public class NotAFormatter<TWriteBuffer, TReadBuffer, T> { }
+                public class ConflictFormatter1<TWriteBuffer, TReadBuffer, T>
+                    : FormatterBase<TWriteBuffer, TReadBuffer, Conflict<T>> {{Constraints}} { }
+                public class ConflictFormatter2<TWriteBuffer, TReadBuffer, T>
+                    : FormatterBase<TWriteBuffer, TReadBuffer, Conflict<T>> {{Constraints}} { }
+                public class ForeignFormatter<TWriteBuffer, TReadBuffer, T>
+                    : FormatterBase<TWriteBuffer, TReadBuffer, Option<T>> {{Constraints}} { }
+            }
+            """);
+
+        // act
+        var (outputCompilation, result) = Run(compilation);
+
+        // assert
+        AssertNoErrors(outputCompilation, result);
+        var code = GetGeneratedCode(result);
+        // Unlike MessagePack's own formatters, a declared one serves primitive type arguments too
+        code.Should().Contain("new global::Demo.ChangeFormatter<TWriteBuffer, TReadBuffer, int>();");
+        code.Should().Contain(
+            "new global::Demo.ChangeFormatter<TWriteBuffer, TReadBuffer, global::ActualLab.Time.Moment>();");
+        code.Should().Contain("new global::Demo.Formatters.PairFormatter<TWriteBuffer, TReadBuffer, string, long>();");
+        code.Should().Contain("new global::GlobalFormatter<TWriteBuffer, TReadBuffer, int>();");
+        code.Should().Contain("new global::Demo.@class.@event<TWriteBuffer, TReadBuffer, int>();");
+        code.Should().Contain("global::ActualLab.Serialization.PrecompiledMessagePackFormatterFactory"
+            + ".Register<global::Demo.Change<global::System.Int32>>(Instance);");
+        // ActualLab's own types and MessagePack's collections are only harvested: an explicit closed
+        // registration of them must keep its precedence
+        code.Should().Contain(
+            "factory.RegisterHarvested<global::ActualLab.Option<global::System.Int64>>(Instance);");
+        code.Should().NotContain("PrecompiledMessagePackFormatterFactory.Register<global::ActualLab.Option");
+        code.Should().NotContain("ForeignFormatter");
+        foreach (var name in new[] { "BadFormatter", "ClosedFormatter", "NotAFormatter", "ConflictFormatter" })
+            code.Should().NotContain(name);
+        result.Diagnostics.Should().NotContain(d => d.Id == "ALG0005");
+        var errors = result.Diagnostics.Where(d => d.Id == "ALG0006").Select(d => d.GetMessage()).ToList();
+        errors.Should().HaveCount(5);
+        errors.Should().ContainSingle(m => m.Contains("Demo.Bad<>") && m.Contains("TWriteBuffer, TReadBuffer"));
+        errors.Should().ContainSingle(m => m.Contains("Demo.Closed<int>") && m.Contains("generic type definitions"));
+        errors.Should().ContainSingle(m => m.Contains("Demo.NotFormatted<>") && m.Contains("must implement"));
+        errors.Should().ContainSingle(m => m.Contains("Demo.Conflict<T>") && m.Contains("different formatter"));
+        errors.Should().ContainSingle(m => m.Contains("ActualLab.Option<>") && m.Contains("assembly declaring"));
+        result.Diagnostics.Where(d => d.Id == "ALG0006")
+            .Should().OnlyContain(d => d.Location.IsInSource, "they point at the attribute");
+    }
+
+    [Fact]
+    public void GenericFormattersDeclaredInReferencedAssemblyShouldBeCreated()
+    {
+        // arrange
+        var library = CreateCompilation($$"""
+            using ActualLab.Serialization;
+            using MessagePack;
+
+            [assembly: MessagePackGenericFormatter(typeof(Lib.Maybe<>), typeof(Lib.MaybeFormatter<,,>))]
+            [assembly: MessagePackGenericFormatter(typeof(Lib.Hidden<>), typeof(Lib.HiddenFormatter<,,>))]
+
+            namespace Lib;
+
+            public class Maybe<T> { }
+            public class Hidden<T> { }
+
+            public class MaybeFormatter<TWriteBuffer, TReadBuffer, T>
+                : IMessagePackFormatter<TWriteBuffer, TReadBuffer, Maybe<T>> {{Constraints}}
+            {
+                public void Initialize(MessagePackFormatterResolver resolver) { }
+                public void Serialize(ref TWriteBuffer buffer, ref SerializeState state, Maybe<T> value) { }
+                public void Deserialize(ref TReadBuffer buffer, ref DeserializeState state, ref Maybe<T> value) { }
+            }
+
+            internal class HiddenFormatter<TWriteBuffer, TReadBuffer, T>
+                : IMessagePackFormatter<TWriteBuffer, TReadBuffer, Hidden<T>> {{Constraints}}
+            {
+                public void Initialize(MessagePackFormatterResolver resolver) { }
+                public void Serialize(ref TWriteBuffer buffer, ref SerializeState state, Hidden<T> value) { }
+                public void Deserialize(ref TReadBuffer buffer, ref DeserializeState state, ref Hidden<T> value) { }
+            }
+            """);
+        using var stream = new MemoryStream();
+        library.Emit(stream).Success.Should().BeTrue();
+        var compilation = CreateCompilation("""
+            using System.Threading.Tasks;
+            using Lib;
+
+            namespace Demo;
+
+            public interface IService
+            {
+                Task<Maybe<string>> Get(Hidden<int> hidden);
+            }
+            """).AddReferences(MetadataReference.CreateFromImage(stream.ToArray()));
+
+        // act
+        var (outputCompilation, result) = Run(compilation);
+
+        // assert
+        AssertNoErrors(outputCompilation, result);
+        var code = GetGeneratedCode(result);
+        code.Should().Contain("new global::Lib.MaybeFormatter<TWriteBuffer, TReadBuffer, string>();");
+        code.Should().NotContain("HiddenFormatter");
+        // Only the assembly declaring an invalid mapping reports it
+        result.Diagnostics.Should().NotContain(d => d.Id == "ALG0006");
+    }
+
+    [Fact]
+    public void RpcStreamShouldBeServedByItsFormatter()
+    {
+        // arrange
+        var compilation = CreateCompilation("""
+            using System.Threading.Tasks;
+            using ActualLab.Rpc;
+
+            namespace Demo;
+
+            public interface IService : IRpcService
+            {
+                Task<RpcStream<int>> GetStream(RpcStream<byte[]> input);
+            }
+            """);
+
+        // act
+        var (outputCompilation, result) = Run(compilation);
+
+        // assert
+        AssertNoErrors(outputCompilation, result);
+        var code = GetGeneratedCode(result);
+        code.Should().Contain(
+            "new global::ActualLab.Rpc.Serialization.Internal.RpcStreamMessagePackFormatter<"
+            + "TWriteBuffer, TReadBuffer, int>();");
+        code.Should().Contain(
+            "factory.RegisterHarvested<global::ActualLab.Rpc.RpcStream<global::System.Byte[]>>(Instance);");
+        code.Should().Contain("global::ActualLab.Serialization.PrecompiledMessagePackFormatterFactory"
+            + ".Register<global::ActualLab.Rpc.RpcStream<global::System.Byte[]>>(Instance);");
+        result.Diagnostics.Should().NotContain(d => d.Id == "ALG0005" || d.Id == "ALG0006");
     }
 
     [Fact]
@@ -518,7 +731,7 @@ public class SerializationRootsGeneratorTest
 
             // A factory with converters for value and reference type arguments
             [JsonConverter(typeof(WrapperConverter))]
-            public class Wrapper<T>;
+            public class Wrapper<T> { }
 
             public class WrapperConverter : JsonConverterFactory
             {

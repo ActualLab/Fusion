@@ -17,7 +17,10 @@ public sealed class DefaultMessagePackFormatterFactory : MessagePackFormatterFac
     public static readonly DefaultMessagePackFormatterFactory Instance = new();
 
     // Set it before the first serialization: the resolvers cache every formatter they get
-    public static IEnumerable<MessagePackFormatterFactory> Factories { get; set; } = [GetMessagePackDefault()];
+    public static IEnumerable<MessagePackFormatterFactory> Factories { get; set; } = [
+        PrecompiledMessagePackFormatterFactory.Instance,
+        GetMessagePackDefault(),
+    ];
 
     private DefaultMessagePackFormatterFactory()
     { }

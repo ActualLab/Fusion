@@ -4,6 +4,7 @@ using ActualLab.Rpc.Infrastructure;
 using ActualLab.Rpc.Serialization.Internal;
 using ActualLab.Rpc.Trimming;
 using ActualLab.Trimming;
+using MessagePack;
 
 namespace ActualLab.Rpc.Internal;
 
@@ -39,4 +40,10 @@ internal static class RpcModuleInitializer
 #endif
     internal static void Touch()
     { }
+
+    // See DefaultMessagePackFormatterFactory.RegisterFormatters
+    [ModuleInitializer]
+    internal static void RegisterMessagePackFormatters()
+        => SourceGeneratedFormatterFactory.Instance.RegisterOpenGeneric(
+            typeof(RpcStream<>), typeof(RpcStreamMessagePackFormatter<,,>));
 }

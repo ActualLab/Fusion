@@ -67,6 +67,13 @@ public static class DiagnosticsHelpers
         category: nameof(SerializationRootsGenerator),
         DiagnosticSeverity.Warning,
         isEnabledByDefault: true);
+    private static readonly DiagnosticDescriptor InvalidMessagePackGenericFormatterDescriptor = new(
+        id: "ALG0006",
+        title: "Invalid [MessagePackGenericFormatter] mapping",
+        messageFormat: "[MessagePackGenericFormatter] maps '{0}' to '{1}', which is ignored: {2}",
+        category: nameof(SerializationRootsGenerator),
+        DiagnosticSeverity.Warning,
+        isEnabledByDefault: true);
 
     // Diagnostics
 
@@ -116,6 +123,15 @@ public static class DiagnosticsHelpers
             type.OriginalDefinition.Locations.FirstOrDefault(l => l.IsInSource) ?? Location.None,
             type.ToDisplayString(),
             type.OriginalDefinition.ContainingAssembly.Name);
+
+    public static Diagnostic InvalidMessagePackGenericFormatter(
+        AttributeData attribute, ITypeSymbol? type, ITypeSymbol? formatterType, string reason)
+        => Diagnostic.Create(
+            InvalidMessagePackGenericFormatterDescriptor,
+            attribute.ApplicationSyntaxReference?.GetSyntax().GetLocation() ?? Location.None,
+            type?.ToDisplayString() ?? "null",
+            formatterType?.ToDisplayString() ?? "null",
+            reason);
 
     public static Diagnostic UncoveredRpcJsonType(ITypeSymbol type, IMethodSymbol method)
         => Diagnostic.Create(

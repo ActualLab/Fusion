@@ -306,9 +306,42 @@ internal sealed class ActualLabMessagePackFormatterFactory : MessagePackFormatte
 
 Since every formatter is created with `new`, the AOT compiler sees each closed generic type at compile
 time. `RegisterHarvested` never replaces a formatter registered for the same type, e.g. by another
-assembly. Under the JIT the factory changes nothing but the moment the formatters get created: without
-it, MessagePack closes the open generic formatters ActualLab registers on first use. For System.Text.Json, `ActualLabSerializationRoots`
-roots the converters the `[JsonConverter]` factories of generic types create.
+assembly or a surrogate, so an explicit registration keeps its precedence. Under the JIT the factory
+changes nothing but the moment the formatters get created: without it, MessagePack closes the open
+generic formatters ActualLab registers on first use. Roots take effect once their assembly is loaded:
+on a miss, MessagePack runs the module initializers of the type and its type arguments only.
+For System.Text.Json, `ActualLabSerializationRoots` roots the converters the `[JsonConverter]`
+factories of generic types create.
+
+#### Your own generic types
+
+A generic type of yours with a custom formatter gets the same treatment once the assembly declaring
+the type maps it:
+
+```cs
+[assembly: MessagePackGenericFormatter(typeof(Change<>), typeof(ChangeMessagePackFormatter<,,>))]
+```
+
+The formatter must be a public, non-abstract class with a public parameterless constructor, generic
+over `TWriteBuffer`, `TReadBuffer` and the type's own type arguments, implementing
+`IMessagePackFormatter<TWriteBuffer, TReadBuffer, Change<T>>`. Warning `ALG0006` reports a mapping
+that isn't, one declared outside the type's assembly, and conflicting ones.
+
+Mapped types are served by `PrecompiledMessagePackFormatterFactory`, which comes first in
+`DefaultMessagePackFormatterFactory.Factories` and `KeyedMessagePackFormatterFactory.Factories`; put it
+first in a chain of your own too. It serves them ahead of everything else, including the formatter
+MessagePack's source generator registers for a generic `[MessagePackObject]` type, so a mapped type
+keeps its formatter's wire layout in every process:
+
+- the roots register the uses they find, and the formatters are created with `new`;
+- under the JIT, a use no roots registered is served by closing the formatter with `MakeGenericType`;
+- where that fails, it throws `MessagePackSerializationException` rather than letting another
+  formatter write a different layout. `PrecompiledMessagePackFormatterFactory.AotInstance` never
+  closes formatters at run time: build a chain on it in a test to see what NativeAOT will lack.
+
+An app that serves ActualLab's generic types from a factory of its own, e.g. by closing their
+formatters with `MakeGenericType`, can put MessagePack's `SourceGeneratedFormatterFactory.AotInstance`
+ahead of it: it serves every harvested and explicitly registered closed type without closing anything.
 
 What isn't covered:
 

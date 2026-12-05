@@ -122,7 +122,8 @@ public abstract class RpcStream : IRpcObject
 /// <summary>
 /// Typed RPC stream that supports serialization, remote enumeration, and batched delivery of items.
 /// </summary>
-[DataContract, MessagePackObject(true)]
+// Its MessagePack formatter is RpcStreamMessagePackFormatter, see RpcModuleInitializer
+[DataContract]
 [JsonConverter(typeof(RpcStreamJsonConverter))]
 public sealed partial class RpcStream<T> : RpcStream, IAsyncEnumerable<T>
 {

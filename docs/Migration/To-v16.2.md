@@ -72,8 +72,15 @@ Also:
   (`DefaultAot` doesn't close generic formatters, see [Step 3](#step-3-nativeaot)).
 - **Your own generic `[MessagePackObject]` types with a custom formatter**: don't register that formatter
   with `RegisterOpenGeneric`. The source generator registers its own formatter for such a type, and that
-  one wins, so the wire layout silently changes. Serve them from your own `MessagePackFormatterFactory`,
-  placed before `DefaultMessagePackFormatterFactory` in your chain.
+  one wins, so the wire layout silently changes. Map them in the assembly declaring them with
+  `[assembly: MessagePackGenericFormatter(typeof(Change<>), typeof(ChangeMessagePackFormatter<,,>))]`:
+  `PrecompiledMessagePackFormatterFactory` then serves them ahead of the generated formatter, and
+  `ACTUALLAB_SERIALIZATION_ROOTS` in the assemblies that use them makes that work under NativeAOT
+  (see [Your own generic types](../PartAOT.md#your-own-generic-types)).
+- **`RpcStream<T>`** lost `[MessagePackObject(true)]`: `RpcStreamMessagePackFormatter` serves it now,
+  so the serialization roots cover it under NativeAOT. Its wire format doesn't change. A use no roots
+  registered is closed with `MakeGenericType`, and where that fails (NativeAOT) it throws
+  `MessagePackSerializationException` instead of being written in another layout.
 - **An exception your formatter throws** reaches the caller as is: MessagePack v4 doesn't wrap it in
   `MessagePackSerializationException`, as v3 did. Wrap it yourself where callers catch that type.
 - **`ApiList<T>`, `ApiSet<T>` and `ApiMap<TKey, TValue>`** lost `[MessagePackObject]`: with it,
