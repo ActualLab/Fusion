@@ -252,10 +252,48 @@ code for both.
 
 ## Source Generator
 
-The `ActualLab.Generators` proxy source generator emits `KeepCode()` methods as `[ModuleInitializer]`s
-in each generated proxy. These call `ProxyCodeKeeper.KeepProxy<TBase, TProxy>()`,
-`ProxyCodeKeeper.KeepAsyncMethod<TResult, T0, ...>()`, etc. inside `if (CodeKeeper.AlwaysFalse) { ... }`
-blocks. This ensures ILC traces through the entire extension chain and preserves all required types.
+The `ActualLab.Generators` proxy source generator emits a static `KeepCode()` method in each generated
+proxy. It calls `ProxyCodeKeeper.KeepProxy<TBase, TProxy>()`, `ProxyCodeKeeper.KeepAsyncMethod<TResult, T0, ...>()`,
+etc., which makes ILC trace through the entire extension chain and preserve all required types.
+Each assembly also gets a single `ActualLabProxyRoots` module initializer that calls `KeepCode()` of every
+non-generic proxy inside one `if (CodeKeeper.AlwaysFalse) { ... }` block:
+
+```cs
+internal static class ActualLabProxyRoots
+{
+    [ModuleInitializer]
+    internal static void Initialize()
+    {
+        if (!CodeKeeper.AlwaysFalse)
+            return;
+
+        global::MyApp.ActualLabProxies.ICartServiceProxy.KeepCode();
+        global::MyApp.ActualLabProxies.IOrderServiceProxy.KeepCode();
+    }
+}
+```
+
+### Generic Proxies
+
+A generic proxy's `KeepCode()` is a method of the generic proxy class, so the generator can't call it:
+only a closed type, like `IRepository<User>`, has code to keep, and the generator doesn't look for the
+closed types an app uses. Call it yourself for each closed type the app resolves, e.g. from your own
+module initializer:
+
+```cs
+internal static class AppRoots
+{
+    [ModuleInitializer]
+    internal static void Initialize()
+    {
+        if (!CodeKeeper.AlwaysFalse)
+            return;
+
+        MyApp.ActualLabProxies.IRepositoryProxy<User>.KeepCode();
+        MyApp.ActualLabProxies.IRepositoryProxy<Order>.KeepCode();
+    }
+}
+```
 
 **Important**: The source generator requires types to be in a namespace. Types declared at the top level
 (without a namespace) will be silently skipped.
@@ -274,7 +312,12 @@ also emit, once per assembly, the code that covers every closed generic type the
 - in the signatures of its non-private methods, which include RPC service methods;
 - in the data members of its serializable types (`[DataContract]` or `[MessagePackObject]`),
   and of the serializable types those reference;
-- in the public members of the types its `JsonSerializerContext`s list.
+- in the public members of the types its `JsonSerializerContext`s list;
+- in the type arguments of the generic methods its code calls, explicit or inferred, e.g.
+  `Kvas.Get<ChatId[]>(...)` or `StateFactory.NewKvasStored<Box<bool>>(...)`. Calls in `.razor`
+  `@code` blocks aren't covered: source generators don't see the Razor generator's output.
+
+For each `RpcStream<T>` among these, `T[]` is covered too: the stream sends its items in `T[]` batches.
 
 For MessagePack, it's `ActualLabMessagePackFormatterFactory`: a formatter factory that creates the
 formatters of these types with plain constructor calls, registered in MessagePack's
