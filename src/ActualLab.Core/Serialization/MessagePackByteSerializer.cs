@@ -127,6 +127,14 @@ public class MessagePackByteSerializer : IByteSerializer
 
     public MessagePackByteSerializer(MessagePackSerializerOptions options)
     {
+        // Values are read one at a time via MessagePackReader, which rejects a MessageProcessor,
+        // so writing through one would produce bytes this serializer can't read back
+        if (options.MessageProcessor is not null)
+            throw new ArgumentException(
+                "MessagePack options with a MessageProcessor (e.g. MessagePack's LZ4 compression) aren't supported: "
+                + "compress at the transport level instead, e.g. with RPC's compressed wire formats.",
+                nameof(options));
+
         Options = options;
         Root = this;
     }

@@ -87,6 +87,19 @@ public class MessagePackSerializationTest(ITestOutputHelper @out) : TestBase(@ou
         Test(new Session("01234567890"), "\"01234567890\"");
     }
 
+    [Fact]
+    public void OptionsWithMessageProcessorShouldBeRejected()
+    {
+        // arrange
+        var options = MessagePackByteSerializer.DefaultOptions with { MessageProcessor = FramingProcessor.Instance };
+
+        // act
+        var act = () => new MessagePackByteSerializer(options);
+
+        // assert
+        act.Should().Throw<ArgumentException>().WithParameterName("options");
+    }
+
     private void Test<T>(T value, string expectedJson)
     {
         var s = new MessagePackByteSerializer(MessagePackByteSerializer.DefaultOptions);
