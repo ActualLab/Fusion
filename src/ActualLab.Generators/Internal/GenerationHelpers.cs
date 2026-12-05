@@ -31,8 +31,6 @@ public static class GenerationHelpers
 
     // System types
     public static readonly IdentifierNameSyntax UnitTypeName = IdentifierName($"{SystemReactiveGns}.Unit");
-    public static readonly IdentifierNameSyntax ModuleInitializerAttributeName
-        = IdentifierName($"{SystemRuntimeCompilerServicesGns}.ModuleInitializer");
 
     // Types
     public static readonly IdentifierNameSyntax ProxyInterfaceTypeName = IdentifierName($"{InterceptionGns}.IProxy");

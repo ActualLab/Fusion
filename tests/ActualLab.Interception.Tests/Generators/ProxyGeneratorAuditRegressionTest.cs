@@ -99,7 +99,8 @@ public class ProxyGeneratorAuditRegressionTest
 
         generatorDiagnostics.Where(d => d.Severity == DiagnosticSeverity.Error).Should().BeEmpty();
         GetErrors(outputCompilation).Should().BeEmpty();
-        var generatedSource = runResult.Results.Single().GeneratedSources.Single().SyntaxTree.GetRoot();
+        var generatedSource = runResult.Results.Single().GeneratedSources
+            .Single(x => x.HintName != ProxyGenerator.RootsHintName).SyntaxTree.GetRoot();
         var generatedMethods = generatedSource.DescendantNodes().OfType<MethodDeclarationSyntax>().ToArray();
         generatedMethods.Count(m => m.Identifier.ValueText == "Run").Should().Be(1);
         generatedMethods.Count(m => m.Identifier.ValueText == "Select").Should().Be(2);

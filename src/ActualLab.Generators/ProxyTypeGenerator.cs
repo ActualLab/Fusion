@@ -76,6 +76,8 @@ public class ProxyTypeGenerator
     private List<StatementSyntax> KeepCodeMethodStatements { get; } = new();
 
     public string GeneratedCode { get; } = "";
+    // E.g. "global::Demo.ActualLabProxies.ServiceProxy.KeepCode"; null for a proxy in a generic context
+    public string? KeepCodeMethodRef { get; }
 
     public ProxyTypeGenerator(SourceProductionContext context, SemanticModel semanticModel, TypeDeclarationSyntax typeDef)
     {
@@ -138,7 +140,7 @@ public class ProxyTypeGenerator
         }
         AddProxyMethods(proxyMethods);
         AddProxyInterfaceImplementation(); // Must be the last one
-        AddModuleInitializer();
+        AddKeepCodeMethod();
 
         ProxyDef = ProxyDef
             .WithMembers(List(
@@ -162,6 +164,11 @@ public class ProxyTypeGenerator
             proxyMember = CreateProxyContainer(containingType, proxyMember);
         var proxyNamespaceDef = FileScopedNamespaceDeclaration(proxyNamespaceRef)
             .AddMembers(proxyMember);
+        if (!IsInGenericContext) {
+            var typeNames = GetContainingTypesAndSelf(TypeSymbol).Skip(1).Select(t => t.Name).Reverse()
+                .Append(ProxyTypeName);
+            KeepCodeMethodRef = $"global::{proxyNamespaceRef}.{string.Join(".", typeNames)}.{KeepCodeMethodName}";
+        }
 
         // Building Compilation unit
         var syntaxRoot = SemanticModel.SyntaxTree.GetRoot();
@@ -425,30 +432,16 @@ public class ProxyTypeGenerator
                     methodsArrayExpression)));
     }
 
-    private void AddModuleInitializer()
+    // Not a module initializer: ProxyGenerator's one calls it for every non-generic proxy of the assembly,
+    // and a generic proxy's can only be called for a closed type, e.g. by the app's trimming roots
+    private void AddKeepCodeMethod()
     {
-        // if (CodeKeeper.AlwaysFalse) { ...keepCodeStatements... }
-        var ifAlwaysFalseBlock = IfStatement(
-            MemberAccessExpression(
-                SyntaxKind.SimpleMemberAccessExpression,
-                CodeKeeperTypeName,
-                AlwaysFalseFieldName),
-            Block(KeepCodeMethodStatements));
-
         var method = MethodDeclaration(
                 PredefinedType(Token(SyntaxKind.VoidKeyword)),
-                Identifier(KeepCodeMethodName.Identifier.Text));
-        if (!IsInGenericContext)
-            method = method.WithAttributeLists(
-                SingletonList(
-                    AttributeList(
-                        SingletonSeparatedList(
-                            Attribute(ModuleInitializerAttributeName)))
-                    .SuppressForForNet472()));
-        method = method
+                Identifier(KeepCodeMethodName.Identifier.Text))
             .WithModifiers(
                 TokenList(Token(SyntaxKind.PublicKeyword), Token(SyntaxKind.StaticKeyword)))
-            .WithBody(Block(ifAlwaysFalseBlock));
+            .WithBody(Block(KeepCodeMethodStatements));
         Methods.Add(method);
     }
 

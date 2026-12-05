@@ -77,8 +77,7 @@ public class ProxyGeneratorTest
 
         // assert
         AssertNoErrors(outputCompilation, result);
-        result.Results.Single().GeneratedSources.Should().HaveCount(4);
-        result.Results.Single().GeneratedSources
+        GetProxySources(result)
             .Select(x => x.HintName)
             .Should().BeEquivalentTo(
                 "Demo.IArityProxyProxy.g.cs",
@@ -124,9 +123,9 @@ public class ProxyGeneratorTest
         // assert
         AssertNoErrors(nestedOutput, nestedResult);
         AssertNoErrors(namespaceOutput, namespaceResult);
-        nestedResult.Results.Single().GeneratedSources.Single().HintName
+        GetProxySources(nestedResult).Single().HintName
             .Should().Be("Demo.Container+INestedProxyProxy.g.cs");
-        namespaceResult.Results.Single().GeneratedSources.Single().HintName
+        GetProxySources(namespaceResult).Single().HintName
             .Should().Be("Demo.Container.INestedProxyProxy.g.cs");
     }
 
@@ -171,6 +170,61 @@ public class ProxyGeneratorTest
         outputCompilation
             .GetSymbolsWithName("INonGenericProxy", SymbolFilter.Type)
             .Should().ContainSingle();
+    }
+
+    [Fact]
+    public void KeepCodeOfNonGenericProxiesShouldBeCalledFromSingleModuleInitializer()
+    {
+        // arrange
+        var compilation = CreateCompilation("""
+            using System.Threading.Tasks;
+            using ActualLab.Interception;
+            using ActualLab.Trimming;
+
+            namespace Demo;
+
+            public interface IPlain : IRequiresAsyncProxy
+            {
+                Task Run();
+            }
+
+            public static class Container
+            {
+                public interface INested : IRequiresAsyncProxy
+                {
+                    Task Run();
+                }
+            }
+
+            public interface IGeneric<T> : IRequiresAsyncProxy
+            {
+                Task<T> Run();
+            }
+
+            public static class AppRoots
+            {
+                public static void Keep()
+                {
+                    if (CodeKeeper.AlwaysFalse)
+                        ActualLabProxies.IGenericProxy<int>.KeepCode();
+                }
+            }
+            """);
+
+        // act
+        var (_, outputCompilation, result) = Run(compilation);
+
+        // assert
+        AssertNoErrors(outputCompilation, result);
+        var rootsCode = GetRootsCode(result);
+        rootsCode.Should().Contain("[global::System.Runtime.CompilerServices.ModuleInitializer]");
+        rootsCode.Should().Contain("if (!global::ActualLab.Trimming.CodeKeeper.AlwaysFalse)");
+        rootsCode.Should().Contain("global::Demo.ActualLabProxies.IPlainProxy.KeepCode();");
+        rootsCode.Should().Contain("global::Demo.ActualLabProxies.Container.INestedProxy.KeepCode();");
+        rootsCode.Should().NotContain("IGenericProxy");
+        GetProxySources(result)
+            .Select(x => x.SourceText.ToString())
+            .Should().AllSatisfy(x => x.Should().NotContain("ModuleInitializer"));
     }
 
     [Fact]
@@ -281,7 +335,15 @@ public class ProxyGeneratorTest
     }
 
     private static string GetGeneratedCode(GeneratorDriverRunResult result)
-        => result.Results.Single().GeneratedSources.Single().SourceText.ToString();
+        => GetProxySources(result).Single().SourceText.ToString();
+
+    private static IEnumerable<GeneratedSourceResult> GetProxySources(GeneratorDriverRunResult result)
+        => result.Results.Single().GeneratedSources.Where(x => x.HintName != ProxyGenerator.RootsHintName);
+
+    private static string GetRootsCode(GeneratorDriverRunResult result)
+        => result.Results.Single().GeneratedSources
+            .Single(x => x.HintName == ProxyGenerator.RootsHintName)
+            .SourceText.ToString();
 
     private static void AssertNoErrors(Compilation compilation, GeneratorDriverRunResult result)
     {
