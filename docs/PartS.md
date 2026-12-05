@@ -352,10 +352,10 @@ If you use MemoryPack, annotate your types with its attributes as well &ndash; s
 
 ### MessagePack Formatters
 
-MessagePack for C# v4 has no IL emit. A type with `[MessagePackObject]` and `[Key(n)]` members gets a
-formatter from MessagePack's source generator, which is about 2x faster than a v3 formatter. A type
-with only `[DataContract]` goes through MessagePack's reflection tier, which is much slower, so give
-your RPC contracts `[MessagePackObject]` as well.
+MessagePack for C# v4 is often almost twice as fast as v3. To get the most of it, give your RPC
+contracts `[MessagePackObject]` and `[Key(n)]` members: such types get formatters from MessagePack's
+source generator, while a type with only `[DataContract]` is served by a slower reflection-based
+formatter.
 
 ActualLab's generic types (`Option<T>`, `ApiArray<T>`, `Result<T>`, `PropertyBag<TSchema>`, ...)
 have formatters of their own, registered as open generics with MessagePack's
