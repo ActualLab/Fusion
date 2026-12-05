@@ -153,7 +153,7 @@
     <PackageVersion Include="System.Net.Http" Version="4.3.4" />
     <PackageVersion Include="System.Net.WebSockets" Version="4.3.0" />
     <PackageVersion Include="System.Net.WebSockets.Client" Version="4.3.2" />
-    <PackageVersion Include="System.Reactive" Version="6.1.0" />
+    <PackageVersion Include="System.Reactive" Version="7.0.0" />
     <PackageVersion Include="System.Runtime.Loader" Version="4.3.0" />
     <PackageVersion Include="ZString" Version="2.6.0" />
     <!-- Microsoft.Extensions.* -->
