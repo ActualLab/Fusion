@@ -260,6 +260,47 @@ public class SerializationRootsGeneratorTest
     }
 
     [Fact]
+    public void EnumsShouldGetTheirFormatters()
+    {
+        // arrange
+        var compilation = CreateCompilation("""
+            using System.Threading.Tasks;
+            using MessagePack;
+
+            namespace Demo;
+
+            public interface IService
+            {
+                Task<Presence> Get(Kind kind, Presence? fallback);
+                Task<Custom> GetCustom();
+            }
+
+            public enum Presence { Offline, Online }
+            public enum Kind : byte { A, B }
+            [MessagePackFormatter(typeof(CustomFormatter))]
+            public enum Custom { X }
+            public class CustomFormatter { }
+            """);
+
+        // act
+        var (outputCompilation, result) = Run(compilation);
+
+        // assert
+        AssertNoErrors(outputCompilation, result);
+        var code = GetGeneratedCode(result);
+        // The formatters MessagePack's EnumFormatterFactory<T> picks, so the bytes are the same
+        code.Should().Contain("new global::MessagePack.Formatters.EnumInt32Formatter<"
+            + "TWriteBuffer, TReadBuffer, global::Demo.Presence>();");
+        code.Should().Contain(
+            "new global::MessagePack.Formatters.EnumByteFormatter<TWriteBuffer, TReadBuffer, global::Demo.Kind>();");
+        code.Should().Contain("factory.RegisterHarvested<global::Demo.Presence>(Instance);");
+        code.Should().Contain("NullableFormatter<TWriteBuffer, TReadBuffer, global::Demo.Presence>();");
+        code.Should().NotContain("PrecompiledMessagePackFormatterFactory.Register<global::Demo.Presence>");
+        // MessagePack's source generator compiles a type-level [MessagePackFormatter]
+        code.Should().NotContain("global::Demo.Custom>");
+    }
+
+    [Fact]
     public void RpcStreamShouldBeServedByItsFormatter()
     {
         // arrange

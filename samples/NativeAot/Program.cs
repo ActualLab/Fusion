@@ -82,6 +82,8 @@ for (var i = 0; i < 5; i++) {
 }
 var hello = await client.OnSayHello(new SayHelloCommand("AOT"));
 Out.WriteLine($"OnSayHello() -> {hello}");
+var presence = await client.GetPresence(Presence.Online);
+Out.WriteLine($"GetPresence(Online) -> {presence}");
 var tagged = await client.GetTagged(5);
 Out.WriteLine($"GetTagged(5) -> {tagged}");
 var numbers = new List<int>();
@@ -106,6 +108,7 @@ public interface ITestService : IComputeService
     [ComputeMethod(AutoInvalidationDelay = 1)]
     public Task<Moment> GetTimeComputed(CancellationToken cancellationToken = default);
 
+    public Task<Presence> GetPresence(Presence presence, CancellationToken cancellationToken = default);
     public Task<Tagged<int>> GetTagged(int value, CancellationToken cancellationToken = default);
     public Task<RpcStream<int>> GetNumbers(int count, CancellationToken cancellationToken = default);
 
@@ -118,6 +121,7 @@ public interface ITestService : IComputeService
 [JsonSerializable(typeof(SayHelloCommand))]
 [JsonSerializable(typeof(Tagged<int>))]
 [JsonSerializable(typeof(RpcStream<int>))]
+[JsonSerializable(typeof(Presence))]
 public sealed partial class AppJsonContext : JsonSerializerContext;
 
 [MessagePackObject(true)]
@@ -136,12 +140,18 @@ public class TestService : ITestService
     public virtual Task<string> OnSayHello(SayHelloCommand command, CancellationToken cancellationToken = default)
         => Task.FromResult($"Hello, {command.Name}");
 
+    public virtual Task<Presence> GetPresence(Presence presence, CancellationToken cancellationToken = default)
+        => Task.FromResult(presence);
+
     public virtual Task<Tagged<int>> GetTagged(int value, CancellationToken cancellationToken = default)
         => Task.FromResult(new Tagged<int>(value, "server"));
 
     public virtual Task<RpcStream<int>> GetNumbers(int count, CancellationToken cancellationToken = default)
         => Task.FromResult(RpcStream.New(Enumerable.Range(0, count)));
 }
+
+// An enum used only as an RPC argument and result: MessagePack's source generator emits no formatter for it
+public enum Presence { Offline, Online }
 
 // A generic [MessagePackObject] type with a formatter of its own, mapped above: MessagePack's source generator
 // registers a formatter with another layout for it, and PrecompiledMessagePackFormatterFactory must win

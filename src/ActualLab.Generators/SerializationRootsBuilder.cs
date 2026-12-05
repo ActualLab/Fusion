@@ -46,6 +46,17 @@ internal sealed partial class SerializationRootsBuilder
     private const string PrecompiledMessagePackFactoryTypeName
         = "ActualLab.Serialization.PrecompiledMessagePackFormatterFactory";
     private const string MessagePackArrayFormatterTypeName = "MessagePack.Formatters.ArrayFormatter`3";
+    // The formatters MessagePack's EnumFormatterFactory<T> picks by the enum's underlying type
+    private static readonly (SpecialType UnderlyingType, string FormatterTypeName)[] MessagePackEnumFormatters = [
+        (SpecialType.System_Byte, "MessagePack.Formatters.EnumByteFormatter`3"),
+        (SpecialType.System_SByte, "MessagePack.Formatters.EnumSByteFormatter`3"),
+        (SpecialType.System_Int16, "MessagePack.Formatters.EnumInt16Formatter`3"),
+        (SpecialType.System_UInt16, "MessagePack.Formatters.EnumUInt16Formatter`3"),
+        (SpecialType.System_Int32, "MessagePack.Formatters.EnumInt32Formatter`3"),
+        (SpecialType.System_UInt32, "MessagePack.Formatters.EnumUInt32Formatter`3"),
+        (SpecialType.System_Int64, "MessagePack.Formatters.EnumInt64Formatter`3"),
+        (SpecialType.System_UInt64, "MessagePack.Formatters.EnumUInt64Formatter`3"),
+    ];
     // Its constructor takes the key comparer: MessagePack's own factory passes null too
     private const string MessagePackDictionaryFormatterTypeName = "MessagePack.Formatters.DictionaryFormatter`4";
 
@@ -63,6 +74,8 @@ internal sealed partial class SerializationRootsBuilder
     // The definitions mapped with [MessagePackGenericFormatter]: PrecompiledMessagePackFormatterFactory serves them
     private readonly HashSet<INamedTypeSymbol> _declaredMessagePackGenericTypes = new(SymbolEqualityComparer.Default);
     private readonly INamedTypeSymbol? _messagePackArrayFormatter;
+    private readonly Dictionary<SpecialType, INamedTypeSymbol> _messagePackEnumFormatters = new();
+    private readonly INamedTypeSymbol? _messagePackFormatterAttribute;
     private readonly INamedTypeSymbol? _messagePackDictionaryFormatter;
     // Value type -> the formatter construction expression, with TWriteBuffer and TReadBuffer as the buffer types
     private readonly SortedDictionary<string, MessagePackFormatterEntry> _messagePackFormatters
@@ -123,6 +136,10 @@ internal sealed partial class SerializationRootsBuilder
         }
         AddDeclaredMessagePackGenericFormatters();
         _messagePackArrayFormatter = compilation.GetTypeByMetadataName(MessagePackArrayFormatterTypeName);
+        foreach (var (underlyingType, formatterTypeName) in MessagePackEnumFormatters)
+            if (compilation.GetTypeByMetadataName(formatterTypeName) is { } enumFormatterType)
+                _messagePackEnumFormatters[underlyingType] = enumFormatterType;
+        _messagePackFormatterAttribute = compilation.GetTypeByMetadataName("MessagePack.MessagePackFormatterAttribute");
         _messagePackDictionaryFormatter = compilation.GetTypeByMetadataName(MessagePackDictionaryFormatterTypeName);
     }
 
@@ -321,6 +338,10 @@ internal sealed partial class SerializationRootsBuilder
                 if (isFirstVisit && !ContainsTypeParameters(namedType) && IsRootable(namedType))
                     _closedTypes.Add(namedType);
             }
+            // MessagePack closes EnumFormatterFactory<T> for an enum with MakeGenericType
+            else if (namedType.TypeKind == TypeKind.Enum
+                && isFirstVisit && !ContainsTypeParameters(namedType) && IsRootable(namedType))
+                _closedTypes.Add(namedType);
             // The members of a closed generic serializable type, or of one declared elsewhere,
             // may use closed generic types this assembly's declarations don't
             var isForeign = !SymbolEqualityComparer.Default.Equals(namedType.ContainingAssembly, _compilation.Assembly);
@@ -364,6 +385,15 @@ internal sealed partial class SerializationRootsBuilder
                 return;
             }
             typeArguments = namedType.TypeArguments;
+        }
+        else if (type is INamedTypeSymbol { TypeKind: TypeKind.Enum } enumType
+            && enumType.EnumUnderlyingType is { } underlyingType) {
+            // MessagePack's source generator compiles a type-level [MessagePackFormatter] of an enum itself
+            if (HasAttribute(enumType, _messagePackFormatterAttribute))
+                return;
+
+            _messagePackEnumFormatters.TryGetValue(underlyingType.SpecialType, out formatterType);
+            typeArguments = ImmutableArray.Create<ITypeSymbol>(enumType);
         }
         else
             return;
