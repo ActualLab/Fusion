@@ -82,6 +82,9 @@ Also:
   `MessagePackSerializationException`).
 - **Keyed MessagePack** (`msgpack6k` / `msgpack6ck`) no longer reflects into MessagePack's
   internals: `StringKeyObjectMessagePackFormatter` writes the maps v3 wrote, keyed by member name.
+  It follows v3's rules, so one behavior differs from the default format: a constructor parameter
+  whose key is absent gets the default of its member's type (as in v3), while MessagePack v4's
+  generated formatters pass the parameter's declared default.
 
 ## Step 2: `Ulid` needs a formatter of your own
 
