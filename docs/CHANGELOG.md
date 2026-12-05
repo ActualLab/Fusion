@@ -11,6 +11,19 @@ It isn't included into the NuGet package version.
 To track updates in real time, see ["Fusion/🎉Releases" on Voxt.ai](https://voxt.ai/chat/s-1KCdcYy9z2-uJVPKZsbEo).
 
 
+## 16.2.19+3e0263467 | npm: 16.2.19
+
+Release date: 2026-12-04
+
+NativeAOT coverage for enums. The npm packages are the same as 16.2.17 except for the version.
+
+### Fixed
+- Enums used only as RPC arguments or results work under NativeAOT in apps that define
+  `ACTUALLAB_SERIALIZATION_ROOTS`. MessagePack's source generator emits no formatter for an enum no
+  `[MessagePackObject]` member uses, and closing `EnumFormatterFactory<T>` at run time fails under NativeAOT.
+  The serialization roots now create the same `Enum{Byte..UInt64}Formatter`s it picks, so the bytes don't
+  change. Enums with a type-level `[MessagePackFormatter]` are left to MessagePack's source generator.
+
 ## 16.2.17+e2b4867b4 | npm: 16.2.17
 
 Release date: 2026-12-04
