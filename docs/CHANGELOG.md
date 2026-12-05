@@ -11,6 +11,40 @@ It isn't included into the NuGet package version.
 To track updates in real time, see ["Fusion/🎉Releases" on Voxt.ai](https://voxt.ai/chat/s-1KCdcYy9z2-uJVPKZsbEo).
 
 
+## 16.2.17+e2b4867b4 | npm: 16.2.17
+
+Release date: 2026-12-04
+
+System.Reactive 7, and NativeAOT coverage for generic MessagePack types of your own and for `RpcStream<T>`.
+The npm packages are the same as 16.2.14 except for the version.
+
+### Breaking Changes
+- Rx's UI schedulers (`DispatcherScheduler`, `ControlScheduler`, ...) moved to `System.Reactive.Wpf` /
+  `.Windows.Forms` / `.WindowsRuntime`: reference the one you use. Rx 7 also drops its .NET 6/7 builds;
+  those targets get its .NET Standard 2.0 build.
+- If you replace `DefaultMessagePackFormatterFactory.Factories` or `KeyedMessagePackFormatterFactory.Factories`,
+  put `PrecompiledMessagePackFormatterFactory.Instance` first there, or mapped types get MessagePack's
+  default handling.
+- `RpcStream<T>` lost `[MessagePackObject(true)]`: `RpcStreamMessagePackFormatter` serves it, with the same
+  wire format. A use no serialization roots registered is closed with `MakeGenericType`, and where that
+  fails (NativeAOT) it throws `MessagePackSerializationException` instead of being written in another layout.
+
+### Added
+- `[assembly: MessagePackGenericFormatter(typeof(Change<>), typeof(ChangeFormatter<,,>))]` maps a generic type
+  to its MessagePack formatter, generic `[MessagePackObject]` types included; only the assembly declaring the
+  type can map it. `PrecompiledMessagePackFormatterFactory` serves mapped types ahead of MessagePack's generated
+  formatters, so they keep their layout in every process, and the serialization roots create the formatter of
+  each closed use with `new`, so it works under NativeAOT. `PrecompiledMessagePackFormatterFactory.AotInstance`
+  never closes formatters at run time, which makes missing roots visible in tests. Warning `ALG0006` reports
+  invalid or conflicting mappings. See
+  [Your own generic types](https://fusion.actuallab.net/PartAOT#your-own-generic-types).
+
+### Changed
+- System.Reactive 7.0.0. Every Rx 6.x package had a `net6.0-windows10.0.19041` build referencing the Windows
+  Desktop framework, so an app targeting `net*-windows10.0.19041+` (e.g. a MAUI Windows app) got all of WPF
+  and WinForms as dependencies. Rx 7 moved UI support into separate packages.
+- `RpcStream<T>` works under NativeAOT in apps that define `ACTUALLAB_SERIALIZATION_ROOTS`.
+
 ## 16.2.14+705eeb246 | npm: 16.2.14
 
 Release date: 2026-12-04
