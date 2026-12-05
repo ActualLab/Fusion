@@ -8,6 +8,8 @@ Symbol.Default | MessagePack | a0
 Symbol.Default | MessagePack:RoundTrip | ok
 Symbol.Default | MessagePack.TypeDecorating | d92541637475616c4c61622e546578742e53796d626f6c2c2041637475616c4c61622e436f7265a0
 Symbol.Default | MessagePack.TypeDecorating:RoundTrip | ok
+Symbol.Default | MessagePack.Keyed | a0
+Symbol.Default | MessagePack.Keyed:RoundTrip | ok
 Symbol.Default | Nerdbank | a0
 Symbol.Default | Nerdbank:RoundTrip | ok
 Symbol.Default | SystemJson | ""
@@ -26,6 +28,8 @@ Symbol.Value | MessagePack | a3616263
 Symbol.Value | MessagePack:RoundTrip | ok
 Symbol.Value | MessagePack.TypeDecorating | d92541637475616c4c61622e546578742e53796d626f6c2c2041637475616c4c61622e436f7265a3616263
 Symbol.Value | MessagePack.TypeDecorating:RoundTrip | ok
+Symbol.Value | MessagePack.Keyed | a3616263
+Symbol.Value | MessagePack.Keyed:RoundTrip | ok
 Symbol.Value | Nerdbank | a3616263
 Symbol.Value | Nerdbank:RoundTrip | ok
 Symbol.Value | SystemJson | "abc"
@@ -44,6 +48,8 @@ ByteString.Default | MessagePack | c400
 ByteString.Default | MessagePack:RoundTrip | ok
 ByteString.Default | MessagePack.TypeDecorating | d92941637475616c4c61622e546578742e42797465537472696e672c2041637475616c4c61622e436f7265c400
 ByteString.Default | MessagePack.TypeDecorating:RoundTrip | ok
+ByteString.Default | MessagePack.Keyed | c400
+ByteString.Default | MessagePack.Keyed:RoundTrip | ok
 ByteString.Default | Nerdbank | c400
 ByteString.Default | Nerdbank:RoundTrip | ok
 ByteString.Default | SystemJson | ""
@@ -62,6 +68,8 @@ ByteString.Value | MessagePack | c404010203ff
 ByteString.Value | MessagePack:RoundTrip | ok
 ByteString.Value | MessagePack.TypeDecorating | d92941637475616c4c61622e546578742e42797465537472696e672c2041637475616c4c61622e436f7265c404010203ff
 ByteString.Value | MessagePack.TypeDecorating:RoundTrip | ok
+ByteString.Value | MessagePack.Keyed | c404010203ff
+ByteString.Value | MessagePack.Keyed:RoundTrip | ok
 ByteString.Value | Nerdbank | c404010203ff
 ByteString.Value | Nerdbank:RoundTrip | ok
 ByteString.Value | SystemJson | "AQID/w=="
@@ -80,6 +88,8 @@ TypeRef.Default | MessagePack | a0
 TypeRef.Default | MessagePack:RoundTrip | ok
 TypeRef.Default | MessagePack.TypeDecorating | d92c41637475616c4c61622e5265666c656374696f6e2e547970655265662c2041637475616c4c61622e436f7265a0
 TypeRef.Default | MessagePack.TypeDecorating:RoundTrip | ok
+TypeRef.Default | MessagePack.Keyed | a0
+TypeRef.Default | MessagePack.Keyed:RoundTrip | ok
 TypeRef.Default | Nerdbank | a0
 TypeRef.Default | Nerdbank:RoundTrip | ok
 TypeRef.Default | SystemJson | ""
@@ -98,6 +108,8 @@ TypeRef.Int | MessagePack | d92453797374656d2e496e7433322c2053797374656d2e507269
 TypeRef.Int | MessagePack:RoundTrip | ok
 TypeRef.Int | MessagePack.TypeDecorating | d92c41637475616c4c61622e5265666c656374696f6e2e547970655265662c2041637475616c4c61622e436f7265d92453797374656d2e496e7433322c2053797374656d2e507269766174652e436f72654c6962
 TypeRef.Int | MessagePack.TypeDecorating:RoundTrip | ok
+TypeRef.Int | MessagePack.Keyed | d92453797374656d2e496e7433322c2053797374656d2e507269766174652e436f72654c6962
+TypeRef.Int | MessagePack.Keyed:RoundTrip | ok
 TypeRef.Int | Nerdbank | d92453797374656d2e496e7433322c2053797374656d2e507269766174652e436f72654c6962
 TypeRef.Int | Nerdbank:RoundTrip | ok
 TypeRef.Int | SystemJson | "System.Int32, System.Private.CoreLib"
@@ -116,6 +128,8 @@ TypeRef.String | MessagePack | d92541637475616c4c61622e546578742e53796d626f6c2c2
 TypeRef.String | MessagePack:RoundTrip | ok
 TypeRef.String | MessagePack.TypeDecorating | d92c41637475616c4c61622e5265666c656374696f6e2e547970655265662c2041637475616c4c61622e436f7265d92541637475616c4c61622e546578742e53796d626f6c2c2041637475616c4c61622e436f7265
 TypeRef.String | MessagePack.TypeDecorating:RoundTrip | ok
+TypeRef.String | MessagePack.Keyed | d92541637475616c4c61622e546578742e53796d626f6c2c2041637475616c4c61622e436f7265
+TypeRef.String | MessagePack.Keyed:RoundTrip | ok
 TypeRef.String | Nerdbank | d92541637475616c4c61622e546578742e53796d626f6c2c2041637475616c4c61622e436f7265
 TypeRef.String | Nerdbank:RoundTrip | ok
 TypeRef.String | SystemJson | "ActualLab.Text.Symbol, ActualLab.Core"
@@ -134,6 +148,8 @@ FilePath.Default | MessagePack | a0
 FilePath.Default | MessagePack:RoundTrip | ok
 FilePath.Default | MessagePack.TypeDecorating | d92541637475616c4c61622e494f2e46696c65506174682c2041637475616c4c61622e436f7265a0
 FilePath.Default | MessagePack.TypeDecorating:RoundTrip | ok
+FilePath.Default | MessagePack.Keyed | a0
+FilePath.Default | MessagePack.Keyed:RoundTrip | ok
 FilePath.Default | Nerdbank | a0
 FilePath.Default | Nerdbank:RoundTrip | ok
 FilePath.Default | SystemJson | ""
@@ -152,6 +168,8 @@ FilePath.Value | MessagePack | ac6469722f66696c652e747874
 FilePath.Value | MessagePack:RoundTrip | ok
 FilePath.Value | MessagePack.TypeDecorating | d92541637475616c4c61622e494f2e46696c65506174682c2041637475616c4c61622e436f7265ac6469722f66696c652e747874
 FilePath.Value | MessagePack.TypeDecorating:RoundTrip | ok
+FilePath.Value | MessagePack.Keyed | ac6469722f66696c652e747874
+FilePath.Value | MessagePack.Keyed:RoundTrip | ok
 FilePath.Value | Nerdbank | ac6469722f66696c652e747874
 FilePath.Value | Nerdbank:RoundTrip | ok
 FilePath.Value | SystemJson | "dir/file.txt"
@@ -170,6 +188,8 @@ HostId.Null | MessagePack | c0
 HostId.Null | MessagePack:RoundTrip | ok
 HostId.Null | MessagePack.TypeDecorating | a0
 HostId.Null | MessagePack.TypeDecorating:RoundTrip | ok
+HostId.Null | MessagePack.Keyed | c0
+HostId.Null | MessagePack.Keyed:RoundTrip | ok
 HostId.Null | Nerdbank | c0
 HostId.Null | Nerdbank:RoundTrip | ok
 HostId.Null | SystemJson | null
@@ -188,6 +208,8 @@ HostId.Value | MessagePack | ab676f6c64656e2d686f7374
 HostId.Value | MessagePack:RoundTrip | ok
 HostId.Value | MessagePack.TypeDecorating | d92041637475616c4c61622e486f737449642c2041637475616c4c61622e436f7265ab676f6c64656e2d686f7374
 HostId.Value | MessagePack.TypeDecorating:RoundTrip | ok
+HostId.Value | MessagePack.Keyed | ab676f6c64656e2d686f7374
+HostId.Value | MessagePack.Keyed:RoundTrip | ok
 HostId.Value | Nerdbank | ab676f6c64656e2d686f7374
 HostId.Value | Nerdbank:RoundTrip | ok
 HostId.Value | SystemJson | {"id":"golden-host"}
@@ -206,6 +228,8 @@ JsonString.Null | MessagePack | c0
 JsonString.Null | MessagePack:RoundTrip | ok
 JsonString.Null | MessagePack.TypeDecorating | a0
 JsonString.Null | MessagePack.TypeDecorating:RoundTrip | ok
+JsonString.Null | MessagePack.Keyed | c0
+JsonString.Null | MessagePack.Keyed:RoundTrip | ok
 JsonString.Null | Nerdbank | c0
 JsonString.Null | Nerdbank:RoundTrip | ok
 JsonString.Null | SystemJson | null
@@ -224,6 +248,8 @@ JsonString.Empty | MessagePack | a0
 JsonString.Empty | MessagePack:RoundTrip | ok
 JsonString.Empty | MessagePack.TypeDecorating | d93241637475616c4c61622e53657269616c697a6174696f6e2e4a736f6e537472696e672c2041637475616c4c61622e436f7265a0
 JsonString.Empty | MessagePack.TypeDecorating:RoundTrip | ok
+JsonString.Empty | MessagePack.Keyed | a0
+JsonString.Empty | MessagePack.Keyed:RoundTrip | ok
 JsonString.Empty | Nerdbank | a0
 JsonString.Empty | Nerdbank:RoundTrip | ok
 JsonString.Empty | SystemJson | ""
@@ -242,6 +268,8 @@ JsonString.Value | MessagePack | a77b2261223a317d
 JsonString.Value | MessagePack:RoundTrip | ok
 JsonString.Value | MessagePack.TypeDecorating | d93241637475616c4c61622e53657269616c697a6174696f6e2e4a736f6e537472696e672c2041637475616c4c61622e436f7265a77b2261223a317d
 JsonString.Value | MessagePack.TypeDecorating:RoundTrip | ok
+JsonString.Value | MessagePack.Keyed | a77b2261223a317d
+JsonString.Value | MessagePack.Keyed:RoundTrip | ok
 JsonString.Value | Nerdbank | a77b2261223a317d
 JsonString.Value | Nerdbank:RoundTrip | ok
 JsonString.Value | SystemJson | "{\u0022a\u0022:1}"
@@ -260,6 +288,8 @@ TextOrBytes.Default | MessagePack | 9200c400
 TextOrBytes.Default | MessagePack:RoundTrip | ok
 TextOrBytes.Default | MessagePack.TypeDecorating | d93341637475616c4c61622e53657269616c697a6174696f6e2e546578744f7242797465732c2041637475616c4c61622e436f72659200c400
 TextOrBytes.Default | MessagePack.TypeDecorating:RoundTrip | ok
+TextOrBytes.Default | MessagePack.Keyed | 9200c400
+TextOrBytes.Default | MessagePack.Keyed:RoundTrip | ok
 TextOrBytes.Default | Nerdbank | 82a6466f726d617400a444617461c400
 TextOrBytes.Default | Nerdbank:RoundTrip | ok
 TextOrBytes.Default | SystemJson | {"format":0,"bytes":""}
@@ -278,6 +308,8 @@ TextOrBytes.EmptyText | MessagePack | 9201c400
 TextOrBytes.EmptyText | MessagePack:RoundTrip | ok
 TextOrBytes.EmptyText | MessagePack.TypeDecorating | d93341637475616c4c61622e53657269616c697a6174696f6e2e546578744f7242797465732c2041637475616c4c61622e436f72659201c400
 TextOrBytes.EmptyText | MessagePack.TypeDecorating:RoundTrip | ok
+TextOrBytes.EmptyText | MessagePack.Keyed | 9201c400
+TextOrBytes.EmptyText | MessagePack.Keyed:RoundTrip | ok
 TextOrBytes.EmptyText | Nerdbank | 82a6466f726d617401a444617461c400
 TextOrBytes.EmptyText | Nerdbank:RoundTrip | ok
 TextOrBytes.EmptyText | SystemJson | {"format":1,"bytes":""}
@@ -296,6 +328,8 @@ TextOrBytes.Text | MessagePack | 9201c4087400650078007400
 TextOrBytes.Text | MessagePack:RoundTrip | ok
 TextOrBytes.Text | MessagePack.TypeDecorating | d93341637475616c4c61622e53657269616c697a6174696f6e2e546578744f7242797465732c2041637475616c4c61622e436f72659201c4087400650078007400
 TextOrBytes.Text | MessagePack.TypeDecorating:RoundTrip | ok
+TextOrBytes.Text | MessagePack.Keyed | 9201c4087400650078007400
+TextOrBytes.Text | MessagePack.Keyed:RoundTrip | ok
 TextOrBytes.Text | Nerdbank | 82a6466f726d617401a444617461c4087400650078007400
 TextOrBytes.Text | Nerdbank:RoundTrip | ok
 TextOrBytes.Text | SystemJson | {"format":1,"bytes":"dABlAHgAdAA="}
@@ -314,6 +348,8 @@ TextOrBytes.Bytes | MessagePack | 9200c403010203
 TextOrBytes.Bytes | MessagePack:RoundTrip | ok
 TextOrBytes.Bytes | MessagePack.TypeDecorating | d93341637475616c4c61622e53657269616c697a6174696f6e2e546578744f7242797465732c2041637475616c4c61622e436f72659200c403010203
 TextOrBytes.Bytes | MessagePack.TypeDecorating:RoundTrip | ok
+TextOrBytes.Bytes | MessagePack.Keyed | 9200c403010203
+TextOrBytes.Bytes | MessagePack.Keyed:RoundTrip | ok
 TextOrBytes.Bytes | Nerdbank | 82a6466f726d617400a444617461c403010203
 TextOrBytes.Bytes | Nerdbank:RoundTrip | ok
 TextOrBytes.Bytes | SystemJson | {"format":0,"bytes":"AQID"}
@@ -332,6 +368,8 @@ ExceptionInfo.Default | MessagePack | 82a754797065526566a0a74d657373616765a0
 ExceptionInfo.Default | MessagePack:RoundTrip | ok
 ExceptionInfo.Default | MessagePack.TypeDecorating | d93541637475616c4c61622e53657269616c697a6174696f6e2e457863657074696f6e496e666f2c2041637475616c4c61622e436f726582a754797065526566a0a74d657373616765a0
 ExceptionInfo.Default | MessagePack.TypeDecorating:RoundTrip | ok
+ExceptionInfo.Default | MessagePack.Keyed | 82a754797065526566a0a74d657373616765a0
+ExceptionInfo.Default | MessagePack.Keyed:RoundTrip | ok
 ExceptionInfo.Default | Nerdbank | 82a754797065526566a0a74d657373616765a0
 ExceptionInfo.Default | Nerdbank:RoundTrip | ok
 ExceptionInfo.Default | SystemJson | {"typeRef":"","message":""}
@@ -350,6 +388,8 @@ ExceptionInfo.Value | MessagePack | 82a754797065526566d93853797374656d2e496e7661
 ExceptionInfo.Value | MessagePack:RoundTrip | ok
 ExceptionInfo.Value | MessagePack.TypeDecorating | d93541637475616c4c61622e53657269616c697a6174696f6e2e457863657074696f6e496e666f2c2041637475616c4c61622e436f726582a754797065526566d93853797374656d2e496e76616c69644f7065726174696f6e457863657074696f6e2c2053797374656d2e507269766174652e436f72654c6962a74d657373616765a54661696c21
 ExceptionInfo.Value | MessagePack.TypeDecorating:RoundTrip | ok
+ExceptionInfo.Value | MessagePack.Keyed | 82a754797065526566d93853797374656d2e496e76616c69644f7065726174696f6e457863657074696f6e2c2053797374656d2e507269766174652e436f72654c6962a74d657373616765a54661696c21
+ExceptionInfo.Value | MessagePack.Keyed:RoundTrip | ok
 ExceptionInfo.Value | Nerdbank | 82a754797065526566d93853797374656d2e496e76616c69644f7065726174696f6e457863657074696f6e2c2053797374656d2e507269766174652e436f72654c6962a74d657373616765a54661696c21
 ExceptionInfo.Value | Nerdbank:RoundTrip | ok
 ExceptionInfo.Value | SystemJson | {"typeRef":"System.InvalidOperationException, System.Private.CoreLib","message":"Fail!"}
@@ -368,6 +408,8 @@ Moment.Default | MessagePack | d30000000000000000
 Moment.Default | MessagePack:RoundTrip | ok
 Moment.Default | MessagePack.TypeDecorating | d92541637475616c4c61622e54696d652e4d6f6d656e742c2041637475616c4c61622e436f7265d30000000000000000
 Moment.Default | MessagePack.TypeDecorating:RoundTrip | ok
+Moment.Default | MessagePack.Keyed | d30000000000000000
+Moment.Default | MessagePack.Keyed:RoundTrip | ok
 Moment.Default | Nerdbank | d30000000000000000
 Moment.Default | Nerdbank:RoundTrip | ok
 Moment.Default | SystemJson | "1970-01-01T00:00:00.0000000Z"
@@ -386,6 +428,8 @@ Moment.Value | MessagePack | d3003c8b49830a4080
 Moment.Value | MessagePack:RoundTrip | ok
 Moment.Value | MessagePack.TypeDecorating | d92541637475616c4c61622e54696d652e4d6f6d656e742c2041637475616c4c61622e436f7265d3003c8b49830a4080
 Moment.Value | MessagePack.TypeDecorating:RoundTrip | ok
+Moment.Value | MessagePack.Keyed | d3003c8b49830a4080
+Moment.Value | MessagePack.Keyed:RoundTrip | ok
 Moment.Value | Nerdbank | d3003c8b49830a4080
 Moment.Value | Nerdbank:RoundTrip | ok
 Moment.Value | SystemJson | "2024-01-02T03:04:05.0000000Z"
@@ -404,6 +448,8 @@ CpuTimestamp.Value | MessagePack | d300000000499602d2
 CpuTimestamp.Value | MessagePack:RoundTrip | ok
 CpuTimestamp.Value | MessagePack.TypeDecorating | d92b41637475616c4c61622e54696d652e43707554696d657374616d702c2041637475616c4c61622e436f7265d300000000499602d2
 CpuTimestamp.Value | MessagePack.TypeDecorating:RoundTrip | ok
+CpuTimestamp.Value | MessagePack.Keyed | d300000000499602d2
+CpuTimestamp.Value | MessagePack.Keyed:RoundTrip | ok
 CpuTimestamp.Value | Nerdbank | d300000000499602d2
 CpuTimestamp.Value | Nerdbank:RoundTrip | ok
 CpuTimestamp.Value | SystemJson | !skipped
@@ -420,6 +466,8 @@ RandomTimeSpan.Default | MessagePack | 82a64f726967696e00a84d617844656c746100
 RandomTimeSpan.Default | MessagePack:RoundTrip | ok
 RandomTimeSpan.Default | MessagePack.TypeDecorating | d92d41637475616c4c61622e54696d652e52616e646f6d54696d655370616e2c2041637475616c4c61622e436f726582a64f726967696e00a84d617844656c746100
 RandomTimeSpan.Default | MessagePack.TypeDecorating:RoundTrip | ok
+RandomTimeSpan.Default | MessagePack.Keyed | 82a64f726967696e00a84d617844656c746100
+RandomTimeSpan.Default | MessagePack.Keyed:RoundTrip | ok
 RandomTimeSpan.Default | Nerdbank | 82a64f726967696e00a84d617844656c746100
 RandomTimeSpan.Default | Nerdbank:RoundTrip | ok
 RandomTimeSpan.Default | SystemJson | {"origin":"00:00:00","maxDelta":"00:00:00"}
@@ -438,6 +486,8 @@ RandomTimeSpan.Value | MessagePack | 82a64f726967696ece00989680a84d617844656c746
 RandomTimeSpan.Value | MessagePack:RoundTrip | ok
 RandomTimeSpan.Value | MessagePack.TypeDecorating | d92d41637475616c4c61622e54696d652e52616e646f6d54696d655370616e2c2041637475616c4c61622e436f726582a64f726967696ece00989680a84d617844656c7461ce000f4240
 RandomTimeSpan.Value | MessagePack.TypeDecorating:RoundTrip | ok
+RandomTimeSpan.Value | MessagePack.Keyed | 82a64f726967696ece00989680a84d617844656c7461ce000f4240
+RandomTimeSpan.Value | MessagePack.Keyed:RoundTrip | ok
 RandomTimeSpan.Value | Nerdbank | 82a64f726967696ece00989680a84d617844656c7461ce000f4240
 RandomTimeSpan.Value | Nerdbank:RoundTrip | ok
 RandomTimeSpan.Value | SystemJson | {"origin":"00:00:01","maxDelta":"00:00:00.1000000"}
@@ -456,6 +506,8 @@ SanitizedString.Empty | MessagePack | a0
 SanitizedString.Empty | MessagePack:RoundTrip | ok
 SanitizedString.Empty | MessagePack.TypeDecorating | d97041637475616c4c61622e436f6d706c69616e63652e53616e6974697a6564537472696e6760315b5b41637475616c4c61622e436f6d706c69616e63652e53616e6974697a6572732b48696464656e2c2041637475616c4c61622e436f72655d5d2c2041637475616c4c61622e436f7265a0
 SanitizedString.Empty | MessagePack.TypeDecorating:RoundTrip | ok
+SanitizedString.Empty | MessagePack.Keyed | a0
+SanitizedString.Empty | MessagePack.Keyed:RoundTrip | ok
 SanitizedString.Empty | Nerdbank | a0
 SanitizedString.Empty | Nerdbank:RoundTrip | ok
 SanitizedString.Empty | SystemJson | ""
@@ -474,6 +526,8 @@ SanitizedString.Value | MessagePack | a6736563726574
 SanitizedString.Value | MessagePack:RoundTrip | ok
 SanitizedString.Value | MessagePack.TypeDecorating | d97041637475616c4c61622e436f6d706c69616e63652e53616e6974697a6564537472696e6760315b5b41637475616c4c61622e436f6d706c69616e63652e53616e6974697a6572732b48696464656e2c2041637475616c4c61622e436f72655d5d2c2041637475616c4c61622e436f7265a6736563726574
 SanitizedString.Value | MessagePack.TypeDecorating:RoundTrip | ok
+SanitizedString.Value | MessagePack.Keyed | a6736563726574
+SanitizedString.Value | MessagePack.Keyed:RoundTrip | ok
 SanitizedString.Value | Nerdbank | a6736563726574
 SanitizedString.Value | Nerdbank:RoundTrip | ok
 SanitizedString.Value | SystemJson | "secret"
@@ -492,6 +546,8 @@ VoidSurrogate.Default | MessagePack | 9100
 VoidSurrogate.Default | MessagePack:RoundTrip | ok
 VoidSurrogate.Default | MessagePack.TypeDecorating | d92f41637475616c4c61622e43616368696e672e566f6964537572726f676174652c2041637475616c4c61622e436f72659100
 VoidSurrogate.Default | MessagePack.TypeDecorating:RoundTrip | ok
+VoidSurrogate.Default | MessagePack.Keyed | 9100
+VoidSurrogate.Default | MessagePack.Keyed:RoundTrip | ok
 VoidSurrogate.Default | Nerdbank | 81a556616c756500
 VoidSurrogate.Default | Nerdbank:RoundTrip | ok
 VoidSurrogate.Default | SystemJson | {}
@@ -510,6 +566,8 @@ VersionSet.Empty | MessagePack | 91a0
 VersionSet.Empty | MessagePack:RoundTrip | ok
 VersionSet.Empty | MessagePack.TypeDecorating | d93041637475616c4c61622e436f6c6c656374696f6e732e56657273696f6e5365742c2041637475616c4c61622e436f726591a0
 VersionSet.Empty | MessagePack.TypeDecorating:RoundTrip | ok
+VersionSet.Empty | MessagePack.Keyed | 91a0
+VersionSet.Empty | MessagePack.Keyed:RoundTrip | ok
 VersionSet.Empty | Nerdbank | 91a0
 VersionSet.Empty | Nerdbank:RoundTrip | ok
 VersionSet.Empty | SystemJson | {"value":""}
@@ -528,6 +586,8 @@ VersionSet.Value | MessagePack | 91ad613d312e302c623d322e302e31
 VersionSet.Value | MessagePack:RoundTrip | ok
 VersionSet.Value | MessagePack.TypeDecorating | d93041637475616c4c61622e436f6c6c656374696f6e732e56657273696f6e5365742c2041637475616c4c61622e436f726591ad613d312e302c623d322e302e31
 VersionSet.Value | MessagePack.TypeDecorating:RoundTrip | ok
+VersionSet.Value | MessagePack.Keyed | 91ad613d312e302c623d322e302e31
+VersionSet.Value | MessagePack.Keyed:RoundTrip | ok
 VersionSet.Value | Nerdbank | 91ad613d312e302c623d322e302e31
 VersionSet.Value | Nerdbank:RoundTrip | ok
 VersionSet.Value | SystemJson | {"value":"a=1.0,b=2.0.1"}
@@ -546,6 +606,8 @@ ImmutableBimap.Empty | MessagePack | 9180
 ImmutableBimap.Empty | MessagePack:RoundTrip | ok
 ImmutableBimap.Empty | MessagePack.TypeDecorating | d98641637475616c4c61622e436f6c6c656374696f6e732e496d6d757461626c6542696d617060325b5b53797374656d2e496e7433322c2053797374656d2e507269766174652e436f72654c69625d2c5b53797374656d2e537472696e672c2053797374656d2e507269766174652e436f72654c69625d5d2c2041637475616c4c61622e436f72659180
 ImmutableBimap.Empty | MessagePack.TypeDecorating:RoundTrip | ok
+ImmutableBimap.Empty | MessagePack.Keyed | 9180
+ImmutableBimap.Empty | MessagePack.Keyed:RoundTrip | ok
 ImmutableBimap.Empty | Nerdbank | 81a7466f727761726480
 ImmutableBimap.Empty | Nerdbank:RoundTrip | ok
 ImmutableBimap.Empty | SystemJson | {"forward":{}}
@@ -564,6 +626,8 @@ ImmutableBimap.Value | MessagePack | 918201a36f6e6502a374776f
 ImmutableBimap.Value | MessagePack:RoundTrip | ok
 ImmutableBimap.Value | MessagePack.TypeDecorating | d98641637475616c4c61622e436f6c6c656374696f6e732e496d6d757461626c6542696d617060325b5b53797374656d2e496e7433322c2053797374656d2e507269766174652e436f72654c69625d2c5b53797374656d2e537472696e672c2053797374656d2e507269766174652e436f72654c69625d5d2c2041637475616c4c61622e436f7265918201a36f6e6502a374776f
 ImmutableBimap.Value | MessagePack.TypeDecorating:RoundTrip | ok
+ImmutableBimap.Value | MessagePack.Keyed | 918201a36f6e6502a374776f
+ImmutableBimap.Value | MessagePack.Keyed:RoundTrip | ok
 ImmutableBimap.Value | Nerdbank | 81a7466f72776172648201a36f6e6502a374776f
 ImmutableBimap.Value | Nerdbank:RoundTrip | ok
 ImmutableBimap.Value | SystemJson | {"forward":{"1":"one","2":"two"}}
@@ -582,6 +646,8 @@ Box.Int | MessagePack | 9105
 Box.Int | MessagePack:RoundTrip | ok
 Box.Int | MessagePack.TypeDecorating | d95541637475616c4c61622e53657269616c697a6174696f6e2e426f7860315b5b53797374656d2e496e7433322c2053797374656d2e507269766174652e436f72654c69625d5d2c2041637475616c4c61622e436f72659105
 Box.Int | MessagePack.TypeDecorating:RoundTrip | ok
+Box.Int | MessagePack.Keyed | 9105
+Box.Int | MessagePack.Keyed:RoundTrip | ok
 Box.Int | Nerdbank | 81a556616c756505
 Box.Int | Nerdbank:RoundTrip | ok
 Box.Int | SystemJson | {"value":5}
@@ -600,6 +666,8 @@ Box.StringNull | MessagePack | 91c0
 Box.StringNull | MessagePack:RoundTrip | ok
 Box.StringNull | MessagePack.TypeDecorating | d95641637475616c4c61622e53657269616c697a6174696f6e2e426f7860315b5b53797374656d2e537472696e672c2053797374656d2e507269766174652e436f72654c69625d5d2c2041637475616c4c61622e436f726591c0
 Box.StringNull | MessagePack.TypeDecorating:RoundTrip | ok
+Box.StringNull | MessagePack.Keyed | 91c0
+Box.StringNull | MessagePack.Keyed:RoundTrip | ok
 Box.StringNull | Nerdbank | 81a556616c7565c0
 Box.StringNull | Nerdbank:RoundTrip | ok
 Box.StringNull | SystemJson | {"value":null}
@@ -618,6 +686,8 @@ MutableBox.Int | MessagePack | 9105
 MutableBox.Int | MessagePack:RoundTrip | ok
 MutableBox.Int | MessagePack.TypeDecorating | d95c41637475616c4c61622e53657269616c697a6174696f6e2e4d757461626c65426f7860315b5b53797374656d2e496e7433322c2053797374656d2e507269766174652e436f72654c69625d5d2c2041637475616c4c61622e436f72659105
 MutableBox.Int | MessagePack.TypeDecorating:RoundTrip | ok
+MutableBox.Int | MessagePack.Keyed | 9105
+MutableBox.Int | MessagePack.Keyed:RoundTrip | ok
 MutableBox.Int | Nerdbank | 81a556616c756505
 MutableBox.Int | Nerdbank:RoundTrip | ok
 MutableBox.Int | SystemJson | {"value":5}
@@ -636,6 +706,8 @@ MutableBox.String | MessagePack | 91a3616263
 MutableBox.String | MessagePack:RoundTrip | ok
 MutableBox.String | MessagePack.TypeDecorating | d95d41637475616c4c61622e53657269616c697a6174696f6e2e4d757461626c65426f7860315b5b53797374656d2e537472696e672c2053797374656d2e507269766174652e436f72654c69625d5d2c2041637475616c4c61622e436f726591a3616263
 MutableBox.String | MessagePack.TypeDecorating:RoundTrip | ok
+MutableBox.String | MessagePack.Keyed | 91a3616263
+MutableBox.String | MessagePack.Keyed:RoundTrip | ok
 MutableBox.String | Nerdbank | 81a556616c7565a3616263
 MutableBox.String | Nerdbank:RoundTrip | ok
 MutableBox.String | SystemJson | {"value":"abc"}
@@ -654,6 +726,8 @@ PropertyBag.Empty | MessagePack | 91c0
 PropertyBag.Empty | MessagePack:RoundTrip | ok
 PropertyBag.Empty | MessagePack.TypeDecorating | d96d41637475616c4c61622e436f6c6c656374696f6e732e50726f706572747942616760315b5b41637475616c4c61622e53657269616c697a6174696f6e2e54797065536368656d612b416e792c2041637475616c4c61622e436f72655d5d2c2041637475616c4c61622e436f726591c0
 PropertyBag.Empty | MessagePack.TypeDecorating:RoundTrip | ok
+PropertyBag.Empty | MessagePack.Keyed | 91c0
+PropertyBag.Empty | MessagePack.Keyed:RoundTrip | ok
 PropertyBag.Empty | Nerdbank | 91c0
 PropertyBag.Empty | Nerdbank:RoundTrip | ok
 PropertyBag.Empty | SystemJson | {"rawItems":null}
@@ -672,6 +746,8 @@ PropertyBag.Value | MessagePack | 919592a3426f7891c459d95541637475616c4c61622e53
 PropertyBag.Value | MessagePack:RoundTrip | ok
 PropertyBag.Value | MessagePack.TypeDecorating | d96d41637475616c4c61622e436f6c6c656374696f6e732e50726f706572747942616760315b5b41637475616c4c61622e53657269616c697a6174696f6e2e54797065536368656d612b416e792c2041637475616c4c61622e436f72655d5d2c2041637475616c4c61622e436f7265919592a3426f7891c459d95541637475616c4c61622e53657269616c697a6174696f6e2e426f7860315b5b53797374656d2e496e7433322c2053797374656d2e507269766174652e436f72654c69625d5d2c2041637475616c4c61622e436f7265910592a3496e7491c427d92453797374656d2e496e7433322c2053797374656d2e507269766174652e436f72654c69620192a64d6f6d656e7491c430d92541637475616c4c61622e54696d652e4d6f6d656e742c2041637475616c4c61622e436f7265d3003c8b49830a408092a6537472696e6791c429d92553797374656d2e537472696e672c2053797374656d2e507269766174652e436f72654c6962a17892a653796d626f6c91c42bd92541637475616c4c61622e546578742e53796d626f6c2c2041637475616c4c61622e436f7265a373796d
 PropertyBag.Value | MessagePack.TypeDecorating:RoundTrip | ok
+PropertyBag.Value | MessagePack.Keyed | 919592a3426f7891c459d95541637475616c4c61622e53657269616c697a6174696f6e2e426f7860315b5b53797374656d2e496e7433322c2053797374656d2e507269766174652e436f72654c69625d5d2c2041637475616c4c61622e436f7265910592a3496e7491c427d92453797374656d2e496e7433322c2053797374656d2e507269766174652e436f72654c69620192a64d6f6d656e7491c430d92541637475616c4c61622e54696d652e4d6f6d656e742c2041637475616c4c61622e436f7265d3003c8b49830a408092a6537472696e6791c429d92553797374656d2e537472696e672c2053797374656d2e507269766174652e436f72654c6962a17892a653796d626f6c91c42bd92541637475616c4c61622e546578742e53796d626f6c2c2041637475616c4c61622e436f7265a373796d
+PropertyBag.Value | MessagePack.Keyed:RoundTrip | ok
 PropertyBag.Value | Nerdbank | 919592a3426f7891c45fd95541637475616c4c61622e53657269616c697a6174696f6e2e426f7860315b5b53797374656d2e496e7433322c2053797374656d2e507269766174652e436f72654c69625d5d2c2041637475616c4c61622e436f726581a556616c75650592a3496e7491c427d92453797374656d2e496e7433322c2053797374656d2e507269766174652e436f72654c69620192a64d6f6d656e7491c430d92541637475616c4c61622e54696d652e4d6f6d656e742c2041637475616c4c61622e436f7265d3003c8b49830a408092a6537472696e6791c429d92553797374656d2e537472696e672c2053797374656d2e507269766174652e436f72654c6962a17892a653796d626f6c91c42bd92541637475616c4c61622e546578742e53796d626f6c2c2041637475616c4c61622e436f7265a373796d
 PropertyBag.Value | Nerdbank:RoundTrip | ok
 PropertyBag.Value | SystemJson | {"rawItems":[{"key":"Box","serialized":{"json":"/* @type ActualLab.Serialization.Box\u00601[[System.Int32, System.Private.CoreLib]], ActualLab.Core */ {\u0022value\u0022:5}"}},{"key":"Int","serialized":{"json":"/* @type System.Int32, System.Private.CoreLib */ 1"}},{"key":"Moment","serialized":{"json":"/* @type ActualLab.Time.Moment, ActualLab.Core */ \u00222024-01-02T03:04:05.0000000Z\u0022"}},{"key":"String","serialized":{"json":"/* @type System.String, System.Private.CoreLib */ \u0022x\u0022"}},{"key":"Symbol","serialized":{"json":"/* @type ActualLab.Text.Symbol, ActualLab.Core */ \u0022sym\u0022"}}]}
@@ -690,6 +766,8 @@ MutablePropertyBag.Empty | MessagePack | 91c0
 MutablePropertyBag.Empty | MessagePack:RoundTrip | ok
 MutablePropertyBag.Empty | MessagePack.TypeDecorating | d97441637475616c4c61622e436f6c6c656374696f6e732e4d757461626c6550726f706572747942616760315b5b41637475616c4c61622e53657269616c697a6174696f6e2e54797065536368656d612b416e792c2041637475616c4c61622e436f72655d5d2c2041637475616c4c61622e436f726591c0
 MutablePropertyBag.Empty | MessagePack.TypeDecorating:RoundTrip | ok
+MutablePropertyBag.Empty | MessagePack.Keyed | 91c0
+MutablePropertyBag.Empty | MessagePack.Keyed:RoundTrip | ok
 MutablePropertyBag.Empty | Nerdbank | 81a85261774974656d73c0
 MutablePropertyBag.Empty | Nerdbank:RoundTrip | ok
 MutablePropertyBag.Empty | SystemJson | {"rawItems":null}
@@ -708,6 +786,8 @@ MutablePropertyBag.Value | MessagePack | 919592a3426f7891c459d95541637475616c4c6
 MutablePropertyBag.Value | MessagePack:RoundTrip | ok
 MutablePropertyBag.Value | MessagePack.TypeDecorating | d97441637475616c4c61622e436f6c6c656374696f6e732e4d757461626c6550726f706572747942616760315b5b41637475616c4c61622e53657269616c697a6174696f6e2e54797065536368656d612b416e792c2041637475616c4c61622e436f72655d5d2c2041637475616c4c61622e436f7265919592a3426f7891c459d95541637475616c4c61622e53657269616c697a6174696f6e2e426f7860315b5b53797374656d2e496e7433322c2053797374656d2e507269766174652e436f72654c69625d5d2c2041637475616c4c61622e436f7265910592a3496e7491c427d92453797374656d2e496e7433322c2053797374656d2e507269766174652e436f72654c69620192a64d6f6d656e7491c430d92541637475616c4c61622e54696d652e4d6f6d656e742c2041637475616c4c61622e436f7265d3003c8b49830a408092a6537472696e6791c429d92553797374656d2e537472696e672c2053797374656d2e507269766174652e436f72654c6962a17892a653796d626f6c91c42bd92541637475616c4c61622e546578742e53796d626f6c2c2041637475616c4c61622e436f7265a373796d
 MutablePropertyBag.Value | MessagePack.TypeDecorating:RoundTrip | ok
+MutablePropertyBag.Value | MessagePack.Keyed | 919592a3426f7891c459d95541637475616c4c61622e53657269616c697a6174696f6e2e426f7860315b5b53797374656d2e496e7433322c2053797374656d2e507269766174652e436f72654c69625d5d2c2041637475616c4c61622e436f7265910592a3496e7491c427d92453797374656d2e496e7433322c2053797374656d2e507269766174652e436f72654c69620192a64d6f6d656e7491c430d92541637475616c4c61622e54696d652e4d6f6d656e742c2041637475616c4c61622e436f7265d3003c8b49830a408092a6537472696e6791c429d92553797374656d2e537472696e672c2053797374656d2e507269766174652e436f72654c6962a17892a653796d626f6c91c42bd92541637475616c4c61622e546578742e53796d626f6c2c2041637475616c4c61622e436f7265a373796d
+MutablePropertyBag.Value | MessagePack.Keyed:RoundTrip | ok
 MutablePropertyBag.Value | Nerdbank | 81a85261774974656d739592a3426f7891c45fd95541637475616c4c61622e53657269616c697a6174696f6e2e426f7860315b5b53797374656d2e496e7433322c2053797374656d2e507269766174652e436f72654c69625d5d2c2041637475616c4c61622e436f726581a556616c75650592a3496e7491c427d92453797374656d2e496e7433322c2053797374656d2e507269766174652e436f72654c69620192a64d6f6d656e7491c430d92541637475616c4c61622e54696d652e4d6f6d656e742c2041637475616c4c61622e436f7265d3003c8b49830a408092a6537472696e6791c429d92553797374656d2e537472696e672c2053797374656d2e507269766174652e436f72654c6962a17892a653796d626f6c91c42bd92541637475616c4c61622e546578742e53796d626f6c2c2041637475616c4c61622e436f7265a373796d
 MutablePropertyBag.Value | Nerdbank:RoundTrip | ok
 MutablePropertyBag.Value | SystemJson | {"rawItems":[{"key":"Box","serialized":{"json":"/* @type ActualLab.Serialization.Box\u00601[[System.Int32, System.Private.CoreLib]], ActualLab.Core */ {\u0022value\u0022:5}"}},{"key":"Int","serialized":{"json":"/* @type System.Int32, System.Private.CoreLib */ 1"}},{"key":"Moment","serialized":{"json":"/* @type ActualLab.Time.Moment, ActualLab.Core */ \u00222024-01-02T03:04:05.0000000Z\u0022"}},{"key":"String","serialized":{"json":"/* @type System.String, System.Private.CoreLib */ \u0022x\u0022"}},{"key":"Symbol","serialized":{"json":"/* @type ActualLab.Text.Symbol, ActualLab.Core */ \u0022sym\u0022"}}]}
@@ -726,6 +806,8 @@ PropertyBagItem.Value | MessagePack | 92a34b657991c427d92453797374656d2e496e7433
 PropertyBagItem.Value | MessagePack:RoundTrip | ok
 PropertyBagItem.Value | MessagePack.TypeDecorating | d97a41637475616c4c61622e436f6c6c656374696f6e732e496e7465726e616c2e50726f70657274794261674974656d60315b5b41637475616c4c61622e53657269616c697a6174696f6e2e54797065536368656d612b416e792c2041637475616c4c61622e436f72655d5d2c2041637475616c4c61622e436f726592a34b657991c427d92453797374656d2e496e7433322c2053797374656d2e507269766174652e436f72654c696205
 PropertyBagItem.Value | MessagePack.TypeDecorating:RoundTrip | ok
+PropertyBagItem.Value | MessagePack.Keyed | 92a34b657991c427d92453797374656d2e496e7433322c2053797374656d2e507269766174652e436f72654c696205
+PropertyBagItem.Value | MessagePack.Keyed:RoundTrip | ok
 PropertyBagItem.Value | Nerdbank | 92a34b657991c427d92453797374656d2e496e7433322c2053797374656d2e507269766174652e436f72654c696205
 PropertyBagItem.Value | Nerdbank:RoundTrip | ok
 PropertyBagItem.Value | SystemJson | {"key":"Key","serialized":{"json":"/* @type System.Int32, System.Private.CoreLib */ 5"}}
@@ -742,6 +824,8 @@ RedisSubKey.Value | MessagePack | 92a36b657901
 RedisSubKey.Value | MessagePack:RoundTrip | ok
 RedisSubKey.Value | MessagePack.TypeDecorating | d92c41637475616c4c61622e52656469732e52656469735375624b65792c2041637475616c4c61622e526564697392a36b657901
 RedisSubKey.Value | MessagePack.TypeDecorating:RoundTrip | ok
+RedisSubKey.Value | MessagePack.Keyed | 92a36b657901
+RedisSubKey.Value | MessagePack.Keyed:RoundTrip | ok
 RedisSubKey.Value | Nerdbank | 82a34b6579a36b6579ab5061747465726e4d6f646501
 RedisSubKey.Value | Nerdbank:RoundTrip | ok
 RedisSubKey.Value | SystemJson | {"key":"key","patternMode":1}
@@ -756,6 +840,7 @@ ArgumentList.IntString | MemoryPack | !error: MemoryPackSerializationException
 ArgumentList.IntString | MemoryPack.TypeDecorating | !error: MemoryPackSerializationException
 ArgumentList.IntString | MessagePack | !error: InvalidOperationException
 ArgumentList.IntString | MessagePack.TypeDecorating | !error: InvalidOperationException
+ArgumentList.IntString | MessagePack.Keyed | !error: InvalidOperationException
 ArgumentList.IntString | Nerdbank | 80
 ArgumentList.IntString | Nerdbank:RoundTrip | !error: MessagePackSerializationException
 ArgumentList.IntString | SystemJson | {"type":{},"length":2}
@@ -768,6 +853,7 @@ PluginSetInfo.Empty | MemoryPack | !error: MemoryPackSerializationException
 PluginSetInfo.Empty | MemoryPack.TypeDecorating | !error: MemoryPackSerializationException
 PluginSetInfo.Empty | MessagePack | !error: InvalidOperationException
 PluginSetInfo.Empty | MessagePack.TypeDecorating | !error: InvalidOperationException
+PluginSetInfo.Empty | MessagePack.Keyed | !error: InvalidOperationException
 PluginSetInfo.Empty | Nerdbank | 83aa496e666f42795479706580af54797065734279426173655479706580d9225479706573427942617365547970654f7264657265644279446570656e64656e637980
 PluginSetInfo.Empty | Nerdbank:RoundTrip | ok
 PluginSetInfo.Empty | SystemJson | {"infoByType":{},"typesByBaseType":{},"typesByBaseTypeOrderedByDependency":{}}
@@ -782,6 +868,7 @@ PluginInfo.Value | MemoryPack | !error: MemoryPackSerializationException
 PluginInfo.Value | MemoryPack.TypeDecorating | !error: MemoryPackSerializationException
 PluginInfo.Value | MessagePack | !error: InvalidOperationException
 PluginInfo.Value | MessagePack.TypeDecorating | !error: InvalidOperationException
+PluginInfo.Value | MessagePack.Keyed | !error: InvalidOperationException
 PluginInfo.Value | Nerdbank | 88a454797065d92453797374656d2e496e7433322c2053797374656d2e507269766174652e436f72654c6962a9416e636573746f727391d92553797374656d2e4f626a6563742c2053797374656d2e507269766174652e436f72654c6962aa496e746572666163657390aa4361737461626c65546f90ac4361706162696c6974696573919192aa4361706162696c69747991c427d92453797374656d2e496e7433322c2053797374656d2e507269766174652e436f72654c696201ac446570656e64656e6369657390af416c6c446570656e64656e6369657390b64f726465724279446570656e64656e6379496e64657800
 PluginInfo.Value | Nerdbank:RoundTrip | ok
 PluginInfo.Value | SystemJson | {"type":"System.Int32, System.Private.CoreLib","ancestors":["System.Object, System.Private.CoreLib"],"interfaces":[],"castableTo":[],"capabilities":{"rawItems":[{"key":"Capability","serialized":{"json":"/* @type System.Int32, System.Private.CoreLib */ 1"}}]},"dependencies":[],"allDependencies":[],"orderByDependencyIndex":0}
@@ -800,6 +887,8 @@ Option<int>.None | MessagePack | 90
 Option<int>.None | MessagePack:RoundTrip | ok
 Option<int>.None | MessagePack.TypeDecorating | d94a41637475616c4c61622e4f7074696f6e60315b5b53797374656d2e496e7433322c2053797374656d2e507269766174652e436f72654c69625d5d2c2041637475616c4c61622e436f726590
 Option<int>.None | MessagePack.TypeDecorating:RoundTrip | ok
+Option<int>.None | MessagePack.Keyed | 90
+Option<int>.None | MessagePack.Keyed:RoundTrip | ok
 Option<int>.None | Nerdbank | 90
 Option<int>.None | Nerdbank:RoundTrip | ok
 Option<int>.None | SystemJson | {"hasValue":false,"valueOrDefault":0}
@@ -818,6 +907,8 @@ Option<int>.Some | MessagePack | 9105
 Option<int>.Some | MessagePack:RoundTrip | ok
 Option<int>.Some | MessagePack.TypeDecorating | d94a41637475616c4c61622e4f7074696f6e60315b5b53797374656d2e496e7433322c2053797374656d2e507269766174652e436f72654c69625d5d2c2041637475616c4c61622e436f72659105
 Option<int>.Some | MessagePack.TypeDecorating:RoundTrip | ok
+Option<int>.Some | MessagePack.Keyed | 9105
+Option<int>.Some | MessagePack.Keyed:RoundTrip | ok
 Option<int>.Some | Nerdbank | 9105
 Option<int>.Some | Nerdbank:RoundTrip | ok
 Option<int>.Some | SystemJson | {"hasValue":true,"valueOrDefault":5}
@@ -836,6 +927,8 @@ Option<string>.None | MessagePack | 90
 Option<string>.None | MessagePack:RoundTrip | ok
 Option<string>.None | MessagePack.TypeDecorating | d94b41637475616c4c61622e4f7074696f6e60315b5b53797374656d2e537472696e672c2053797374656d2e507269766174652e436f72654c69625d5d2c2041637475616c4c61622e436f726590
 Option<string>.None | MessagePack.TypeDecorating:RoundTrip | ok
+Option<string>.None | MessagePack.Keyed | 90
+Option<string>.None | MessagePack.Keyed:RoundTrip | ok
 Option<string>.None | Nerdbank | 90
 Option<string>.None | Nerdbank:RoundTrip | ok
 Option<string>.None | SystemJson | {"hasValue":false,"valueOrDefault":null}
@@ -854,6 +947,8 @@ Option<string>.Some | MessagePack | 91a3616263
 Option<string>.Some | MessagePack:RoundTrip | ok
 Option<string>.Some | MessagePack.TypeDecorating | d94b41637475616c4c61622e4f7074696f6e60315b5b53797374656d2e537472696e672c2053797374656d2e507269766174652e436f72654c69625d5d2c2041637475616c4c61622e436f726591a3616263
 Option<string>.Some | MessagePack.TypeDecorating:RoundTrip | ok
+Option<string>.Some | MessagePack.Keyed | 91a3616263
+Option<string>.Some | MessagePack.Keyed:RoundTrip | ok
 Option<string>.Some | Nerdbank | 91a3616263
 Option<string>.Some | Nerdbank:RoundTrip | ok
 Option<string>.Some | SystemJson | {"hasValue":true,"valueOrDefault":"abc"}
@@ -872,6 +967,8 @@ Result<Option<int>>.Some | MessagePack | 929105c0
 Result<Option<int>>.Some | MessagePack:RoundTrip | ok
 Result<Option<int>>.Some | MessagePack.TypeDecorating | d97041637475616c4c61622e526573756c7460315b5b41637475616c4c61622e4f7074696f6e60315b5b53797374656d2e496e7433322c2053797374656d2e507269766174652e436f72654c69625d5d2c2041637475616c4c61622e436f72655d5d2c2041637475616c4c61622e436f7265929105c0
 Result<Option<int>>.Some | MessagePack.TypeDecorating:RoundTrip | ok
+Result<Option<int>>.Some | MessagePack.Keyed | 929105c0
+Result<Option<int>>.Some | MessagePack.Keyed:RoundTrip | ok
 Result<Option<int>>.Some | Nerdbank | 929105c0
 Result<Option<int>>.Some | Nerdbank:RoundTrip | ok
 Result<Option<int>>.Some | SystemJson | {"valueOrDefault":{"hasValue":true,"valueOrDefault":5},"exceptionInfo":null}
@@ -890,6 +987,8 @@ Tuple<Option<int>,string>.Some | MessagePack | 929105a178
 Tuple<Option<int>,string>.Some | MessagePack:RoundTrip | ok
 Tuple<Option<int>,string>.Some | MessagePack.TypeDecorating | d9a153797374656d2e56616c75655475706c6560325b5b41637475616c4c61622e4f7074696f6e60315b5b53797374656d2e496e7433322c2053797374656d2e507269766174652e436f72654c69625d5d2c2041637475616c4c61622e436f72655d2c5b53797374656d2e537472696e672c2053797374656d2e507269766174652e436f72654c69625d5d2c2053797374656d2e507269766174652e436f72654c6962929105a178
 Tuple<Option<int>,string>.Some | MessagePack.TypeDecorating:RoundTrip | ok
+Tuple<Option<int>,string>.Some | MessagePack.Keyed | 929105a178
+Tuple<Option<int>,string>.Some | MessagePack.Keyed:RoundTrip | ok
 Tuple<Option<int>,string>.Some | Nerdbank | 929105a178
 Tuple<Option<int>,string>.Some | Nerdbank:RoundTrip | ok
 Tuple<Option<int>,string>.Some | SystemJson | {}
@@ -908,6 +1007,8 @@ Dictionary<string,Option<int>> | MessagePack | 82a1619105a16290
 Dictionary<string,Option<int>> | MessagePack:RoundTrip | ok
 Dictionary<string,Option<int>> | MessagePack.TypeDecorating | d9b553797374656d2e436f6c6c656374696f6e732e47656e657269632e44696374696f6e61727960325b5b53797374656d2e537472696e672c2053797374656d2e507269766174652e436f72654c69625d2c5b41637475616c4c61622e4f7074696f6e60315b5b53797374656d2e496e7433322c2053797374656d2e507269766174652e436f72654c69625d5d2c2041637475616c4c61622e436f72655d5d2c2053797374656d2e507269766174652e436f72654c696282a1619105a16290
 Dictionary<string,Option<int>> | MessagePack.TypeDecorating:RoundTrip | ok
+Dictionary<string,Option<int>> | MessagePack.Keyed | 82a1619105a16290
+Dictionary<string,Option<int>> | MessagePack.Keyed:RoundTrip | ok
 Dictionary<string,Option<int>> | Nerdbank | 82a1619105a16290
 Dictionary<string,Option<int>> | Nerdbank:RoundTrip | ok
 Dictionary<string,Option<int>> | SystemJson | {"a":{"hasValue":true,"valueOrDefault":5},"b":{"hasValue":false,"valueOrDefault":0}}
@@ -926,6 +1027,8 @@ ApiOption<int>.None | MessagePack | 90
 ApiOption<int>.None | MessagePack:RoundTrip | ok
 ApiOption<int>.None | MessagePack.TypeDecorating | d96541637475616c4c61622e4170692e4170694f7074696f6e60315b5b53797374656d2e496e7433322c2053797374656d2e507269766174652e436f72654c69625d5d2c2041637475616c4c61622e53657269616c697a6174696f6e2e4d656d6f72795061636b90
 ApiOption<int>.None | MessagePack.TypeDecorating:RoundTrip | ok
+ApiOption<int>.None | MessagePack.Keyed | 90
+ApiOption<int>.None | MessagePack.Keyed:RoundTrip | ok
 ApiOption<int>.None | Nerdbank | !skipped
 ApiOption<int>.None | SystemJson | {"hasValue":false,"valueOrDefault":0}
 ApiOption<int>.None | SystemJson:RoundTrip | ok
@@ -943,6 +1046,8 @@ ApiOption<int>.Some | MessagePack | 9105
 ApiOption<int>.Some | MessagePack:RoundTrip | ok
 ApiOption<int>.Some | MessagePack.TypeDecorating | d96541637475616c4c61622e4170692e4170694f7074696f6e60315b5b53797374656d2e496e7433322c2053797374656d2e507269766174652e436f72654c69625d5d2c2041637475616c4c61622e53657269616c697a6174696f6e2e4d656d6f72795061636b9105
 ApiOption<int>.Some | MessagePack.TypeDecorating:RoundTrip | ok
+ApiOption<int>.Some | MessagePack.Keyed | 9105
+ApiOption<int>.Some | MessagePack.Keyed:RoundTrip | ok
 ApiOption<int>.Some | Nerdbank | !skipped
 ApiOption<int>.Some | SystemJson | {"hasValue":true,"valueOrDefault":5}
 ApiOption<int>.Some | SystemJson:RoundTrip | ok
@@ -960,6 +1065,8 @@ ApiOption<string>.None | MessagePack | 90
 ApiOption<string>.None | MessagePack:RoundTrip | ok
 ApiOption<string>.None | MessagePack.TypeDecorating | d96641637475616c4c61622e4170692e4170694f7074696f6e60315b5b53797374656d2e537472696e672c2053797374656d2e507269766174652e436f72654c69625d5d2c2041637475616c4c61622e53657269616c697a6174696f6e2e4d656d6f72795061636b90
 ApiOption<string>.None | MessagePack.TypeDecorating:RoundTrip | ok
+ApiOption<string>.None | MessagePack.Keyed | 90
+ApiOption<string>.None | MessagePack.Keyed:RoundTrip | ok
 ApiOption<string>.None | Nerdbank | !skipped
 ApiOption<string>.None | SystemJson | {"hasValue":false,"valueOrDefault":null}
 ApiOption<string>.None | SystemJson:RoundTrip | ok
@@ -977,6 +1084,8 @@ ApiOption<string>.Some | MessagePack | 91a3616263
 ApiOption<string>.Some | MessagePack:RoundTrip | ok
 ApiOption<string>.Some | MessagePack.TypeDecorating | d96641637475616c4c61622e4170692e4170694f7074696f6e60315b5b53797374656d2e537472696e672c2053797374656d2e507269766174652e436f72654c69625d5d2c2041637475616c4c61622e53657269616c697a6174696f6e2e4d656d6f72795061636b91a3616263
 ApiOption<string>.Some | MessagePack.TypeDecorating:RoundTrip | ok
+ApiOption<string>.Some | MessagePack.Keyed | 91a3616263
+ApiOption<string>.Some | MessagePack.Keyed:RoundTrip | ok
 ApiOption<string>.Some | Nerdbank | !skipped
 ApiOption<string>.Some | SystemJson | {"hasValue":true,"valueOrDefault":"abc"}
 ApiOption<string>.Some | SystemJson:RoundTrip | ok
@@ -994,6 +1103,8 @@ Result<ApiOption<int>>.Some | MessagePack | 929105c0
 Result<ApiOption<int>>.Some | MessagePack:RoundTrip | ok
 Result<ApiOption<int>>.Some | MessagePack.TypeDecorating | d98b41637475616c4c61622e526573756c7460315b5b41637475616c4c61622e4170692e4170694f7074696f6e60315b5b53797374656d2e496e7433322c2053797374656d2e507269766174652e436f72654c69625d5d2c2041637475616c4c61622e53657269616c697a6174696f6e2e4d656d6f72795061636b5d5d2c2041637475616c4c61622e436f7265929105c0
 Result<ApiOption<int>>.Some | MessagePack.TypeDecorating:RoundTrip | ok
+Result<ApiOption<int>>.Some | MessagePack.Keyed | 929105c0
+Result<ApiOption<int>>.Some | MessagePack.Keyed:RoundTrip | ok
 Result<ApiOption<int>>.Some | Nerdbank | !skipped
 Result<ApiOption<int>>.Some | SystemJson | {"valueOrDefault":{"hasValue":true,"valueOrDefault":5},"exceptionInfo":null}
 Result<ApiOption<int>>.Some | SystemJson:RoundTrip | ok
@@ -1011,6 +1122,8 @@ Tuple<ApiOption<int>,string>.Some | MessagePack | 929105a178
 Tuple<ApiOption<int>,string>.Some | MessagePack:RoundTrip | ok
 Tuple<ApiOption<int>,string>.Some | MessagePack.TypeDecorating | d9bc53797374656d2e56616c75655475706c6560325b5b41637475616c4c61622e4170692e4170694f7074696f6e60315b5b53797374656d2e496e7433322c2053797374656d2e507269766174652e436f72654c69625d5d2c2041637475616c4c61622e53657269616c697a6174696f6e2e4d656d6f72795061636b5d2c5b53797374656d2e537472696e672c2053797374656d2e507269766174652e436f72654c69625d5d2c2053797374656d2e507269766174652e436f72654c6962929105a178
 Tuple<ApiOption<int>,string>.Some | MessagePack.TypeDecorating:RoundTrip | ok
+Tuple<ApiOption<int>,string>.Some | MessagePack.Keyed | 929105a178
+Tuple<ApiOption<int>,string>.Some | MessagePack.Keyed:RoundTrip | ok
 Tuple<ApiOption<int>,string>.Some | Nerdbank | !skipped
 Tuple<ApiOption<int>,string>.Some | SystemJson | {}
 Tuple<ApiOption<int>,string>.Some | SystemJson:RoundTrip | ok
@@ -1028,6 +1141,8 @@ Dictionary<string,ApiOption<int>> | MessagePack | 82a1619105a16290
 Dictionary<string,ApiOption<int>> | MessagePack:RoundTrip | ok
 Dictionary<string,ApiOption<int>> | MessagePack.TypeDecorating | d9d053797374656d2e436f6c6c656374696f6e732e47656e657269632e44696374696f6e61727960325b5b53797374656d2e537472696e672c2053797374656d2e507269766174652e436f72654c69625d2c5b41637475616c4c61622e4170692e4170694f7074696f6e60315b5b53797374656d2e496e7433322c2053797374656d2e507269766174652e436f72654c69625d5d2c2041637475616c4c61622e53657269616c697a6174696f6e2e4d656d6f72795061636b5d5d2c2053797374656d2e507269766174652e436f72654c696282a1619105a16290
 Dictionary<string,ApiOption<int>> | MessagePack.TypeDecorating:RoundTrip | ok
+Dictionary<string,ApiOption<int>> | MessagePack.Keyed | 82a1619105a16290
+Dictionary<string,ApiOption<int>> | MessagePack.Keyed:RoundTrip | ok
 Dictionary<string,ApiOption<int>> | Nerdbank | !skipped
 Dictionary<string,ApiOption<int>> | SystemJson | {"a":{"hasValue":true,"valueOrDefault":5},"b":{"hasValue":false,"valueOrDefault":0}}
 Dictionary<string,ApiOption<int>> | SystemJson:RoundTrip | ok
@@ -1045,6 +1160,8 @@ ApiNullable<int>.Null | MessagePack | c0
 ApiNullable<int>.Null | MessagePack:RoundTrip | ok
 ApiNullable<int>.Null | MessagePack.TypeDecorating | d96741637475616c4c61622e4170692e4170694e756c6c61626c6560315b5b53797374656d2e496e7433322c2053797374656d2e507269766174652e436f72654c69625d5d2c2041637475616c4c61622e53657269616c697a6174696f6e2e4d656d6f72795061636bc0
 ApiNullable<int>.Null | MessagePack.TypeDecorating:RoundTrip | ok
+ApiNullable<int>.Null | MessagePack.Keyed | c0
+ApiNullable<int>.Null | MessagePack.Keyed:RoundTrip | ok
 ApiNullable<int>.Null | Nerdbank | !skipped
 ApiNullable<int>.Null | SystemJson | {"value":null}
 ApiNullable<int>.Null | SystemJson:RoundTrip | ok
@@ -1062,6 +1179,8 @@ ApiNullable<int>.Value | MessagePack | 05
 ApiNullable<int>.Value | MessagePack:RoundTrip | ok
 ApiNullable<int>.Value | MessagePack.TypeDecorating | d96741637475616c4c61622e4170692e4170694e756c6c61626c6560315b5b53797374656d2e496e7433322c2053797374656d2e507269766174652e436f72654c69625d5d2c2041637475616c4c61622e53657269616c697a6174696f6e2e4d656d6f72795061636b05
 ApiNullable<int>.Value | MessagePack.TypeDecorating:RoundTrip | ok
+ApiNullable<int>.Value | MessagePack.Keyed | 05
+ApiNullable<int>.Value | MessagePack.Keyed:RoundTrip | ok
 ApiNullable<int>.Value | Nerdbank | !skipped
 ApiNullable<int>.Value | SystemJson | {"value":5}
 ApiNullable<int>.Value | SystemJson:RoundTrip | ok
@@ -1079,6 +1198,8 @@ ApiNullable<long>.Value | MessagePack | cf0000011f71fb04cb
 ApiNullable<long>.Value | MessagePack:RoundTrip | ok
 ApiNullable<long>.Value | MessagePack.TypeDecorating | d96741637475616c4c61622e4170692e4170694e756c6c61626c6560315b5b53797374656d2e496e7436342c2053797374656d2e507269766174652e436f72654c69625d5d2c2041637475616c4c61622e53657269616c697a6174696f6e2e4d656d6f72795061636bcf0000011f71fb04cb
 ApiNullable<long>.Value | MessagePack.TypeDecorating:RoundTrip | ok
+ApiNullable<long>.Value | MessagePack.Keyed | cf0000011f71fb04cb
+ApiNullable<long>.Value | MessagePack.Keyed:RoundTrip | ok
 ApiNullable<long>.Value | Nerdbank | !skipped
 ApiNullable<long>.Value | SystemJson | {"value":1234567890123}
 ApiNullable<long>.Value | SystemJson:RoundTrip | ok
@@ -1096,6 +1217,8 @@ Result<ApiNullable<int>>.Value | MessagePack | 9205c0
 Result<ApiNullable<int>>.Value | MessagePack:RoundTrip | ok
 Result<ApiNullable<int>>.Value | MessagePack.TypeDecorating | d98d41637475616c4c61622e526573756c7460315b5b41637475616c4c61622e4170692e4170694e756c6c61626c6560315b5b53797374656d2e496e7433322c2053797374656d2e507269766174652e436f72654c69625d5d2c2041637475616c4c61622e53657269616c697a6174696f6e2e4d656d6f72795061636b5d5d2c2041637475616c4c61622e436f72659205c0
 Result<ApiNullable<int>>.Value | MessagePack.TypeDecorating:RoundTrip | ok
+Result<ApiNullable<int>>.Value | MessagePack.Keyed | 9205c0
+Result<ApiNullable<int>>.Value | MessagePack.Keyed:RoundTrip | ok
 Result<ApiNullable<int>>.Value | Nerdbank | !skipped
 Result<ApiNullable<int>>.Value | SystemJson | {"valueOrDefault":{"value":5},"exceptionInfo":null}
 Result<ApiNullable<int>>.Value | SystemJson:RoundTrip | ok
@@ -1113,6 +1236,8 @@ Tuple<ApiNullable<int>,string>.Value | MessagePack | 9205a178
 Tuple<ApiNullable<int>,string>.Value | MessagePack:RoundTrip | ok
 Tuple<ApiNullable<int>,string>.Value | MessagePack.TypeDecorating | d9be53797374656d2e56616c75655475706c6560325b5b41637475616c4c61622e4170692e4170694e756c6c61626c6560315b5b53797374656d2e496e7433322c2053797374656d2e507269766174652e436f72654c69625d5d2c2041637475616c4c61622e53657269616c697a6174696f6e2e4d656d6f72795061636b5d2c5b53797374656d2e537472696e672c2053797374656d2e507269766174652e436f72654c69625d5d2c2053797374656d2e507269766174652e436f72654c69629205a178
 Tuple<ApiNullable<int>,string>.Value | MessagePack.TypeDecorating:RoundTrip | ok
+Tuple<ApiNullable<int>,string>.Value | MessagePack.Keyed | 9205a178
+Tuple<ApiNullable<int>,string>.Value | MessagePack.Keyed:RoundTrip | ok
 Tuple<ApiNullable<int>,string>.Value | Nerdbank | !skipped
 Tuple<ApiNullable<int>,string>.Value | SystemJson | {}
 Tuple<ApiNullable<int>,string>.Value | SystemJson:RoundTrip | ok
@@ -1130,6 +1255,8 @@ Dictionary<string,ApiNullable<int>> | MessagePack | 82a16105a162c0
 Dictionary<string,ApiNullable<int>> | MessagePack:RoundTrip | ok
 Dictionary<string,ApiNullable<int>> | MessagePack.TypeDecorating | d9d253797374656d2e436f6c6c656374696f6e732e47656e657269632e44696374696f6e61727960325b5b53797374656d2e537472696e672c2053797374656d2e507269766174652e436f72654c69625d2c5b41637475616c4c61622e4170692e4170694e756c6c61626c6560315b5b53797374656d2e496e7433322c2053797374656d2e507269766174652e436f72654c69625d5d2c2041637475616c4c61622e53657269616c697a6174696f6e2e4d656d6f72795061636b5d5d2c2053797374656d2e507269766174652e436f72654c696282a16105a162c0
 Dictionary<string,ApiNullable<int>> | MessagePack.TypeDecorating:RoundTrip | ok
+Dictionary<string,ApiNullable<int>> | MessagePack.Keyed | 82a16105a162c0
+Dictionary<string,ApiNullable<int>> | MessagePack.Keyed:RoundTrip | ok
 Dictionary<string,ApiNullable<int>> | Nerdbank | !skipped
 Dictionary<string,ApiNullable<int>> | SystemJson | {"a":{"value":5},"b":{"value":null}}
 Dictionary<string,ApiNullable<int>> | SystemJson:RoundTrip | ok
@@ -1147,6 +1274,8 @@ ApiNullable8<int>.Null | MessagePack | c0
 ApiNullable8<int>.Null | MessagePack:RoundTrip | ok
 ApiNullable8<int>.Null | MessagePack.TypeDecorating | d96841637475616c4c61622e4170692e4170694e756c6c61626c653860315b5b53797374656d2e496e7433322c2053797374656d2e507269766174652e436f72654c69625d5d2c2041637475616c4c61622e53657269616c697a6174696f6e2e4d656d6f72795061636bc0
 ApiNullable8<int>.Null | MessagePack.TypeDecorating:RoundTrip | ok
+ApiNullable8<int>.Null | MessagePack.Keyed | c0
+ApiNullable8<int>.Null | MessagePack.Keyed:RoundTrip | ok
 ApiNullable8<int>.Null | Nerdbank | !skipped
 ApiNullable8<int>.Null | SystemJson | {"value":null}
 ApiNullable8<int>.Null | SystemJson:RoundTrip | ok
@@ -1164,6 +1293,8 @@ ApiNullable8<int>.Value | MessagePack | 05
 ApiNullable8<int>.Value | MessagePack:RoundTrip | ok
 ApiNullable8<int>.Value | MessagePack.TypeDecorating | d96841637475616c4c61622e4170692e4170694e756c6c61626c653860315b5b53797374656d2e496e7433322c2053797374656d2e507269766174652e436f72654c69625d5d2c2041637475616c4c61622e53657269616c697a6174696f6e2e4d656d6f72795061636b05
 ApiNullable8<int>.Value | MessagePack.TypeDecorating:RoundTrip | ok
+ApiNullable8<int>.Value | MessagePack.Keyed | 05
+ApiNullable8<int>.Value | MessagePack.Keyed:RoundTrip | ok
 ApiNullable8<int>.Value | Nerdbank | !skipped
 ApiNullable8<int>.Value | SystemJson | {"value":5}
 ApiNullable8<int>.Value | SystemJson:RoundTrip | ok
@@ -1181,6 +1312,8 @@ ApiNullable8<long>.Value | MessagePack | cf0000011f71fb04cb
 ApiNullable8<long>.Value | MessagePack:RoundTrip | ok
 ApiNullable8<long>.Value | MessagePack.TypeDecorating | d96841637475616c4c61622e4170692e4170694e756c6c61626c653860315b5b53797374656d2e496e7436342c2053797374656d2e507269766174652e436f72654c69625d5d2c2041637475616c4c61622e53657269616c697a6174696f6e2e4d656d6f72795061636bcf0000011f71fb04cb
 ApiNullable8<long>.Value | MessagePack.TypeDecorating:RoundTrip | ok
+ApiNullable8<long>.Value | MessagePack.Keyed | cf0000011f71fb04cb
+ApiNullable8<long>.Value | MessagePack.Keyed:RoundTrip | ok
 ApiNullable8<long>.Value | Nerdbank | !skipped
 ApiNullable8<long>.Value | SystemJson | {"value":1234567890123}
 ApiNullable8<long>.Value | SystemJson:RoundTrip | ok
@@ -1198,6 +1331,8 @@ Result<ApiNullable8<int>>.Value | MessagePack | 9205c0
 Result<ApiNullable8<int>>.Value | MessagePack:RoundTrip | ok
 Result<ApiNullable8<int>>.Value | MessagePack.TypeDecorating | d98e41637475616c4c61622e526573756c7460315b5b41637475616c4c61622e4170692e4170694e756c6c61626c653860315b5b53797374656d2e496e7433322c2053797374656d2e507269766174652e436f72654c69625d5d2c2041637475616c4c61622e53657269616c697a6174696f6e2e4d656d6f72795061636b5d5d2c2041637475616c4c61622e436f72659205c0
 Result<ApiNullable8<int>>.Value | MessagePack.TypeDecorating:RoundTrip | ok
+Result<ApiNullable8<int>>.Value | MessagePack.Keyed | 9205c0
+Result<ApiNullable8<int>>.Value | MessagePack.Keyed:RoundTrip | ok
 Result<ApiNullable8<int>>.Value | Nerdbank | !skipped
 Result<ApiNullable8<int>>.Value | SystemJson | {"valueOrDefault":{"value":5},"exceptionInfo":null}
 Result<ApiNullable8<int>>.Value | SystemJson:RoundTrip | ok
@@ -1215,6 +1350,8 @@ Tuple<ApiNullable8<int>,string>.Value | MessagePack | 9205a178
 Tuple<ApiNullable8<int>,string>.Value | MessagePack:RoundTrip | ok
 Tuple<ApiNullable8<int>,string>.Value | MessagePack.TypeDecorating | d9bf53797374656d2e56616c75655475706c6560325b5b41637475616c4c61622e4170692e4170694e756c6c61626c653860315b5b53797374656d2e496e7433322c2053797374656d2e507269766174652e436f72654c69625d5d2c2041637475616c4c61622e53657269616c697a6174696f6e2e4d656d6f72795061636b5d2c5b53797374656d2e537472696e672c2053797374656d2e507269766174652e436f72654c69625d5d2c2053797374656d2e507269766174652e436f72654c69629205a178
 Tuple<ApiNullable8<int>,string>.Value | MessagePack.TypeDecorating:RoundTrip | ok
+Tuple<ApiNullable8<int>,string>.Value | MessagePack.Keyed | 9205a178
+Tuple<ApiNullable8<int>,string>.Value | MessagePack.Keyed:RoundTrip | ok
 Tuple<ApiNullable8<int>,string>.Value | Nerdbank | !skipped
 Tuple<ApiNullable8<int>,string>.Value | SystemJson | {}
 Tuple<ApiNullable8<int>,string>.Value | SystemJson:RoundTrip | ok
@@ -1232,6 +1369,8 @@ Dictionary<string,ApiNullable8<int>> | MessagePack | 82a16105a162c0
 Dictionary<string,ApiNullable8<int>> | MessagePack:RoundTrip | ok
 Dictionary<string,ApiNullable8<int>> | MessagePack.TypeDecorating | d9d353797374656d2e436f6c6c656374696f6e732e47656e657269632e44696374696f6e61727960325b5b53797374656d2e537472696e672c2053797374656d2e507269766174652e436f72654c69625d2c5b41637475616c4c61622e4170692e4170694e756c6c61626c653860315b5b53797374656d2e496e7433322c2053797374656d2e507269766174652e436f72654c69625d5d2c2041637475616c4c61622e53657269616c697a6174696f6e2e4d656d6f72795061636b5d5d2c2053797374656d2e507269766174652e436f72654c696282a16105a162c0
 Dictionary<string,ApiNullable8<int>> | MessagePack.TypeDecorating:RoundTrip | ok
+Dictionary<string,ApiNullable8<int>> | MessagePack.Keyed | 82a16105a162c0
+Dictionary<string,ApiNullable8<int>> | MessagePack.Keyed:RoundTrip | ok
 Dictionary<string,ApiNullable8<int>> | Nerdbank | !skipped
 Dictionary<string,ApiNullable8<int>> | SystemJson | {"a":{"value":5},"b":{"value":null}}
 Dictionary<string,ApiNullable8<int>> | SystemJson:RoundTrip | ok
@@ -1249,6 +1388,8 @@ Result<int>.Default | MessagePack | 9200c0
 Result<int>.Default | MessagePack:RoundTrip | ok
 Result<int>.Default | MessagePack.TypeDecorating | d94a41637475616c4c61622e526573756c7460315b5b53797374656d2e496e7433322c2053797374656d2e507269766174652e436f72654c69625d5d2c2041637475616c4c61622e436f72659200c0
 Result<int>.Default | MessagePack.TypeDecorating:RoundTrip | ok
+Result<int>.Default | MessagePack.Keyed | 9200c0
+Result<int>.Default | MessagePack.Keyed:RoundTrip | ok
 Result<int>.Default | Nerdbank | 9200c0
 Result<int>.Default | Nerdbank:RoundTrip | ok
 Result<int>.Default | SystemJson | {"valueOrDefault":0,"exceptionInfo":null}
@@ -1267,6 +1408,8 @@ Result<int>.Value | MessagePack | 9205c0
 Result<int>.Value | MessagePack:RoundTrip | ok
 Result<int>.Value | MessagePack.TypeDecorating | d94a41637475616c4c61622e526573756c7460315b5b53797374656d2e496e7433322c2053797374656d2e507269766174652e436f72654c69625d5d2c2041637475616c4c61622e436f72659205c0
 Result<int>.Value | MessagePack.TypeDecorating:RoundTrip | ok
+Result<int>.Value | MessagePack.Keyed | 9205c0
+Result<int>.Value | MessagePack.Keyed:RoundTrip | ok
 Result<int>.Value | Nerdbank | 9205c0
 Result<int>.Value | Nerdbank:RoundTrip | ok
 Result<int>.Value | SystemJson | {"valueOrDefault":5,"exceptionInfo":null}
@@ -1285,6 +1428,8 @@ Result<string>.Value | MessagePack | 92a3616263c0
 Result<string>.Value | MessagePack:RoundTrip | ok
 Result<string>.Value | MessagePack.TypeDecorating | d94b41637475616c4c61622e526573756c7460315b5b53797374656d2e537472696e672c2053797374656d2e507269766174652e436f72654c69625d5d2c2041637475616c4c61622e436f726592a3616263c0
 Result<string>.Value | MessagePack.TypeDecorating:RoundTrip | ok
+Result<string>.Value | MessagePack.Keyed | 92a3616263c0
+Result<string>.Value | MessagePack.Keyed:RoundTrip | ok
 Result<string>.Value | Nerdbank | 92a3616263c0
 Result<string>.Value | Nerdbank:RoundTrip | ok
 Result<string>.Value | SystemJson | {"valueOrDefault":"abc","exceptionInfo":null}
@@ -1303,6 +1448,8 @@ Result<int>.Error | MessagePack | 920082a754797065526566d93853797374656d2e496e76
 Result<int>.Error | MessagePack:RoundTrip | ok
 Result<int>.Error | MessagePack.TypeDecorating | d94a41637475616c4c61622e526573756c7460315b5b53797374656d2e496e7433322c2053797374656d2e507269766174652e436f72654c69625d5d2c2041637475616c4c61622e436f7265920082a754797065526566d93853797374656d2e496e76616c69644f7065726174696f6e457863657074696f6e2c2053797374656d2e507269766174652e436f72654c6962a74d657373616765a54661696c21
 Result<int>.Error | MessagePack.TypeDecorating:RoundTrip | ok
+Result<int>.Error | MessagePack.Keyed | 920082a754797065526566d93853797374656d2e496e76616c69644f7065726174696f6e457863657074696f6e2c2053797374656d2e507269766174652e436f72654c6962a74d657373616765a54661696c21
+Result<int>.Error | MessagePack.Keyed:RoundTrip | ok
 Result<int>.Error | Nerdbank | 920082a754797065526566d93853797374656d2e496e76616c69644f7065726174696f6e457863657074696f6e2c2053797374656d2e507269766174652e436f72654c6962a74d657373616765a54661696c21
 Result<int>.Error | Nerdbank:RoundTrip | ok
 Result<int>.Error | SystemJson | {"valueOrDefault":0,"exceptionInfo":{"typeRef":"System.InvalidOperationException, System.Private.CoreLib","message":"Fail!"}}
@@ -1321,6 +1468,8 @@ ApiArray<string>.Empty | MessagePack | 90
 ApiArray<string>.Empty | MessagePack:RoundTrip | ok
 ApiArray<string>.Empty | MessagePack.TypeDecorating | d95141637475616c4c61622e4170692e417069417272617960315b5b53797374656d2e537472696e672c2053797374656d2e507269766174652e436f72654c69625d5d2c2041637475616c4c61622e436f726590
 ApiArray<string>.Empty | MessagePack.TypeDecorating:RoundTrip | ok
+ApiArray<string>.Empty | MessagePack.Keyed | 90
+ApiArray<string>.Empty | MessagePack.Keyed:RoundTrip | ok
 ApiArray<string>.Empty | Nerdbank | 90
 ApiArray<string>.Empty | Nerdbank:RoundTrip | ok
 ApiArray<string>.Empty | SystemJson | []
@@ -1339,6 +1488,8 @@ ApiArray<string>.Value | MessagePack | 92a161a162
 ApiArray<string>.Value | MessagePack:RoundTrip | ok
 ApiArray<string>.Value | MessagePack.TypeDecorating | d95141637475616c4c61622e4170692e417069417272617960315b5b53797374656d2e537472696e672c2053797374656d2e507269766174652e436f72654c69625d5d2c2041637475616c4c61622e436f726592a161a162
 ApiArray<string>.Value | MessagePack.TypeDecorating:RoundTrip | ok
+ApiArray<string>.Value | MessagePack.Keyed | 92a161a162
+ApiArray<string>.Value | MessagePack.Keyed:RoundTrip | ok
 ApiArray<string>.Value | Nerdbank | 92a161a162
 ApiArray<string>.Value | Nerdbank:RoundTrip | ok
 ApiArray<string>.Value | SystemJson | ["a","b"]
@@ -1357,6 +1508,8 @@ ApiArray<int>.Value | MessagePack | 93010203
 ApiArray<int>.Value | MessagePack:RoundTrip | ok
 ApiArray<int>.Value | MessagePack.TypeDecorating | d95041637475616c4c61622e4170692e417069417272617960315b5b53797374656d2e496e7433322c2053797374656d2e507269766174652e436f72654c69625d5d2c2041637475616c4c61622e436f726593010203
 ApiArray<int>.Value | MessagePack.TypeDecorating:RoundTrip | ok
+ApiArray<int>.Value | MessagePack.Keyed | 93010203
+ApiArray<int>.Value | MessagePack.Keyed:RoundTrip | ok
 ApiArray<int>.Value | Nerdbank | 93010203
 ApiArray<int>.Value | Nerdbank:RoundTrip | ok
 ApiArray<int>.Value | SystemJson | [1,2,3]
@@ -1375,6 +1528,8 @@ ApiList<string>.Empty | MessagePack | 90
 ApiList<string>.Empty | MessagePack:RoundTrip | ok
 ApiList<string>.Empty | MessagePack.TypeDecorating | d95041637475616c4c61622e4170692e4170694c69737460315b5b53797374656d2e537472696e672c2053797374656d2e507269766174652e436f72654c69625d5d2c2041637475616c4c61622e436f726590
 ApiList<string>.Empty | MessagePack.TypeDecorating:RoundTrip | ok
+ApiList<string>.Empty | MessagePack.Keyed | 90
+ApiList<string>.Empty | MessagePack.Keyed:RoundTrip | ok
 ApiList<string>.Empty | Nerdbank | 90
 ApiList<string>.Empty | Nerdbank:RoundTrip | ok
 ApiList<string>.Empty | SystemJson | []
@@ -1393,6 +1548,8 @@ ApiList<string>.Value | MessagePack | 92a162a161
 ApiList<string>.Value | MessagePack:RoundTrip | ok
 ApiList<string>.Value | MessagePack.TypeDecorating | d95041637475616c4c61622e4170692e4170694c69737460315b5b53797374656d2e537472696e672c2053797374656d2e507269766174652e436f72654c69625d5d2c2041637475616c4c61622e436f726592a162a161
 ApiList<string>.Value | MessagePack.TypeDecorating:RoundTrip | ok
+ApiList<string>.Value | MessagePack.Keyed | 92a162a161
+ApiList<string>.Value | MessagePack.Keyed:RoundTrip | ok
 ApiList<string>.Value | Nerdbank | 92a162a161
 ApiList<string>.Value | Nerdbank:RoundTrip | ok
 ApiList<string>.Value | SystemJson | ["b","a"]
@@ -1411,6 +1568,8 @@ ApiSet<string>.Empty | MessagePack | 90
 ApiSet<string>.Empty | MessagePack:RoundTrip | ok
 ApiSet<string>.Empty | MessagePack.TypeDecorating | d94f41637475616c4c61622e4170692e41706953657460315b5b53797374656d2e537472696e672c2053797374656d2e507269766174652e436f72654c69625d5d2c2041637475616c4c61622e436f726590
 ApiSet<string>.Empty | MessagePack.TypeDecorating:RoundTrip | ok
+ApiSet<string>.Empty | MessagePack.Keyed | 90
+ApiSet<string>.Empty | MessagePack.Keyed:RoundTrip | ok
 ApiSet<string>.Empty | Nerdbank | 90
 ApiSet<string>.Empty | Nerdbank:RoundTrip | ok
 ApiSet<string>.Empty | SystemJson | []
@@ -1429,6 +1588,8 @@ ApiSet<string>.Value | MessagePack | 93a161a162a163
 ApiSet<string>.Value | MessagePack:RoundTrip | ok
 ApiSet<string>.Value | MessagePack.TypeDecorating | d94f41637475616c4c61622e4170692e41706953657460315b5b53797374656d2e537472696e672c2053797374656d2e507269766174652e436f72654c69625d5d2c2041637475616c4c61622e436f726593a161a162a163
 ApiSet<string>.Value | MessagePack.TypeDecorating:RoundTrip | ok
+ApiSet<string>.Value | MessagePack.Keyed | 93a161a162a163
+ApiSet<string>.Value | MessagePack.Keyed:RoundTrip | ok
 ApiSet<string>.Value | Nerdbank | 93a161a162a163
 ApiSet<string>.Value | Nerdbank:RoundTrip | ok
 ApiSet<string>.Value | SystemJson | ["a","b","c"]
@@ -1447,6 +1608,8 @@ ApiSet<int>.Value | MessagePack | 93010203
 ApiSet<int>.Value | MessagePack:RoundTrip | ok
 ApiSet<int>.Value | MessagePack.TypeDecorating | d94e41637475616c4c61622e4170692e41706953657460315b5b53797374656d2e496e7433322c2053797374656d2e507269766174652e436f72654c69625d5d2c2041637475616c4c61622e436f726593010203
 ApiSet<int>.Value | MessagePack.TypeDecorating:RoundTrip | ok
+ApiSet<int>.Value | MessagePack.Keyed | 93010203
+ApiSet<int>.Value | MessagePack.Keyed:RoundTrip | ok
 ApiSet<int>.Value | Nerdbank | 93010203
 ApiSet<int>.Value | Nerdbank:RoundTrip | ok
 ApiSet<int>.Value | SystemJson | [1,2,3]
@@ -1465,6 +1628,8 @@ ApiMap<string,int>.Empty | MessagePack | 80
 ApiMap<string,int>.Empty | MessagePack:RoundTrip | ok
 ApiMap<string,int>.Empty | MessagePack.TypeDecorating | d97641637475616c4c61622e4170692e4170694d617060325b5b53797374656d2e537472696e672c2053797374656d2e507269766174652e436f72654c69625d2c5b53797374656d2e496e7433322c2053797374656d2e507269766174652e436f72654c69625d5d2c2041637475616c4c61622e436f726580
 ApiMap<string,int>.Empty | MessagePack.TypeDecorating:RoundTrip | ok
+ApiMap<string,int>.Empty | MessagePack.Keyed | 80
+ApiMap<string,int>.Empty | MessagePack.Keyed:RoundTrip | ok
 ApiMap<string,int>.Empty | Nerdbank | 80
 ApiMap<string,int>.Empty | Nerdbank:RoundTrip | ok
 ApiMap<string,int>.Empty | SystemJson | {}
@@ -1483,6 +1648,8 @@ ApiMap<string,int>.Value | MessagePack | 83a16101a16202a16303
 ApiMap<string,int>.Value | MessagePack:RoundTrip | ok
 ApiMap<string,int>.Value | MessagePack.TypeDecorating | d97641637475616c4c61622e4170692e4170694d617060325b5b53797374656d2e537472696e672c2053797374656d2e507269766174652e436f72654c69625d2c5b53797374656d2e496e7433322c2053797374656d2e507269766174652e436f72654c69625d5d2c2041637475616c4c61622e436f726583a16101a16202a16303
 ApiMap<string,int>.Value | MessagePack.TypeDecorating:RoundTrip | ok
+ApiMap<string,int>.Value | MessagePack.Keyed | 83a16101a16202a16303
+ApiMap<string,int>.Value | MessagePack.Keyed:RoundTrip | ok
 ApiMap<string,int>.Value | Nerdbank | 83a16101a16202a16303
 ApiMap<string,int>.Value | Nerdbank:RoundTrip | ok
 ApiMap<string,int>.Value | SystemJson | {"b":2,"a":1,"c":3}
@@ -1501,6 +1668,8 @@ ApiMap<int,string>.Value | MessagePack | 8201a36f6e6502a374776f
 ApiMap<int,string>.Value | MessagePack:RoundTrip | ok
 ApiMap<int,string>.Value | MessagePack.TypeDecorating | d97641637475616c4c61622e4170692e4170694d617060325b5b53797374656d2e496e7433322c2053797374656d2e507269766174652e436f72654c69625d2c5b53797374656d2e537472696e672c2053797374656d2e507269766174652e436f72654c69625d5d2c2041637475616c4c61622e436f72658201a36f6e6502a374776f
 ApiMap<int,string>.Value | MessagePack.TypeDecorating:RoundTrip | ok
+ApiMap<int,string>.Value | MessagePack.Keyed | 8201a36f6e6502a374776f
+ApiMap<int,string>.Value | MessagePack.Keyed:RoundTrip | ok
 ApiMap<int,string>.Value | Nerdbank | 8201a36f6e6502a374776f
 ApiMap<int,string>.Value | Nerdbank:RoundTrip | ok
 ApiMap<int,string>.Value | SystemJson | {"2":"two","1":"one"}
@@ -1519,6 +1688,8 @@ UniSerialized<int> | MessagePack | 91c40105
 UniSerialized<int> | MessagePack:RoundTrip | ok
 UniSerialized<int> | MessagePack.TypeDecorating | d95f41637475616c4c61622e53657269616c697a6174696f6e2e556e6953657269616c697a656460315b5b53797374656d2e496e7433322c2053797374656d2e507269766174652e436f72654c69625d5d2c2041637475616c4c61622e436f726591c40105
 UniSerialized<int> | MessagePack.TypeDecorating:RoundTrip | ok
+UniSerialized<int> | MessagePack.Keyed | 91c40105
+UniSerialized<int> | MessagePack.Keyed:RoundTrip | ok
 UniSerialized<int> | Nerdbank | 91c40105
 UniSerialized<int> | Nerdbank:RoundTrip | ok
 UniSerialized<int> | SystemJson | {"json":"5"}
@@ -1537,6 +1708,8 @@ UniSerialized<string> | MessagePack | 91c404a3616263
 UniSerialized<string> | MessagePack:RoundTrip | ok
 UniSerialized<string> | MessagePack.TypeDecorating | d96041637475616c4c61622e53657269616c697a6174696f6e2e556e6953657269616c697a656460315b5b53797374656d2e537472696e672c2053797374656d2e507269766174652e436f72654c69625d5d2c2041637475616c4c61622e436f726591c404a3616263
 UniSerialized<string> | MessagePack.TypeDecorating:RoundTrip | ok
+UniSerialized<string> | MessagePack.Keyed | 91c404a3616263
+UniSerialized<string> | MessagePack.Keyed:RoundTrip | ok
 UniSerialized<string> | Nerdbank | 91c404a3616263
 UniSerialized<string> | Nerdbank:RoundTrip | ok
 UniSerialized<string> | SystemJson | {"json":"\u0022abc\u0022"}
@@ -1555,6 +1728,8 @@ UniSerialized<Option<int>> | MessagePack | 91c4029105
 UniSerialized<Option<int>> | MessagePack:RoundTrip | ok
 UniSerialized<Option<int>> | MessagePack.TypeDecorating | d98541637475616c4c61622e53657269616c697a6174696f6e2e556e6953657269616c697a656460315b5b41637475616c4c61622e4f7074696f6e60315b5b53797374656d2e496e7433322c2053797374656d2e507269766174652e436f72654c69625d5d2c2041637475616c4c61622e436f72655d5d2c2041637475616c4c61622e436f726591c4029105
 UniSerialized<Option<int>> | MessagePack.TypeDecorating:RoundTrip | ok
+UniSerialized<Option<int>> | MessagePack.Keyed | 91c4029105
+UniSerialized<Option<int>> | MessagePack.Keyed:RoundTrip | ok
 UniSerialized<Option<int>> | Nerdbank | 91c4029105
 UniSerialized<Option<int>> | Nerdbank:RoundTrip | ok
 UniSerialized<Option<int>> | SystemJson | {"json":"{\u0022hasValue\u0022:true,\u0022valueOrDefault\u0022:5}"}
@@ -1573,6 +1748,8 @@ TypeDecoratingUniSerialized<Any,object>.Null | MessagePack | 91c401a0
 TypeDecoratingUniSerialized<Any,object>.Null | MessagePack:RoundTrip | ok
 TypeDecoratingUniSerialized<Any,object>.Null | MessagePack.TypeDecorating | d9a741637475616c4c61622e53657269616c697a6174696f6e2e547970654465636f726174696e67556e6953657269616c697a656460325b5b41637475616c4c61622e53657269616c697a6174696f6e2e54797065536368656d612b416e792c2041637475616c4c61622e436f72655d2c5b53797374656d2e4f626a6563742c2053797374656d2e507269766174652e436f72654c69625d5d2c2041637475616c4c61622e436f726591c401a0
 TypeDecoratingUniSerialized<Any,object>.Null | MessagePack.TypeDecorating:RoundTrip | ok
+TypeDecoratingUniSerialized<Any,object>.Null | MessagePack.Keyed | 91c401a0
+TypeDecoratingUniSerialized<Any,object>.Null | MessagePack.Keyed:RoundTrip | ok
 TypeDecoratingUniSerialized<Any,object>.Null | Nerdbank | 91c401a0
 TypeDecoratingUniSerialized<Any,object>.Null | Nerdbank:RoundTrip | ok
 TypeDecoratingUniSerialized<Any,object>.Null | SystemJson | {"json":""}
@@ -1591,6 +1768,8 @@ TypeDecoratingUniSerialized<Any,object>.Int | MessagePack | 91c427d9245379737465
 TypeDecoratingUniSerialized<Any,object>.Int | MessagePack:RoundTrip | ok
 TypeDecoratingUniSerialized<Any,object>.Int | MessagePack.TypeDecorating | d9a741637475616c4c61622e53657269616c697a6174696f6e2e547970654465636f726174696e67556e6953657269616c697a656460325b5b41637475616c4c61622e53657269616c697a6174696f6e2e54797065536368656d612b416e792c2041637475616c4c61622e436f72655d2c5b53797374656d2e4f626a6563742c2053797374656d2e507269766174652e436f72654c69625d5d2c2041637475616c4c61622e436f726591c427d92453797374656d2e496e7433322c2053797374656d2e507269766174652e436f72654c696205
 TypeDecoratingUniSerialized<Any,object>.Int | MessagePack.TypeDecorating:RoundTrip | ok
+TypeDecoratingUniSerialized<Any,object>.Int | MessagePack.Keyed | 91c427d92453797374656d2e496e7433322c2053797374656d2e507269766174652e436f72654c696205
+TypeDecoratingUniSerialized<Any,object>.Int | MessagePack.Keyed:RoundTrip | ok
 TypeDecoratingUniSerialized<Any,object>.Int | Nerdbank | 91c427d92453797374656d2e496e7433322c2053797374656d2e507269766174652e436f72654c696205
 TypeDecoratingUniSerialized<Any,object>.Int | Nerdbank:RoundTrip | ok
 TypeDecoratingUniSerialized<Any,object>.Int | SystemJson | {"json":"/* @type System.Int32, System.Private.CoreLib */ 5"}
@@ -1609,6 +1788,8 @@ TypeDecoratingUniSerialized<Any,object>.String | MessagePack | 91c42bd9255379737
 TypeDecoratingUniSerialized<Any,object>.String | MessagePack:RoundTrip | ok
 TypeDecoratingUniSerialized<Any,object>.String | MessagePack.TypeDecorating | d9a741637475616c4c61622e53657269616c697a6174696f6e2e547970654465636f726174696e67556e6953657269616c697a656460325b5b41637475616c4c61622e53657269616c697a6174696f6e2e54797065536368656d612b416e792c2041637475616c4c61622e436f72655d2c5b53797374656d2e4f626a6563742c2053797374656d2e507269766174652e436f72654c69625d5d2c2041637475616c4c61622e436f726591c42bd92553797374656d2e537472696e672c2053797374656d2e507269766174652e436f72654c6962a3616263
 TypeDecoratingUniSerialized<Any,object>.String | MessagePack.TypeDecorating:RoundTrip | ok
+TypeDecoratingUniSerialized<Any,object>.String | MessagePack.Keyed | 91c42bd92553797374656d2e537472696e672c2053797374656d2e507269766174652e436f72654c6962a3616263
+TypeDecoratingUniSerialized<Any,object>.String | MessagePack.Keyed:RoundTrip | ok
 TypeDecoratingUniSerialized<Any,object>.String | Nerdbank | 91c42bd92553797374656d2e537472696e672c2053797374656d2e507269766174652e436f72654c6962a3616263
 TypeDecoratingUniSerialized<Any,object>.String | Nerdbank:RoundTrip | ok
 TypeDecoratingUniSerialized<Any,object>.String | SystemJson | {"json":"/* @type System.String, System.Private.CoreLib */ \u0022abc\u0022"}
@@ -1627,6 +1808,8 @@ TypeDecoratingUniSerialized<PrimitiveOnly,object>.Symbol | MessagePack | 91c42bd
 TypeDecoratingUniSerialized<PrimitiveOnly,object>.Symbol | MessagePack:RoundTrip | ok
 TypeDecoratingUniSerialized<PrimitiveOnly,object>.Symbol | MessagePack.TypeDecorating | d9b141637475616c4c61622e53657269616c697a6174696f6e2e547970654465636f726174696e67556e6953657269616c697a656460325b5b41637475616c4c61622e53657269616c697a6174696f6e2e54797065536368656d612b5072696d69746976654f6e6c792c2041637475616c4c61622e436f72655d2c5b53797374656d2e4f626a6563742c2053797374656d2e507269766174652e436f72654c69625d5d2c2041637475616c4c61622e436f726591c42bd92541637475616c4c61622e546578742e53796d626f6c2c2041637475616c4c61622e436f7265a3616263
 TypeDecoratingUniSerialized<PrimitiveOnly,object>.Symbol | MessagePack.TypeDecorating:RoundTrip | ok
+TypeDecoratingUniSerialized<PrimitiveOnly,object>.Symbol | MessagePack.Keyed | 91c42bd92541637475616c4c61622e546578742e53796d626f6c2c2041637475616c4c61622e436f7265a3616263
+TypeDecoratingUniSerialized<PrimitiveOnly,object>.Symbol | MessagePack.Keyed:RoundTrip | ok
 TypeDecoratingUniSerialized<PrimitiveOnly,object>.Symbol | Nerdbank | 91c42bd92541637475616c4c61622e546578742e53796d626f6c2c2041637475616c4c61622e436f7265a3616263
 TypeDecoratingUniSerialized<PrimitiveOnly,object>.Symbol | Nerdbank:RoundTrip | ok
 TypeDecoratingUniSerialized<PrimitiveOnly,object>.Symbol | SystemJson | {"json":"/* @type ActualLab.Text.Symbol, ActualLab.Core */ \u0022abc\u0022"}
@@ -1645,6 +1828,8 @@ ByteSerialized<int> | MessagePack | 91c40105
 ByteSerialized<int> | MessagePack:RoundTrip | ok
 ByteSerialized<int> | MessagePack.TypeDecorating | d96041637475616c4c61622e53657269616c697a6174696f6e2e4279746553657269616c697a656460315b5b53797374656d2e496e7433322c2053797374656d2e507269766174652e436f72654c69625d5d2c2041637475616c4c61622e436f726591c40105
 ByteSerialized<int> | MessagePack.TypeDecorating:RoundTrip | ok
+ByteSerialized<int> | MessagePack.Keyed | 91c40105
+ByteSerialized<int> | MessagePack.Keyed:RoundTrip | ok
 ByteSerialized<int> | Nerdbank | 81a444617461c40105
 ByteSerialized<int> | Nerdbank:RoundTrip | ok
 ByteSerialized<int> | SystemJson | {"data":"BQ=="}
@@ -1663,6 +1848,8 @@ TextSerialized<int> | MessagePack | 91a135
 TextSerialized<int> | MessagePack:RoundTrip | ok
 TextSerialized<int> | MessagePack.TypeDecorating | d96041637475616c4c61622e53657269616c697a6174696f6e2e5465787453657269616c697a656460315b5b53797374656d2e496e7433322c2053797374656d2e507269766174652e436f72654c69625d5d2c2041637475616c4c61622e436f726591a135
 TextSerialized<int> | MessagePack.TypeDecorating:RoundTrip | ok
+TextSerialized<int> | MessagePack.Keyed | 91a135
+TextSerialized<int> | MessagePack.Keyed:RoundTrip | ok
 TextSerialized<int> | Nerdbank | 81a444617461a135
 TextSerialized<int> | Nerdbank:RoundTrip | ok
 TextSerialized<int> | SystemJson | {"data":"5"}
@@ -1681,6 +1868,8 @@ MemoryPackSerialized<int> | MessagePack | 91c40405000000
 MemoryPackSerialized<int> | MessagePack:RoundTrip | ok
 MemoryPackSerialized<int> | MessagePack.TypeDecorating | d97a41637475616c4c61622e53657269616c697a6174696f6e2e4d656d6f72795061636b53657269616c697a656460315b5b53797374656d2e496e7433322c2053797374656d2e507269766174652e436f72654c69625d5d2c2041637475616c4c61622e53657269616c697a6174696f6e2e4d656d6f72795061636b91c40405000000
 MemoryPackSerialized<int> | MessagePack.TypeDecorating:RoundTrip | ok
+MemoryPackSerialized<int> | MessagePack.Keyed | 91c40405000000
+MemoryPackSerialized<int> | MessagePack.Keyed:RoundTrip | ok
 MemoryPackSerialized<int> | Nerdbank | 81a444617461c40405000000
 MemoryPackSerialized<int> | Nerdbank:RoundTrip | ok
 MemoryPackSerialized<int> | SystemJson | {"data":"BQAAAA=="}
@@ -1699,6 +1888,8 @@ MemoryPackSerialized<string> | MessagePack | 91c40bfcffffff03000000616263
 MemoryPackSerialized<string> | MessagePack:RoundTrip | ok
 MemoryPackSerialized<string> | MessagePack.TypeDecorating | d97b41637475616c4c61622e53657269616c697a6174696f6e2e4d656d6f72795061636b53657269616c697a656460315b5b53797374656d2e537472696e672c2053797374656d2e507269766174652e436f72654c69625d5d2c2041637475616c4c61622e53657269616c697a6174696f6e2e4d656d6f72795061636b91c40bfcffffff03000000616263
 MemoryPackSerialized<string> | MessagePack.TypeDecorating:RoundTrip | ok
+MemoryPackSerialized<string> | MessagePack.Keyed | 91c40bfcffffff03000000616263
+MemoryPackSerialized<string> | MessagePack.Keyed:RoundTrip | ok
 MemoryPackSerialized<string> | Nerdbank | 81a444617461c40bfcffffff03000000616263
 MemoryPackSerialized<string> | Nerdbank:RoundTrip | ok
 MemoryPackSerialized<string> | SystemJson | {"data":"/P///wMAAABhYmM="}
@@ -1717,6 +1908,8 @@ MessagePackSerialized<int> | MessagePack | 91c40105
 MessagePackSerialized<int> | MessagePack:RoundTrip | ok
 MessagePackSerialized<int> | MessagePack.TypeDecorating | d96741637475616c4c61622e53657269616c697a6174696f6e2e4d6573736167655061636b53657269616c697a656460315b5b53797374656d2e496e7433322c2053797374656d2e507269766174652e436f72654c69625d5d2c2041637475616c4c61622e436f726591c40105
 MessagePackSerialized<int> | MessagePack.TypeDecorating:RoundTrip | ok
+MessagePackSerialized<int> | MessagePack.Keyed | 91c40105
+MessagePackSerialized<int> | MessagePack.Keyed:RoundTrip | ok
 MessagePackSerialized<int> | Nerdbank | 81a444617461c40105
 MessagePackSerialized<int> | Nerdbank:RoundTrip | ok
 MessagePackSerialized<int> | SystemJson | {"data":"BQ=="}
@@ -1733,6 +1926,8 @@ NewtonsoftJsonSerialized<int> | MessagePack | 91a135
 NewtonsoftJsonSerialized<int> | MessagePack:RoundTrip | ok
 NewtonsoftJsonSerialized<int> | MessagePack.TypeDecorating | d98241637475616c4c61622e53657269616c697a6174696f6e2e4e6577746f6e736f66744a736f6e53657269616c697a656460315b5b53797374656d2e496e7433322c2053797374656d2e507269766174652e436f72654c69625d5d2c2041637475616c4c61622e53657269616c697a6174696f6e2e4e6577746f6e736f66744a736f6e91a135
 NewtonsoftJsonSerialized<int> | MessagePack.TypeDecorating:RoundTrip | ok
+NewtonsoftJsonSerialized<int> | MessagePack.Keyed | 91a135
+NewtonsoftJsonSerialized<int> | MessagePack.Keyed:RoundTrip | ok
 NewtonsoftJsonSerialized<int> | Nerdbank | 91a135
 NewtonsoftJsonSerialized<int> | Nerdbank:RoundTrip | ok
 NewtonsoftJsonSerialized<int> | SystemJson | {"data":"5"}
@@ -1751,6 +1946,8 @@ SystemJsonSerialized<int> | MessagePack | 91a135
 SystemJsonSerialized<int> | MessagePack:RoundTrip | ok
 SystemJsonSerialized<int> | MessagePack.TypeDecorating | d96641637475616c4c61622e53657269616c697a6174696f6e2e53797374656d4a736f6e53657269616c697a656460315b5b53797374656d2e496e7433322c2053797374656d2e507269766174652e436f72654c69625d5d2c2041637475616c4c61622e436f726591a135
 SystemJsonSerialized<int> | MessagePack.TypeDecorating:RoundTrip | ok
+SystemJsonSerialized<int> | MessagePack.Keyed | 91a135
+SystemJsonSerialized<int> | MessagePack.Keyed:RoundTrip | ok
 SystemJsonSerialized<int> | Nerdbank | 81a444617461a135
 SystemJsonSerialized<int> | Nerdbank:RoundTrip | ok
 SystemJsonSerialized<int> | SystemJson | {"data":"5"}
@@ -1767,6 +1964,8 @@ NerdbankMessagePackSerialized<int> | MessagePack | 91c40105
 NerdbankMessagePackSerialized<int> | MessagePack:RoundTrip | ok
 NerdbankMessagePackSerialized<int> | MessagePack.TypeDecorating | d98c41637475616c4c61622e53657269616c697a6174696f6e2e4e65726462616e6b4d6573736167655061636b53657269616c697a656460315b5b53797374656d2e496e7433322c2053797374656d2e507269766174652e436f72654c69625d5d2c2041637475616c4c61622e53657269616c697a6174696f6e2e4e65726462616e6b4d6573736167655061636b91c40105
 NerdbankMessagePackSerialized<int> | MessagePack.TypeDecorating:RoundTrip | ok
+NerdbankMessagePackSerialized<int> | MessagePack.Keyed | 91c40105
+NerdbankMessagePackSerialized<int> | MessagePack.Keyed:RoundTrip | ok
 NerdbankMessagePackSerialized<int> | Nerdbank | 81a444617461c40105
 NerdbankMessagePackSerialized<int> | Nerdbank:RoundTrip | ok
 NerdbankMessagePackSerialized<int> | SystemJson | {"data":"BQ=="}
@@ -1785,6 +1984,8 @@ TypeDecoratingMemoryPackSerialized<Any,object> | MessagePack | 91c432012cdbfffff
 TypeDecoratingMemoryPackSerialized<Any,object> | MessagePack:RoundTrip | ok
 TypeDecoratingMemoryPackSerialized<Any,object> | MessagePack.TypeDecorating | d9c241637475616c4c61622e53657269616c697a6174696f6e2e547970654465636f726174696e674d656d6f72795061636b53657269616c697a656460325b5b41637475616c4c61622e53657269616c697a6174696f6e2e54797065536368656d612b416e792c2041637475616c4c61622e436f72655d2c5b53797374656d2e4f626a6563742c2053797374656d2e507269766174652e436f72654c69625d5d2c2041637475616c4c61622e53657269616c697a6174696f6e2e4d656d6f72795061636b91c432012cdbffffff2400000053797374656d2e496e7433322c2053797374656d2e507269766174652e436f72654c696205000000
 TypeDecoratingMemoryPackSerialized<Any,object> | MessagePack.TypeDecorating:RoundTrip | ok
+TypeDecoratingMemoryPackSerialized<Any,object> | MessagePack.Keyed | 91c432012cdbffffff2400000053797374656d2e496e7433322c2053797374656d2e507269766174652e436f72654c696205000000
+TypeDecoratingMemoryPackSerialized<Any,object> | MessagePack.Keyed:RoundTrip | ok
 TypeDecoratingMemoryPackSerialized<Any,object> | Nerdbank | 81a444617461c432012cdbffffff2400000053797374656d2e496e7433322c2053797374656d2e507269766174652e436f72654c696205000000
 TypeDecoratingMemoryPackSerialized<Any,object> | Nerdbank:RoundTrip | ok
 TypeDecoratingMemoryPackSerialized<Any,object> | SystemJson | {"data":"ASzb////JAAAAFN5c3RlbS5JbnQzMiwgU3lzdGVtLlByaXZhdGUuQ29yZUxpYgUAAAA="}
@@ -1803,6 +2004,8 @@ TypeDecoratingMessagePackSerialized<Any,object> | MessagePack | 91c427d924537973
 TypeDecoratingMessagePackSerialized<Any,object> | MessagePack:RoundTrip | ok
 TypeDecoratingMessagePackSerialized<Any,object> | MessagePack.TypeDecorating | d9af41637475616c4c61622e53657269616c697a6174696f6e2e547970654465636f726174696e674d6573736167655061636b53657269616c697a656460325b5b41637475616c4c61622e53657269616c697a6174696f6e2e54797065536368656d612b416e792c2041637475616c4c61622e436f72655d2c5b53797374656d2e4f626a6563742c2053797374656d2e507269766174652e436f72654c69625d5d2c2041637475616c4c61622e436f726591c427d92453797374656d2e496e7433322c2053797374656d2e507269766174652e436f72654c696205
 TypeDecoratingMessagePackSerialized<Any,object> | MessagePack.TypeDecorating:RoundTrip | ok
+TypeDecoratingMessagePackSerialized<Any,object> | MessagePack.Keyed | 91c427d92453797374656d2e496e7433322c2053797374656d2e507269766174652e436f72654c696205
+TypeDecoratingMessagePackSerialized<Any,object> | MessagePack.Keyed:RoundTrip | ok
 TypeDecoratingMessagePackSerialized<Any,object> | Nerdbank | 81a444617461c427d92453797374656d2e496e7433322c2053797374656d2e507269766174652e436f72654c696205
 TypeDecoratingMessagePackSerialized<Any,object> | Nerdbank:RoundTrip | ok
 TypeDecoratingMessagePackSerialized<Any,object> | SystemJson | {"data":"2SRTeXN0ZW0uSW50MzIsIFN5c3RlbS5Qcml2YXRlLkNvcmVMaWIF"}
@@ -1819,6 +2022,8 @@ TypeDecoratingNewtonsoftJsonSerialized<Any,object> | MessagePack | 91d9322f2a204
 TypeDecoratingNewtonsoftJsonSerialized<Any,object> | MessagePack:RoundTrip | ok
 TypeDecoratingNewtonsoftJsonSerialized<Any,object> | MessagePack.TypeDecorating | d9ca41637475616c4c61622e53657269616c697a6174696f6e2e547970654465636f726174696e674e6577746f6e736f66744a736f6e53657269616c697a656460325b5b41637475616c4c61622e53657269616c697a6174696f6e2e54797065536368656d612b416e792c2041637475616c4c61622e436f72655d2c5b53797374656d2e4f626a6563742c2053797374656d2e507269766174652e436f72654c69625d5d2c2041637475616c4c61622e53657269616c697a6174696f6e2e4e6577746f6e736f66744a736f6e91d9322f2a2040747970652053797374656d2e496e7433322c2053797374656d2e507269766174652e436f72654c6962202a2f2035
 TypeDecoratingNewtonsoftJsonSerialized<Any,object> | MessagePack.TypeDecorating:RoundTrip | ok
+TypeDecoratingNewtonsoftJsonSerialized<Any,object> | MessagePack.Keyed | 91d9322f2a2040747970652053797374656d2e496e7433322c2053797374656d2e507269766174652e436f72654c6962202a2f2035
+TypeDecoratingNewtonsoftJsonSerialized<Any,object> | MessagePack.Keyed:RoundTrip | ok
 TypeDecoratingNewtonsoftJsonSerialized<Any,object> | Nerdbank | 81a444617461d9322f2a2040747970652053797374656d2e496e7433322c2053797374656d2e507269766174652e436f72654c6962202a2f2035
 TypeDecoratingNewtonsoftJsonSerialized<Any,object> | Nerdbank:RoundTrip | ok
 TypeDecoratingNewtonsoftJsonSerialized<Any,object> | SystemJson | {"data":"/* @type System.Int32, System.Private.CoreLib */ 5"}
@@ -1837,6 +2042,8 @@ TypeDecoratingSystemJsonSerialized<Any,object> | MessagePack | 91d9322f2a2040747
 TypeDecoratingSystemJsonSerialized<Any,object> | MessagePack:RoundTrip | ok
 TypeDecoratingSystemJsonSerialized<Any,object> | MessagePack.TypeDecorating | d9ae41637475616c4c61622e53657269616c697a6174696f6e2e547970654465636f726174696e6753797374656d4a736f6e53657269616c697a656460325b5b41637475616c4c61622e53657269616c697a6174696f6e2e54797065536368656d612b416e792c2041637475616c4c61622e436f72655d2c5b53797374656d2e4f626a6563742c2053797374656d2e507269766174652e436f72654c69625d5d2c2041637475616c4c61622e436f726591d9322f2a2040747970652053797374656d2e496e7433322c2053797374656d2e507269766174652e436f72654c6962202a2f2035
 TypeDecoratingSystemJsonSerialized<Any,object> | MessagePack.TypeDecorating:RoundTrip | ok
+TypeDecoratingSystemJsonSerialized<Any,object> | MessagePack.Keyed | 91d9322f2a2040747970652053797374656d2e496e7433322c2053797374656d2e507269766174652e436f72654c6962202a2f2035
+TypeDecoratingSystemJsonSerialized<Any,object> | MessagePack.Keyed:RoundTrip | ok
 TypeDecoratingSystemJsonSerialized<Any,object> | Nerdbank | 81a444617461d9322f2a2040747970652053797374656d2e496e7433322c2053797374656d2e507269766174652e436f72654c6962202a2f2035
 TypeDecoratingSystemJsonSerialized<Any,object> | Nerdbank:RoundTrip | ok
 TypeDecoratingSystemJsonSerialized<Any,object> | SystemJson | {"data":"/* @type System.Int32, System.Private.CoreLib */ 5"}
@@ -1853,6 +2060,8 @@ TypeDecoratingNerdbankMessagePackSerialized<object> | MessagePack | 91c427d92453
 TypeDecoratingNerdbankMessagePackSerialized<object> | MessagePack:RoundTrip | ok
 TypeDecoratingNerdbankMessagePackSerialized<object> | MessagePack.TypeDecorating | d99b41637475616c4c61622e53657269616c697a6174696f6e2e547970654465636f726174696e674e65726462616e6b4d6573736167655061636b53657269616c697a656460315b5b53797374656d2e4f626a6563742c2053797374656d2e507269766174652e436f72654c69625d5d2c2041637475616c4c61622e53657269616c697a6174696f6e2e4e65726462616e6b4d6573736167655061636b91c427d92453797374656d2e496e7433322c2053797374656d2e507269766174652e436f72654c696205
 TypeDecoratingNerdbankMessagePackSerialized<object> | MessagePack.TypeDecorating:RoundTrip | ok
+TypeDecoratingNerdbankMessagePackSerialized<object> | MessagePack.Keyed | 91c427d92453797374656d2e496e7433322c2053797374656d2e507269766174652e436f72654c696205
+TypeDecoratingNerdbankMessagePackSerialized<object> | MessagePack.Keyed:RoundTrip | ok
 TypeDecoratingNerdbankMessagePackSerialized<object> | Nerdbank | 81a444617461c427d92453797374656d2e496e7433322c2053797374656d2e507269766174652e436f72654c696205
 TypeDecoratingNerdbankMessagePackSerialized<object> | Nerdbank:RoundTrip | ok
 TypeDecoratingNerdbankMessagePackSerialized<object> | SystemJson | {"data":"2SRTeXN0ZW0uSW50MzIsIFN5c3RlbS5Qcml2YXRlLkNvcmVMaWIF"}
@@ -1871,6 +2080,8 @@ RpcMethodRef.Default | MessagePack | 91c400
 RpcMethodRef.Default | MessagePack:RoundTrip | ok
 RpcMethodRef.Default | MessagePack.TypeDecorating | d92941637475616c4c61622e5270632e5270634d6574686f645265662c2041637475616c4c61622e52706391c400
 RpcMethodRef.Default | MessagePack.TypeDecorating:RoundTrip | ok
+RpcMethodRef.Default | MessagePack.Keyed | 91c400
+RpcMethodRef.Default | MessagePack.Keyed:RoundTrip | ok
 RpcMethodRef.Default | Nerdbank | 91c400
 RpcMethodRef.Default | Nerdbank:RoundTrip | ok
 RpcMethodRef.Default | SystemJson | {"hasName":false,"name":"","fullName":"Service.Method\u003C00000000\u003E"}
@@ -1889,6 +2100,8 @@ RpcMethodRef.Value | MessagePack | 91c413476f6c64656e536572766963652e4765743a32
 RpcMethodRef.Value | MessagePack:RoundTrip | ok
 RpcMethodRef.Value | MessagePack.TypeDecorating | d92941637475616c4c61622e5270632e5270634d6574686f645265662c2041637475616c4c61622e52706391c413476f6c64656e536572766963652e4765743a32
 RpcMethodRef.Value | MessagePack.TypeDecorating:RoundTrip | ok
+RpcMethodRef.Value | MessagePack.Keyed | 91c413476f6c64656e536572766963652e4765743a32
+RpcMethodRef.Value | MessagePack.Keyed:RoundTrip | ok
 RpcMethodRef.Value | Nerdbank | 91c413476f6c64656e536572766963652e4765743a32
 RpcMethodRef.Value | Nerdbank:RoundTrip | ok
 RpcMethodRef.Value | SystemJson | {"hasName":true,"name":"GoldenService.Get:2","fullName":"GoldenService.Get:2"}
@@ -1907,6 +2120,8 @@ RpcHeaderKey.Default | MessagePack | 91c400
 RpcHeaderKey.Default | MessagePack:RoundTrip | ok
 RpcHeaderKey.Default | MessagePack.TypeDecorating | d93841637475616c4c61622e5270632e496e6672617374727563747572652e5270634865616465724b65792c2041637475616c4c61622e52706391c400
 RpcHeaderKey.Default | MessagePack.TypeDecorating:RoundTrip | ok
+RpcHeaderKey.Default | MessagePack.Keyed | 91c400
+RpcHeaderKey.Default | MessagePack.Keyed:RoundTrip | ok
 RpcHeaderKey.Default | Nerdbank | 91c400
 RpcHeaderKey.Default | Nerdbank:RoundTrip | ok
 RpcHeaderKey.Default | SystemJson | {"name":"","isNone":true}
@@ -1925,6 +2140,8 @@ RpcHeaderKey.Value | MessagePack | 91c408782d676f6c64656e
 RpcHeaderKey.Value | MessagePack:RoundTrip | ok
 RpcHeaderKey.Value | MessagePack.TypeDecorating | d93841637475616c4c61622e5270632e496e6672617374727563747572652e5270634865616465724b65792c2041637475616c4c61622e52706391c408782d676f6c64656e
 RpcHeaderKey.Value | MessagePack.TypeDecorating:RoundTrip | ok
+RpcHeaderKey.Value | MessagePack.Keyed | 91c408782d676f6c64656e
+RpcHeaderKey.Value | MessagePack.Keyed:RoundTrip | ok
 RpcHeaderKey.Value | Nerdbank | 91c408782d676f6c64656e
 RpcHeaderKey.Value | Nerdbank:RoundTrip | ok
 RpcHeaderKey.Value | SystemJson | {"name":"x-golden","isNone":false}
@@ -1943,6 +2160,8 @@ RpcHeader.Default | MessagePack | 92a0a0
 RpcHeader.Default | MessagePack:RoundTrip | ok
 RpcHeader.Default | MessagePack.TypeDecorating | d93541637475616c4c61622e5270632e496e6672617374727563747572652e5270634865616465722c2041637475616c4c61622e52706392a0a0
 RpcHeader.Default | MessagePack.TypeDecorating:RoundTrip | ok
+RpcHeader.Default | MessagePack.Keyed | 92a0a0
+RpcHeader.Default | MessagePack.Keyed:RoundTrip | ok
 RpcHeader.Default | Nerdbank | 92a0a0
 RpcHeader.Default | Nerdbank:RoundTrip | ok
 RpcHeader.Default | SystemJson | {"name":"","value":""}
@@ -1961,6 +2180,8 @@ RpcHeader.Value | MessagePack | 92a8782d676f6c64656ea576616c7565
 RpcHeader.Value | MessagePack:RoundTrip | ok
 RpcHeader.Value | MessagePack.TypeDecorating | d93541637475616c4c61622e5270632e496e6672617374727563747572652e5270634865616465722c2041637475616c4c61622e52706392a8782d676f6c64656ea576616c7565
 RpcHeader.Value | MessagePack.TypeDecorating:RoundTrip | ok
+RpcHeader.Value | MessagePack.Keyed | 92a8782d676f6c64656ea576616c7565
+RpcHeader.Value | MessagePack.Keyed:RoundTrip | ok
 RpcHeader.Value | Nerdbank | 92a8782d676f6c64656ea576616c7565
 RpcHeader.Value | Nerdbank:RoundTrip | ok
 RpcHeader.Value | SystemJson | {"name":"x-golden","value":"value"}
@@ -1979,6 +2200,8 @@ RpcHandshake.Value | MessagePack | 96d92430663866616435622d643963622d343639662d6
 RpcHandshake.Value | MessagePack:RoundTrip | ok
 RpcHandshake.Value | MessagePack.TypeDecorating | d93841637475616c4c61622e5270632e496e6672617374727563747572652e52706348616e647368616b652c2041637475616c4c61622e52706396d92430663866616435622d643963622d343639662d613136352d37303836373732383935306591a76170693d312e30d92437633965363637392d373432352d343064652d393434622d6530376663316639306165370203a6736563726574
 RpcHandshake.Value | MessagePack.TypeDecorating:RoundTrip | ok
+RpcHandshake.Value | MessagePack.Keyed | 96d92430663866616435622d643963622d343639662d613136352d37303836373732383935306591a76170693d312e30d92437633965363637392d373432352d343064652d393434622d6530376663316639306165370203a6736563726574
+RpcHandshake.Value | MessagePack.Keyed:RoundTrip | ok
 RpcHandshake.Value | Nerdbank | 96d92430663866616435622d643963622d343639662d613136352d37303836373732383935306591a76170693d312e30d92437633965363637392d373432352d343064652d393434622d6530376663316639306165370203a6736563726574
 RpcHandshake.Value | Nerdbank:RoundTrip | ok
 RpcHandshake.Value | SystemJson | {"remotePeerId":"0f8fad5b-d9cb-469f-a165-70867728950e","remoteApiVersionSet":{"value":"api=1.0"},"remoteHubId":"7c9e6679-7425-40de-944b-e07fc1f90ae7","protocolVersion":2,"index":3,"secret":"secret"}
@@ -1997,6 +2220,8 @@ RpcHandshake.NullVersionSet | MessagePack | 96d92430663866616435622d643963622d34
 RpcHandshake.NullVersionSet | MessagePack:RoundTrip | ok
 RpcHandshake.NullVersionSet | MessagePack.TypeDecorating | d93841637475616c4c61622e5270632e496e6672617374727563747572652e52706348616e647368616b652c2041637475616c4c61622e52706396d92430663866616435622d643963622d343639662d613136352d373038363737323839353065c0d92437633965363637392d373432352d343064652d393434622d6530376663316639306165370200c0
 RpcHandshake.NullVersionSet | MessagePack.TypeDecorating:RoundTrip | ok
+RpcHandshake.NullVersionSet | MessagePack.Keyed | 96d92430663866616435622d643963622d343639662d613136352d373038363737323839353065c0d92437633965363637392d373432352d343064652d393434622d6530376663316639306165370200c0
+RpcHandshake.NullVersionSet | MessagePack.Keyed:RoundTrip | ok
 RpcHandshake.NullVersionSet | Nerdbank | 96d92430663866616435622d643963622d343639662d613136352d373038363737323839353065c0d92437633965363637392d373432352d343064652d393434622d6530376663316639306165370200c0
 RpcHandshake.NullVersionSet | Nerdbank:RoundTrip | ok
 RpcHandshake.NullVersionSet | SystemJson | {"remotePeerId":"0f8fad5b-d9cb-469f-a165-70867728950e","remoteApiVersionSet":null,"remoteHubId":"7c9e6679-7425-40de-944b-e07fc1f90ae7","protocolVersion":2,"index":0,"secret":null}
@@ -2015,6 +2240,8 @@ RpcCacheKey.Value | MessagePack | 92b1476f6c64656e536572766963652e476574c4030102
 RpcCacheKey.Value | MessagePack:RoundTrip | ok
 RpcCacheKey.Value | MessagePack.TypeDecorating | d93041637475616c4c61622e5270632e43616368696e672e52706343616368654b65792c2041637475616c4c61622e52706392b1476f6c64656e536572766963652e476574c403010203
 RpcCacheKey.Value | MessagePack.TypeDecorating:RoundTrip | ok
+RpcCacheKey.Value | MessagePack.Keyed | 92b1476f6c64656e536572766963652e476574c403010203
+RpcCacheKey.Value | MessagePack.Keyed:RoundTrip | ok
 RpcCacheKey.Value | Nerdbank | 92b1476f6c64656e536572766963652e476574c403010203
 RpcCacheKey.Value | Nerdbank:RoundTrip | ok
 RpcCacheKey.Value | SystemJson | {}
@@ -2033,6 +2260,8 @@ RpcCacheValue.Value | MessagePack | 92c403040506a468617368
 RpcCacheValue.Value | MessagePack:RoundTrip | ok
 RpcCacheValue.Value | MessagePack.TypeDecorating | d93241637475616c4c61622e5270632e43616368696e672e527063436163686556616c75652c2041637475616c4c61622e52706392c403040506a468617368
 RpcCacheValue.Value | MessagePack.TypeDecorating:RoundTrip | ok
+RpcCacheValue.Value | MessagePack.Keyed | 92c403040506a468617368
+RpcCacheValue.Value | MessagePack.Keyed:RoundTrip | ok
 RpcCacheValue.Value | Nerdbank | 92c403040506a468617368
 RpcCacheValue.Value | Nerdbank:RoundTrip | ok
 RpcCacheValue.Value | SystemJson | {"data":"BAUG","hash":"hash"}
@@ -2051,6 +2280,8 @@ RpcCacheValue.RequestHash | MessagePack | 92c400a0
 RpcCacheValue.RequestHash | MessagePack:RoundTrip | ok
 RpcCacheValue.RequestHash | MessagePack.TypeDecorating | d93241637475616c4c61622e5270632e43616368696e672e527063436163686556616c75652c2041637475616c4c61622e52706392c400a0
 RpcCacheValue.RequestHash | MessagePack.TypeDecorating:RoundTrip | ok
+RpcCacheValue.RequestHash | MessagePack.Keyed | 92c400a0
+RpcCacheValue.RequestHash | MessagePack.Keyed:RoundTrip | ok
 RpcCacheValue.RequestHash | Nerdbank | 92c400a0
 RpcCacheValue.RequestHash | Nerdbank:RoundTrip | ok
 RpcCacheValue.RequestHash | SystemJson | {"data":"","hash":""}
@@ -2069,6 +2300,8 @@ RpcObjectId.Default | MessagePack | 92d92430303030303030302d303030302d303030302d
 RpcObjectId.Default | MessagePack:RoundTrip | ok
 RpcObjectId.Default | MessagePack.TypeDecorating | d93741637475616c4c61622e5270632e496e6672617374727563747572652e5270634f626a65637449642c2041637475616c4c61622e52706392d92430303030303030302d303030302d303030302d303030302d30303030303030303030303000
 RpcObjectId.Default | MessagePack.TypeDecorating:RoundTrip | ok
+RpcObjectId.Default | MessagePack.Keyed | 92d92430303030303030302d303030302d303030302d303030302d30303030303030303030303000
+RpcObjectId.Default | MessagePack.Keyed:RoundTrip | ok
 RpcObjectId.Default | Nerdbank | 92d92430303030303030302d303030302d303030302d303030302d30303030303030303030303000
 RpcObjectId.Default | Nerdbank:RoundTrip | ok
 RpcObjectId.Default | SystemJson | {"hostId":"00000000-0000-0000-0000-000000000000","localId":0}
@@ -2087,6 +2320,8 @@ RpcObjectId.Value | MessagePack | 92d92430663866616435622d643963622d343639662d61
 RpcObjectId.Value | MessagePack:RoundTrip | ok
 RpcObjectId.Value | MessagePack.TypeDecorating | d93741637475616c4c61622e5270632e496e6672617374727563747572652e5270634f626a65637449642c2041637475616c4c61622e52706392d92430663866616435622d643963622d343639662d613136352d3730383637373238393530652a
 RpcObjectId.Value | MessagePack.TypeDecorating:RoundTrip | ok
+RpcObjectId.Value | MessagePack.Keyed | 92d92430663866616435622d643963622d343639662d613136352d3730383637373238393530652a
+RpcObjectId.Value | MessagePack.Keyed:RoundTrip | ok
 RpcObjectId.Value | Nerdbank | 92d92430663866616435622d643963622d343639662d613136352d3730383637373238393530652a
 RpcObjectId.Value | Nerdbank:RoundTrip | ok
 RpcObjectId.Value | SystemJson | {"hostId":"0f8fad5b-d9cb-469f-a165-70867728950e","localId":42}
@@ -2105,6 +2340,8 @@ RpcNoWait.Default | MessagePack | 90
 RpcNoWait.Default | MessagePack:RoundTrip | ok
 RpcNoWait.Default | MessagePack.TypeDecorating | d92641637475616c4c61622e5270632e5270634e6f576169742c2041637475616c4c61622e52706390
 RpcNoWait.Default | MessagePack.TypeDecorating:RoundTrip | ok
+RpcNoWait.Default | MessagePack.Keyed | 90
+RpcNoWait.Default | MessagePack.Keyed:RoundTrip | ok
 RpcNoWait.Default | Nerdbank | 80
 RpcNoWait.Default | Nerdbank:RoundTrip | ok
 RpcNoWait.Default | SystemJson | {}
@@ -2123,6 +2360,8 @@ ServiceCall.Value | MessagePack | 93d94241637475616c4c61622e54657374732e53657269
 ServiceCall.Value | MessagePack:RoundTrip | ok
 ServiceCall.Value | MessagePack.TypeDecorating | d93d41637475616c4c61622e436f6d6d616e64522e4f7065726174696f6e732e5365727669636543616c6c2c2041637475616c4c61622e436f6d6d616e645293d94241637475616c4c61622e54657374732e53657269616c697a6174696f6e2e49476f6c64656e536572766963652c2041637475616c4c61622e436f72652e5465737473a54765743a32c403a26162
 ServiceCall.Value | MessagePack.TypeDecorating:RoundTrip | ok
+ServiceCall.Value | MessagePack.Keyed | 93d94241637475616c4c61622e54657374732e53657269616c697a6174696f6e2e49476f6c64656e536572766963652c2041637475616c4c61622e436f72652e5465737473a54765743a32c403a26162
+ServiceCall.Value | MessagePack.Keyed:RoundTrip | ok
 ServiceCall.Value | Nerdbank | 83ab5365727669636554797065d94241637475616c4c61622e54657374732e53657269616c697a6174696f6e2e49476f6c64656e536572766963652c2041637475616c4c61622e436f72652e5465737473aa4d6574686f644e616d65a54765743a32ac417267756d656e7444617461c403a26162
 ServiceCall.Value | Nerdbank:RoundTrip | ok
 ServiceCall.Value | SystemJson | {"serviceType":"ActualLab.Tests.Serialization.IGoldenService, ActualLab.Core.Tests","methodName":"Get:2","argumentText":"\u0022ab\u0022"}
@@ -2141,6 +2380,8 @@ OperationCompletion.NoCommand | MessagePack | 9291c401a09193d94241637475616c4c61
 OperationCompletion.NoCommand | MessagePack:RoundTrip | ok
 OperationCompletion.NoCommand | MessagePack.TypeDecorating | d94541637475616c4c61622e436f6d6d616e64522e4f7065726174696f6e732e4f7065726174696f6e436f6d706c6574696f6e2c2041637475616c4c61622e436f6d6d616e64529291c401a09193d94241637475616c4c61622e54657374732e53657269616c697a6174696f6e2e49476f6c64656e536572766963652c2041637475616c4c61622e436f72652e5465737473a54765743a32c403a26162
 OperationCompletion.NoCommand | MessagePack.TypeDecorating:RoundTrip | ok
+OperationCompletion.NoCommand | MessagePack.Keyed | 9291c401a09193d94241637475616c4c61622e54657374732e53657269616c697a6174696f6e2e49476f6c64656e536572766963652c2041637475616c4c61622e436f72652e5465737473a54765743a32c403a26162
+OperationCompletion.NoCommand | MessagePack.Keyed:RoundTrip | ok
 OperationCompletion.NoCommand | Nerdbank | 82b153657269616c697a6564436f6d6d616e6491c401a0b1496e76616c69646174696f6e43616c6c739183ab5365727669636554797065d94241637475616c4c61622e54657374732e53657269616c697a6174696f6e2e49476f6c64656e536572766963652c2041637475616c4c61622e436f72652e5465737473aa4d6574686f644e616d65a54765743a32ac417267756d656e7444617461c403a26162
 OperationCompletion.NoCommand | Nerdbank:RoundTrip | ok
 OperationCompletion.NoCommand | SystemJson | {"serializedCommand":{"json":""},"invalidationCalls":[{"serviceType":"ActualLab.Tests.Serialization.IGoldenService, ActualLab.Core.Tests","methodName":"Get:2","argumentText":"\u0022ab\u0022"}]}
@@ -2159,6 +2400,8 @@ OperationCompletion.Command | MessagePack | 9291c44ad94141637475616c4c61622e5465
 OperationCompletion.Command | MessagePack:RoundTrip | ok
 OperationCompletion.Command | MessagePack.TypeDecorating | d94541637475616c4c61622e436f6d6d616e64522e4f7065726174696f6e732e4f7065726174696f6e436f6d706c6574696f6e2c2041637475616c4c61622e436f6d6d616e64529291c44ad94141637475616c4c61622e54657374732e53657269616c697a6174696f6e2e476f6c64656e436f6d6d616e642c2041637475616c4c61622e436f72652e546573747391a5636d642d319193d94241637475616c4c61622e54657374732e53657269616c697a6174696f6e2e49476f6c64656e536572766963652c2041637475616c4c61622e436f72652e5465737473a54765743a32c403a26162
 OperationCompletion.Command | MessagePack.TypeDecorating:RoundTrip | ok
+OperationCompletion.Command | MessagePack.Keyed | 9291c44dd94141637475616c4c61622e54657374732e53657269616c697a6174696f6e2e476f6c64656e436f6d6d616e642c2041637475616c4c61622e436f72652e546573747381a24964a5636d642d319193d94241637475616c4c61622e54657374732e53657269616c697a6174696f6e2e49476f6c64656e536572766963652c2041637475616c4c61622e436f72652e5465737473a54765743a32c403a26162
+OperationCompletion.Command | MessagePack.Keyed:RoundTrip | ok
 OperationCompletion.Command | Nerdbank | 82b153657269616c697a6564436f6d6d616e6491c44dd94141637475616c4c61622e54657374732e53657269616c697a6174696f6e2e476f6c64656e436f6d6d616e642c2041637475616c4c61622e436f72652e546573747381a24964a5636d642d31b1496e76616c69646174696f6e43616c6c739183ab5365727669636554797065d94241637475616c4c61622e54657374732e53657269616c697a6174696f6e2e49476f6c64656e536572766963652c2041637475616c4c61622e436f72652e5465737473aa4d6574686f644e616d65a54765743a32ac417267756d656e7444617461c403a26162
 OperationCompletion.Command | Nerdbank:RoundTrip | ok
 OperationCompletion.Command | SystemJson | {"serializedCommand":{"json":"/* @type ActualLab.Tests.Serialization.GoldenCommand, ActualLab.Core.Tests */ {\u0022id\u0022:\u0022cmd-1\u0022}"},"invalidationCalls":[{"serviceType":"ActualLab.Tests.Serialization.IGoldenService, ActualLab.Core.Tests","methodName":"Get:2","argumentText":"\u0022ab\u0022"}]}
@@ -2177,6 +2420,8 @@ GoldenDto.Default | MessagePack | dc0012a0909090c0c090a0d30000000000000000c400a0
 GoldenDto.Default | MessagePack:RoundTrip | ok
 GoldenDto.Default | MessagePack.TypeDecorating | d93d41637475616c4c61622e54657374732e53657269616c697a6174696f6e2e476f6c64656e44746f2c2041637475616c4c61622e436f72652e5465737473dc0012a0909090c0c090a0d30000000000000000c400a091c0c082a754797065526566a0a74d657373616765a09200c0c0c09290c0
 GoldenDto.Default | MessagePack.TypeDecorating:RoundTrip | ok
+GoldenDto.Default | MessagePack.Keyed | de0012a653796d626f6ca0a9496e744f7074696f6e90ac537472696e674f7074696f6e90ac417069496e744f7074696f6e90ab4170694e756c6c61626c65c0ac4170694e756c6c61626c6538c0a54974656d7390a754797065526566a0a64d6f6d656e74d30000000000000000a54279746573c400a846696c6550617468a0a342616791c0aa56657273696f6e536574c0a54572726f7282a754797065526566a0a74d657373616765a0a6526573756c749200c0a34d6170c0a6486f73744964c0a55475706c659290c0
+GoldenDto.Default | MessagePack.Keyed:RoundTrip | ok
 GoldenDto.Default | Nerdbank | de0012a653796d626f6ca0a9496e744f7074696f6e90ac537472696e674f7074696f6e90ac417069496e744f7074696f6e82a848617356616c7565c2ae56616c75654f7244656661756c7400ab4170694e756c6c61626c6582a848617356616c7565c2ae56616c75654f7244656661756c7400ac4170694e756c6c61626c653882ab52617748617356616c756500ae56616c75654f7244656661756c7400a54974656d7390a754797065526566a0a64d6f6d656e74d30000000000000000a54279746573c400a846696c6550617468a0a342616791c0aa56657273696f6e536574c0a54572726f7282a754797065526566a0a74d657373616765a0a6526573756c749200c0a34d6170c0a6486f73744964c0a55475706c659290c0
 GoldenDto.Default | Nerdbank:RoundTrip | ok
 GoldenDto.Default | SystemJson | {"symbol":"","intOption":{"hasValue":false,"valueOrDefault":0},"stringOption":{"hasValue":false,"valueOrDefault":null},"apiIntOption":{"hasValue":false,"valueOrDefault":0},"apiNullable":{"value":null},"apiNullable8":{"value":null},"items":[],"typeRef":"","moment":"1970-01-01T00:00:00.0000000Z","bytes":"","filePath":"","bag":{"rawItems":null},"versionSet":null,"error":{"typeRef":"","message":""},"result":{"valueOrDefault":0,"exceptionInfo":null},"map":null,"hostId":null,"tuple":{}}
@@ -2195,6 +2440,8 @@ GoldenDto.Value | MessagePack | dc0012a373796d910591a36162639106070892a161a162d9
 GoldenDto.Value | MessagePack:RoundTrip | ok
 GoldenDto.Value | MessagePack.TypeDecorating | d93d41637475616c4c61622e54657374732e53657269616c697a6174696f6e2e476f6c64656e44746f2c2041637475616c4c61622e436f72652e5465737473dc0012a373796d910591a36162639106070892a161a162d92453797374656d2e496e7433322c2053797374656d2e507269766174652e436f72654c6962d3003c8b49830a4080c4020102ac6469722f66696c652e747874919192a3496e7491c427d92453797374656d2e496e7433322c2053797374656d2e507269766174652e436f72654c69620191a5613d312e3082a754797065526566d93853797374656d2e496e76616c69644f7065726174696f6e457863657074696f6e2c2053797374656d2e507269766174652e436f72654c6962a74d657373616765a54661696c219209c081a16101ab676f6c64656e2d686f737492910aa178
 GoldenDto.Value | MessagePack.TypeDecorating:RoundTrip | ok
+GoldenDto.Value | MessagePack.Keyed | de0012a653796d626f6ca373796da9496e744f7074696f6e9105ac537472696e674f7074696f6e91a3616263ac417069496e744f7074696f6e9106ab4170694e756c6c61626c6507ac4170694e756c6c61626c653808a54974656d7392a161a162a754797065526566d92453797374656d2e496e7433322c2053797374656d2e507269766174652e436f72654c6962a64d6f6d656e74d3003c8b49830a4080a54279746573c4020102a846696c6550617468ac6469722f66696c652e747874a3426167919192a3496e7491c427d92453797374656d2e496e7433322c2053797374656d2e507269766174652e436f72654c696201aa56657273696f6e53657491a5613d312e30a54572726f7282a754797065526566d93853797374656d2e496e76616c69644f7065726174696f6e457863657074696f6e2c2053797374656d2e507269766174652e436f72654c6962a74d657373616765a54661696c21a6526573756c749209c0a34d617081a16101a6486f73744964ab676f6c64656e2d686f7374a55475706c6592910aa178
+GoldenDto.Value | MessagePack.Keyed:RoundTrip | ok
 GoldenDto.Value | Nerdbank | de0012a653796d626f6ca373796da9496e744f7074696f6e9105ac537472696e674f7074696f6e91a3616263ac417069496e744f7074696f6e82a848617356616c7565c3ae56616c75654f7244656661756c7406ab4170694e756c6c61626c6582a848617356616c7565c3ae56616c75654f7244656661756c7407ac4170694e756c6c61626c653882ab52617748617356616c756501ae56616c75654f7244656661756c7408a54974656d7392a161a162a754797065526566d92453797374656d2e496e7433322c2053797374656d2e507269766174652e436f72654c6962a64d6f6d656e74d3003c8b49830a4080a54279746573c4020102a846696c6550617468ac6469722f66696c652e747874a3426167919192a3496e7491c427d92453797374656d2e496e7433322c2053797374656d2e507269766174652e436f72654c696201aa56657273696f6e53657491a5613d312e30a54572726f7282a754797065526566d93853797374656d2e496e76616c69644f7065726174696f6e457863657074696f6e2c2053797374656d2e507269766174652e436f72654c6962a74d657373616765a54661696c21a6526573756c749209c0a34d617081a16101a6486f73744964ab676f6c64656e2d686f7374a55475706c6592910aa178
 GoldenDto.Value | Nerdbank:RoundTrip | ok
 GoldenDto.Value | SystemJson | {"symbol":"sym","intOption":{"hasValue":true,"valueOrDefault":5},"stringOption":{"hasValue":true,"valueOrDefault":"abc"},"apiIntOption":{"hasValue":true,"valueOrDefault":6},"apiNullable":{"value":7},"apiNullable8":{"value":8},"items":["a","b"],"typeRef":"System.Int32, System.Private.CoreLib","moment":"2024-01-02T03:04:05.0000000Z","bytes":"AQI=","filePath":"dir/file.txt","bag":{"rawItems":[{"key":"Int","serialized":{"json":"/* @type System.Int32, System.Private.CoreLib */ 1"}}]},"versionSet":{"value":"a=1.0"},"error":{"typeRef":"System.InvalidOperationException, System.Private.CoreLib","message":"Fail!"},"result":{"valueOrDefault":9,"exceptionInfo":null},"map":{"a":1},"hostId":{"id":"golden-host"},"tuple":{}}
@@ -2213,6 +2460,8 @@ GoldenCompactDto.Default | MessagePack | 95a09090c0c0
 GoldenCompactDto.Default | MessagePack:RoundTrip | ok
 GoldenCompactDto.Default | MessagePack.TypeDecorating | d94441637475616c4c61622e54657374732e53657269616c697a6174696f6e2e476f6c64656e436f6d7061637444746f2c2041637475616c4c61622e436f72652e546573747395a09090c0c0
 GoldenCompactDto.Default | MessagePack.TypeDecorating:RoundTrip | ok
+GoldenCompactDto.Default | MessagePack.Keyed | 85a653796d626f6ca0a9496e744f7074696f6e90ac417069496e744f7074696f6e90ab4170694e756c6c61626c65c0ac4170694e756c6c61626c6538c0
+GoldenCompactDto.Default | MessagePack.Keyed:RoundTrip | ok
 GoldenCompactDto.Default | Nerdbank | 85a653796d626f6ca0a9496e744f7074696f6e90ac417069496e744f7074696f6e82a848617356616c7565c2ae56616c75654f7244656661756c7400ab4170694e756c6c61626c6582a848617356616c7565c2ae56616c75654f7244656661756c7400ac4170694e756c6c61626c653882ab52617748617356616c756500ae56616c75654f7244656661756c7400
 GoldenCompactDto.Default | Nerdbank:RoundTrip | ok
 GoldenCompactDto.Default | SystemJson | {"symbol":"","intOption":{"hasValue":false,"valueOrDefault":0},"apiIntOption":{"hasValue":false,"valueOrDefault":0},"apiNullable":{"value":null},"apiNullable8":{"value":null}}
@@ -2231,6 +2480,8 @@ GoldenCompactDto.Value | MessagePack | 95a373796d910591060708
 GoldenCompactDto.Value | MessagePack:RoundTrip | ok
 GoldenCompactDto.Value | MessagePack.TypeDecorating | d94441637475616c4c61622e54657374732e53657269616c697a6174696f6e2e476f6c64656e436f6d7061637444746f2c2041637475616c4c61622e436f72652e546573747395a373796d910591060708
 GoldenCompactDto.Value | MessagePack.TypeDecorating:RoundTrip | ok
+GoldenCompactDto.Value | MessagePack.Keyed | 85a653796d626f6ca373796da9496e744f7074696f6e9105ac417069496e744f7074696f6e9106ab4170694e756c6c61626c6507ac4170694e756c6c61626c653808
+GoldenCompactDto.Value | MessagePack.Keyed:RoundTrip | ok
 GoldenCompactDto.Value | Nerdbank | 85a653796d626f6ca373796da9496e744f7074696f6e9105ac417069496e744f7074696f6e82a848617356616c7565c3ae56616c75654f7244656661756c7406ab4170694e756c6c61626c6582a848617356616c7565c3ae56616c75654f7244656661756c7407ac4170694e756c6c61626c653882ab52617748617356616c756501ae56616c75654f7244656661756c7408
 GoldenCompactDto.Value | Nerdbank:RoundTrip | ok
 GoldenCompactDto.Value | SystemJson | {"symbol":"sym","intOption":{"hasValue":true,"valueOrDefault":5},"apiIntOption":{"hasValue":true,"valueOrDefault":6},"apiNullable":{"value":7},"apiNullable8":{"value":8}}
@@ -2249,6 +2500,8 @@ GoldenGenericDto<Option<int>>.Some | MessagePack | 919105
 GoldenGenericDto<Option<int>>.Some | MessagePack:RoundTrip | ok
 GoldenGenericDto<Option<int>>.Some | MessagePack.TypeDecorating | d99441637475616c4c61622e54657374732e53657269616c697a6174696f6e2e476f6c64656e47656e6572696344746f60315b5b41637475616c4c61622e4f7074696f6e60315b5b53797374656d2e496e7433322c2053797374656d2e507269766174652e436f72654c69625d5d2c2041637475616c4c61622e436f72655d5d2c2041637475616c4c61622e436f72652e5465737473919105
 GoldenGenericDto<Option<int>>.Some | MessagePack.TypeDecorating:RoundTrip | ok
+GoldenGenericDto<Option<int>>.Some | MessagePack.Keyed | 81a556616c75659105
+GoldenGenericDto<Option<int>>.Some | MessagePack.Keyed:RoundTrip | ok
 GoldenGenericDto<Option<int>>.Some | Nerdbank | 81a556616c75659105
 GoldenGenericDto<Option<int>>.Some | Nerdbank:RoundTrip | ok
 GoldenGenericDto<Option<int>>.Some | SystemJson | {"value":{"hasValue":true,"valueOrDefault":5}}
@@ -2267,6 +2520,8 @@ GoldenGenericDto<Option<int>>.None | MessagePack | 9190
 GoldenGenericDto<Option<int>>.None | MessagePack:RoundTrip | ok
 GoldenGenericDto<Option<int>>.None | MessagePack.TypeDecorating | d99441637475616c4c61622e54657374732e53657269616c697a6174696f6e2e476f6c64656e47656e6572696344746f60315b5b41637475616c4c61622e4f7074696f6e60315b5b53797374656d2e496e7433322c2053797374656d2e507269766174652e436f72654c69625d5d2c2041637475616c4c61622e436f72655d5d2c2041637475616c4c61622e436f72652e54657374739190
 GoldenGenericDto<Option<int>>.None | MessagePack.TypeDecorating:RoundTrip | ok
+GoldenGenericDto<Option<int>>.None | MessagePack.Keyed | 81a556616c756590
+GoldenGenericDto<Option<int>>.None | MessagePack.Keyed:RoundTrip | ok
 GoldenGenericDto<Option<int>>.None | Nerdbank | 81a556616c756590
 GoldenGenericDto<Option<int>>.None | Nerdbank:RoundTrip | ok
 GoldenGenericDto<Option<int>>.None | SystemJson | {"value":{"hasValue":false,"valueOrDefault":0}}
@@ -2285,6 +2540,8 @@ GoldenGenericDto<ApiOption<int>>.Some | MessagePack | 919105
 GoldenGenericDto<ApiOption<int>>.Some | MessagePack:RoundTrip | ok
 GoldenGenericDto<ApiOption<int>>.Some | MessagePack.TypeDecorating | d9af41637475616c4c61622e54657374732e53657269616c697a6174696f6e2e476f6c64656e47656e6572696344746f60315b5b41637475616c4c61622e4170692e4170694f7074696f6e60315b5b53797374656d2e496e7433322c2053797374656d2e507269766174652e436f72654c69625d5d2c2041637475616c4c61622e53657269616c697a6174696f6e2e4d656d6f72795061636b5d5d2c2041637475616c4c61622e436f72652e5465737473919105
 GoldenGenericDto<ApiOption<int>>.Some | MessagePack.TypeDecorating:RoundTrip | ok
+GoldenGenericDto<ApiOption<int>>.Some | MessagePack.Keyed | 81a556616c75659105
+GoldenGenericDto<ApiOption<int>>.Some | MessagePack.Keyed:RoundTrip | ok
 GoldenGenericDto<ApiOption<int>>.Some | Nerdbank | !skipped
 GoldenGenericDto<ApiOption<int>>.Some | SystemJson | {"value":{"hasValue":true,"valueOrDefault":5}}
 GoldenGenericDto<ApiOption<int>>.Some | SystemJson:RoundTrip | ok
@@ -2302,6 +2559,8 @@ GoldenGenericDto<ApiNullable<int>>.Value | MessagePack | 9105
 GoldenGenericDto<ApiNullable<int>>.Value | MessagePack:RoundTrip | ok
 GoldenGenericDto<ApiNullable<int>>.Value | MessagePack.TypeDecorating | d9b141637475616c4c61622e54657374732e53657269616c697a6174696f6e2e476f6c64656e47656e6572696344746f60315b5b41637475616c4c61622e4170692e4170694e756c6c61626c6560315b5b53797374656d2e496e7433322c2053797374656d2e507269766174652e436f72654c69625d5d2c2041637475616c4c61622e53657269616c697a6174696f6e2e4d656d6f72795061636b5d5d2c2041637475616c4c61622e436f72652e54657374739105
 GoldenGenericDto<ApiNullable<int>>.Value | MessagePack.TypeDecorating:RoundTrip | ok
+GoldenGenericDto<ApiNullable<int>>.Value | MessagePack.Keyed | 81a556616c756505
+GoldenGenericDto<ApiNullable<int>>.Value | MessagePack.Keyed:RoundTrip | ok
 GoldenGenericDto<ApiNullable<int>>.Value | Nerdbank | !skipped
 GoldenGenericDto<ApiNullable<int>>.Value | SystemJson | {"value":{"value":5}}
 GoldenGenericDto<ApiNullable<int>>.Value | SystemJson:RoundTrip | ok
@@ -2319,6 +2578,8 @@ GoldenGenericDto<ApiNullable8<int>>.Value | MessagePack | 9105
 GoldenGenericDto<ApiNullable8<int>>.Value | MessagePack:RoundTrip | ok
 GoldenGenericDto<ApiNullable8<int>>.Value | MessagePack.TypeDecorating | d9b241637475616c4c61622e54657374732e53657269616c697a6174696f6e2e476f6c64656e47656e6572696344746f60315b5b41637475616c4c61622e4170692e4170694e756c6c61626c653860315b5b53797374656d2e496e7433322c2053797374656d2e507269766174652e436f72654c69625d5d2c2041637475616c4c61622e53657269616c697a6174696f6e2e4d656d6f72795061636b5d5d2c2041637475616c4c61622e436f72652e54657374739105
 GoldenGenericDto<ApiNullable8<int>>.Value | MessagePack.TypeDecorating:RoundTrip | ok
+GoldenGenericDto<ApiNullable8<int>>.Value | MessagePack.Keyed | 81a556616c756505
+GoldenGenericDto<ApiNullable8<int>>.Value | MessagePack.Keyed:RoundTrip | ok
 GoldenGenericDto<ApiNullable8<int>>.Value | Nerdbank | !skipped
 GoldenGenericDto<ApiNullable8<int>>.Value | SystemJson | {"value":{"value":5}}
 GoldenGenericDto<ApiNullable8<int>>.Value | SystemJson:RoundTrip | ok
@@ -2336,6 +2597,8 @@ GoldenGenericDto<Symbol> | MessagePack | 91a373796d
 GoldenGenericDto<Symbol> | MessagePack:RoundTrip | ok
 GoldenGenericDto<Symbol> | MessagePack.TypeDecorating | d96f41637475616c4c61622e54657374732e53657269616c697a6174696f6e2e476f6c64656e47656e6572696344746f60315b5b41637475616c4c61622e546578742e53796d626f6c2c2041637475616c4c61622e436f72655d5d2c2041637475616c4c61622e436f72652e546573747391a373796d
 GoldenGenericDto<Symbol> | MessagePack.TypeDecorating:RoundTrip | ok
+GoldenGenericDto<Symbol> | MessagePack.Keyed | 81a556616c7565a373796d
+GoldenGenericDto<Symbol> | MessagePack.Keyed:RoundTrip | ok
 GoldenGenericDto<Symbol> | Nerdbank | 81a556616c7565a373796d
 GoldenGenericDto<Symbol> | Nerdbank:RoundTrip | ok
 GoldenGenericDto<Symbol> | SystemJson | {"value":"sym"}
@@ -2346,3 +2609,68 @@ GoldenGenericDto<Symbol> | NewtonsoftJson | {"Value":"sym"}
 GoldenGenericDto<Symbol> | NewtonsoftJson:RoundTrip | ok
 GoldenGenericDto<Symbol> | NewtonsoftJson.TypeDecorating | /* @type . */ {"Value":"sym"}
 GoldenGenericDto<Symbol> | NewtonsoftJson.TypeDecorating:RoundTrip | ok
+KeyedPrivateConstructorDto | MemoryPack | !skipped
+KeyedPrivateConstructorDto | MemoryPack.TypeDecorating | !skipped
+KeyedPrivateConstructorDto | MessagePack | 82a44b696e6401a44e616d65a178
+KeyedPrivateConstructorDto | MessagePack:RoundTrip | ok
+KeyedPrivateConstructorDto | MessagePack.TypeDecorating | d94e41637475616c4c61622e54657374732e53657269616c697a6174696f6e2e4b6579656450726976617465436f6e7374727563746f7244746f2c2041637475616c4c61622e436f72652e546573747382a44b696e6401a44e616d65a178
+KeyedPrivateConstructorDto | MessagePack.TypeDecorating:RoundTrip | ok
+KeyedPrivateConstructorDto | MessagePack.Keyed | 82a44b696e6401a44e616d65a178
+KeyedPrivateConstructorDto | MessagePack.Keyed:RoundTrip | ok
+KeyedPrivateConstructorDto | Nerdbank | !skipped
+KeyedPrivateConstructorDto | SystemJson | !skipped
+KeyedPrivateConstructorDto | SystemJson.TypeDecorating | !skipped
+KeyedPrivateConstructorDto | NewtonsoftJson | !skipped
+KeyedPrivateConstructorDto | NewtonsoftJson.TypeDecorating | !skipped
+KeyedSerializationConstructorDto | MemoryPack | !skipped
+KeyedSerializationConstructorDto | MemoryPack.TypeDecorating | !skipped
+KeyedSerializationConstructorDto | MessagePack | 82a24964a161a5436f756e7402
+KeyedSerializationConstructorDto | MessagePack:RoundTrip | ok
+KeyedSerializationConstructorDto | MessagePack.TypeDecorating | d95441637475616c4c61622e54657374732e53657269616c697a6174696f6e2e4b6579656453657269616c697a6174696f6e436f6e7374727563746f7244746f2c2041637475616c4c61622e436f72652e546573747382a24964a161a5436f756e7402
+KeyedSerializationConstructorDto | MessagePack.TypeDecorating:RoundTrip | ok
+KeyedSerializationConstructorDto | MessagePack.Keyed | 82a24964a161a5436f756e7402
+KeyedSerializationConstructorDto | MessagePack.Keyed:RoundTrip | ok
+KeyedSerializationConstructorDto | Nerdbank | !skipped
+KeyedSerializationConstructorDto | SystemJson | !skipped
+KeyedSerializationConstructorDto | SystemJson.TypeDecorating | !skipped
+KeyedSerializationConstructorDto | NewtonsoftJson | !skipped
+KeyedSerializationConstructorDto | NewtonsoftJson.TypeDecorating | !skipped
+KeyedComputedMemberDto | MemoryPack | !skipped
+KeyedComputedMemberDto | MemoryPack.TypeDecorating | !skipped
+KeyedComputedMemberDto | MessagePack | 81a454657874a26162
+KeyedComputedMemberDto | MessagePack:RoundTrip | ok
+KeyedComputedMemberDto | MessagePack.TypeDecorating | d94a41637475616c4c61622e54657374732e53657269616c697a6174696f6e2e4b65796564436f6d70757465644d656d62657244746f2c2041637475616c4c61622e436f72652e546573747381a454657874a26162
+KeyedComputedMemberDto | MessagePack.TypeDecorating:RoundTrip | ok
+KeyedComputedMemberDto | MessagePack.Keyed | 81a454657874a26162
+KeyedComputedMemberDto | MessagePack.Keyed:RoundTrip | ok
+KeyedComputedMemberDto | Nerdbank | !skipped
+KeyedComputedMemberDto | SystemJson | !skipped
+KeyedComputedMemberDto | SystemJson.TypeDecorating | !skipped
+KeyedComputedMemberDto | NewtonsoftJson | !skipped
+KeyedComputedMemberDto | NewtonsoftJson.TypeDecorating | !skipped
+KeyedOrderedDto | MemoryPack | !skipped
+KeyedOrderedDto | MemoryPack.TypeDecorating | !skipped
+KeyedOrderedDto | MessagePack | 92a161a162
+KeyedOrderedDto | MessagePack:RoundTrip | ok
+KeyedOrderedDto | MessagePack.TypeDecorating | d94341637475616c4c61622e54657374732e53657269616c697a6174696f6e2e4b657965644f72646572656444746f2c2041637475616c4c61622e436f72652e546573747392a161a162
+KeyedOrderedDto | MessagePack.TypeDecorating:RoundTrip | ok
+KeyedOrderedDto | MessagePack.Keyed | 83a141a161a142a162a143a163
+KeyedOrderedDto | MessagePack.Keyed:RoundTrip | ok
+KeyedOrderedDto | Nerdbank | !skipped
+KeyedOrderedDto | SystemJson | !skipped
+KeyedOrderedDto | SystemJson.TypeDecorating | !skipped
+KeyedOrderedDto | NewtonsoftJson | !skipped
+KeyedOrderedDto | NewtonsoftJson.TypeDecorating | !skipped
+KeyedReadonlyFieldDto | MemoryPack | !skipped
+KeyedReadonlyFieldDto | MemoryPack.TypeDecorating | !skipped
+KeyedReadonlyFieldDto | MessagePack | 82a55f6e616d65a178a65f636f756e7404
+KeyedReadonlyFieldDto | MessagePack:RoundTrip | ok
+KeyedReadonlyFieldDto | MessagePack.TypeDecorating | d94941637475616c4c61622e54657374732e53657269616c697a6174696f6e2e4b65796564526561646f6e6c794669656c6444746f2c2041637475616c4c61622e436f72652e546573747382a55f6e616d65a178a65f636f756e7404
+KeyedReadonlyFieldDto | MessagePack.TypeDecorating:RoundTrip | ok
+KeyedReadonlyFieldDto | MessagePack.Keyed | 82a55f6e616d65a178a65f636f756e7404
+KeyedReadonlyFieldDto | MessagePack.Keyed:RoundTrip | ok
+KeyedReadonlyFieldDto | Nerdbank | !skipped
+KeyedReadonlyFieldDto | SystemJson | !skipped
+KeyedReadonlyFieldDto | SystemJson.TypeDecorating | !skipped
+KeyedReadonlyFieldDto | NewtonsoftJson | !skipped
+KeyedReadonlyFieldDto | NewtonsoftJson.TypeDecorating | !skipped

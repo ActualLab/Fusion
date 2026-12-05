@@ -31,7 +31,8 @@ public class SerializationGoldenTest(ITestOutputHelper @out) : GoldenSerializati
             .Concat(ApiCases())
             .Concat(WrapperCases())
             .Concat(RpcAndCommandRCases())
-            .Concat(DtoCases());
+            .Concat(DtoCases())
+            .Concat(KeyedRuleCases());
 
     // Private methods
 
@@ -252,6 +253,18 @@ public class SerializationGoldenTest(ITestOutputHelper @out) : GoldenSerializati
         yield return Case("GoldenGenericDto<ApiNullable8<int>>.Value",
             new GoldenGenericDto<ApiNullable8<int>>(ApiNullable8.Value(5)), "Nerdbank");
         yield return Case("GoldenGenericDto<Symbol>", new GoldenGenericDto<Symbol>(new Symbol("sym")));
+    }
+
+    // Types that exercise keyed MessagePack's v3 rules (see KeyedMessagePackTest); the other formats aren't the point
+    private static IEnumerable<GoldenCase> KeyedRuleCases()
+    {
+        string[] skipped = ["MemoryPack", "Nerdbank", "SystemJson", "NewtonsoftJson"];
+        yield return Case("KeyedPrivateConstructorDto", KeyedPrivateConstructorDto.New(KeyedKind.B, "x"), skipped);
+        yield return Case("KeyedSerializationConstructorDto",
+            new KeyedSerializationConstructorDto("a") { Count = 2 }, skipped);
+        yield return Case("KeyedComputedMemberDto", new KeyedComputedMemberDto { Text = "ab" }, skipped);
+        yield return Case("KeyedOrderedDto", new KeyedOrderedDto { B = "b", A = "a", C = "c" }, skipped);
+        yield return Case("KeyedReadonlyFieldDto", KeyedReadonlyFieldDto.New("x", 4), skipped);
     }
 
     private static PropertyBag NewPropertyBag()

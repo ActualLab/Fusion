@@ -19,6 +19,7 @@ public abstract class GoldenSerializationTestBase(ITestOutputHelper @out) : Test
         GoldenSerializer.New("MemoryPack.TypeDecorating", MemoryPackByteSerializer.DefaultTypeDecorating),
         GoldenSerializer.New("MessagePack", MessagePackByteSerializer.Default),
         GoldenSerializer.New("MessagePack.TypeDecorating", MessagePackByteSerializer.DefaultTypeDecorating),
+        GoldenSerializer.New("MessagePack.Keyed", MessagePackByteSerializer.DefaultKeyed),
         GoldenSerializer.New("Nerdbank", NerdbankMessagePackByteSerializer.Default),
         GoldenSerializer.New("SystemJson", SystemJsonSerializer.Default),
         GoldenSerializer.New("SystemJson.TypeDecorating", SystemJsonSerializer.DefaultTypeDecorating),
