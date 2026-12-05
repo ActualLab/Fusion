@@ -85,6 +85,7 @@ internal sealed partial class SerializationRootsBuilder
         = new(SymbolEqualityComparer.Default);
     private readonly INamedTypeSymbol? _dataContractAttribute;
     private readonly INamedTypeSymbol? _obsoleteAttribute;
+    private readonly INamedTypeSymbol? _rpcStreamType;
 
     public static SerializationRootsResult Build(Compilation compilation, CancellationToken cancellationToken)
     {
@@ -96,6 +97,7 @@ internal sealed partial class SerializationRootsBuilder
 
         var builder = new SerializationRootsBuilder(compilation, cancellationToken);
         builder.CollectDeclaredTypes(compilation.Assembly.GlobalNamespace);
+        builder.CollectCalledMethodTypeArguments();
         builder.CollectJsonSerializableTypes();
         var statements = new SortedSet<string>(StringComparer.Ordinal);
         foreach (var type in builder._closedTypes) {
@@ -123,6 +125,7 @@ internal sealed partial class SerializationRootsBuilder
         _dataContractAttribute = compilation.GetTypeByMetadataName(
             "System.Runtime.Serialization.DataContractAttribute");
         _obsoleteAttribute = compilation.GetTypeByMetadataName("System.ObsoleteAttribute");
+        _rpcStreamType = compilation.GetTypeByMetadataName("ActualLab.Rpc.RpcStream`1");
         InitializeSystemJson();
         // MessagePack v4+ only: its formatters are generic over the buffers
         if (compilation.GetTypeByMetadataName("MessagePack.IMessagePackFormatter`3") is null)
@@ -283,6 +286,30 @@ internal sealed partial class SerializationRootsBuilder
             VisitDataMembers(type, 0);
     }
 
+    // Serializers also get their types as type arguments of generic calls, e.g. Kvas.Get<Box<bool>>(key)
+    // or a state factory's NewStored<Box<bool>>(...), where no signature or data member names them.
+    // Razor components' code isn't here: generators don't see each other's output.
+    private void CollectCalledMethodTypeArguments()
+    {
+        foreach (var syntaxTree in _compilation.SyntaxTrees) {
+            _cancellationToken.ThrowIfCancellationRequested();
+            var semanticModel = _compilation.GetSemanticModel(syntaxTree);
+            var root = syntaxTree.GetRoot(_cancellationToken);
+            // GenericNameSyntax catches method groups, InvocationExpressionSyntax the inferred type arguments
+            foreach (var node in root.DescendantNodes()) {
+                if (node is not (InvocationExpressionSyntax or GenericNameSyntax))
+                    continue;
+
+                if (semanticModel.GetSymbolInfo(node, _cancellationToken).Symbol
+                    is not IMethodSymbol { IsGenericMethod: true } method)
+                    continue;
+
+                foreach (var typeArgument in method.TypeArguments)
+                    Visit(typeArgument, 0);
+            }
+        }
+    }
+
     private static bool IsCallableFromOutside(IMethodSymbol method)
         => method.DeclaredAccessibility is Accessibility.Public or Accessibility.Protected
             or Accessibility.ProtectedOrInternal or Accessibility.Internal
@@ -337,6 +364,9 @@ internal sealed partial class SerializationRootsBuilder
                     Visit(typeArgument, depth + 1);
                 if (isFirstVisit && !ContainsTypeParameters(namedType) && IsRootable(namedType))
                     _closedTypes.Add(namedType);
+                // RpcStream<T> sends its items in ArgumentList<long, T[]> batches
+                if (SymbolEqualityComparer.Default.Equals(namedType.OriginalDefinition, _rpcStreamType))
+                    Visit(_compilation.CreateArrayTypeSymbol(namedType.TypeArguments[0]), depth + 1);
             }
             // MessagePack closes EnumFormatterFactory<T> for an enum with MakeGenericType
             else if (namedType.TypeKind == TypeKind.Enum

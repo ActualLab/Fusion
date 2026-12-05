@@ -554,6 +554,7 @@ public static class ProxyCodeKeeper
         CodeKeeper.Keep<MethodDef.InterceptorObjectAsyncInvokerFactory<TUnwrapped>>();
         CodeKeeper.Keep<MethodDef.InterceptedObjectAsyncInvokerFactory<TUnwrapped>>();
         CodeKeeper.Keep<MethodDef.UniversalAsyncResultConverterFactory<TUnwrapped>>();
+        CodeKeeper.Keep<MethodDef.AwaitAndReturnDefaultResultFactory<TUnwrapped>>();
 
         default(Interceptor)!.CreateTypedHandler<TUnwrapped>(default, null!);
         Extension?.KeepMethodResult<TResult, TUnwrapped>(name);

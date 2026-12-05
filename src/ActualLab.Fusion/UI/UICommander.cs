@@ -1,4 +1,4 @@
-using ActualLab.OS;
+using ActualLab.Caching;
 
 namespace ActualLab.Fusion.UI;
 
@@ -8,11 +8,6 @@ namespace ActualLab.Fusion.UI;
 /// </summary>
 public class UICommander(IServiceProvider services) : IHasServices
 {
-    private static readonly ConcurrentDictionary<Type, Func<UICommander, ICommand, CancellationToken, UIAction>>
-        CreateUIActionInvokers = new(HardwareInfo.ProcessorCountPo2, 131);
-    private static readonly MethodInfo CreateUIActionTypedMethod = typeof(UICommander)
-        .GetMethod(nameof(CreateUIActionTyped), BindingFlags.Static | BindingFlags.NonPublic)!;
-
     public IServiceProvider Services { get; } = services;
     public ICommander Commander => field ??= Services.Commander();
     public UIActionTracker UIActionTracker => field ??= Services.GetRequiredService<UIActionTracker>();
@@ -71,19 +66,18 @@ public class UICommander(IServiceProvider services) : IHasServices
 
     // Private methods
 
-    [UnconditionalSuppressMessage("Trimming", "IL2060", Justification = "We assume CreateUIActionTyped method is preserved")]
-    [UnconditionalSuppressMessage("Trimming", "IL3050", Justification = "We assume CreateUIActionTyped method is preserved")]
     private static UIAction CreateUIAction(UICommander uiCommander, ICommand command, CancellationToken cancellationToken)
-        => CreateUIActionInvokers.GetOrAdd(
-            command.GetResultType(),
-            static tCommand => (Func<UICommander, ICommand, CancellationToken, UIAction>)CreateUIActionTypedMethod
-                .MakeGenericMethod(tCommand)
-                .CreateDelegate(typeof(Func<UICommander, ICommand, CancellationToken, UIAction>))
-        ).Invoke(uiCommander, command, cancellationToken);
+        => GenericInstanceCache
+            .GetUnsafe<Func<UICommander, ICommand, CancellationToken, UIAction>>(
+                typeof(CreateUIActionFactory<>), command.GetResultType())
+            .Invoke(uiCommander, command, cancellationToken);
 
-    private static UIAction CreateUIActionTyped<TResult>(
-        UICommander uiCommander,
-        ICommand command,
-        CancellationToken cancellationToken)
-        => uiCommander.CreateUIAction<TResult>(command, cancellationToken);
+    // Nested types
+
+    internal sealed class CreateUIActionFactory<TResult> : GenericInstanceFactory, IGenericInstanceFactory<TResult>
+    {
+        public override object Generate()
+            => static (UICommander uiCommander, ICommand command, CancellationToken cancellationToken)
+                => (UIAction)uiCommander.CreateUIAction<TResult>(command, cancellationToken);
+    }
 }

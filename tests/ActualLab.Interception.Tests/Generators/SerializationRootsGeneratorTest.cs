@@ -84,6 +84,58 @@ public class SerializationRootsGeneratorTest
     }
 
     [Fact]
+    public void CalledMethodTypeArgumentsShouldBeRooted()
+    {
+        // arrange
+        var compilation = CreateCompilation("""
+            using System;
+            using ActualLab;
+            using ActualLab.Serialization;
+            using ActualLab.Time;
+
+            namespace Demo;
+
+            public enum Mode { A, B }
+
+            public static class Store
+            {
+                public static T Get<T>(string key) => default!;
+                public static void Set<T>(string key, T value) { }
+                public static Func<string, T> Getter<T>() => Get<T>;
+            }
+
+            public class Impl
+            {
+                private Box<Mode> _mode = Store.Get<Box<Mode>>("mode");
+
+                private void Run<T>()
+                {
+                    Store.Set("flag", Box.New(true));
+                    Store.Set("moments", new Moment[0]);
+                    var getter = Store.Getter<Option<Moment>>();
+                    Store.Get<T>("open");
+                    _ = (Func<string, Option<TimeSpan>>)Store.Get<Option<TimeSpan>>;
+                }
+            }
+            """);
+
+        // act
+        var (outputCompilation, result) = Run(compilation);
+
+        // assert
+        AssertNoErrors(outputCompilation, result);
+        var code = GetGeneratedCode(result);
+        code.Should().Contain("BoxMessagePackFormatter<TWriteBuffer, TReadBuffer, global::Demo.Mode>();");
+        // Inferred type arguments
+        code.Should().Contain("BoxMessagePackFormatter<TWriteBuffer, TReadBuffer, bool>();");
+        code.Should().Contain("ArrayFormatter<TWriteBuffer, TReadBuffer, global::ActualLab.Time.Moment>();");
+        code.Should().Contain(
+            "OptionMessagePackFormatter<TWriteBuffer, TReadBuffer, global::ActualLab.Time.Moment>();");
+        // A method group
+        code.Should().Contain("OptionMessagePackFormatter<TWriteBuffer, TReadBuffer, global::System.TimeSpan>();");
+    }
+
+    [Fact]
     public void DeclaredGenericFormattersShouldBeCreatedAndPrecompiled()
     {
         // arrange
@@ -330,6 +382,33 @@ public class SerializationRootsGeneratorTest
         code.Should().Contain("global::ActualLab.Serialization.PrecompiledMessagePackFormatterFactory"
             + ".Register<global::ActualLab.Rpc.RpcStream<global::System.Byte[]>>(Instance);");
         result.Diagnostics.Should().NotContain(d => d.Id == "ALG0005" || d.Id == "ALG0006");
+    }
+
+    [Fact]
+    public void RpcStreamItemArrayShouldBeRooted()
+    {
+        // arrange
+        var compilation = CreateCompilation("""
+            using System.Threading.Tasks;
+            using ActualLab.Rpc;
+            using ActualLab.Time;
+
+            namespace Demo;
+
+            public interface IService : IRpcService
+            {
+                Task<RpcStream<Moment>> GetStream();
+            }
+            """);
+
+        // act
+        var (outputCompilation, result) = Run(compilation);
+
+        // assert
+        AssertNoErrors(outputCompilation, result);
+        var code = GetGeneratedCode(result);
+        code.Should().Contain("ArrayFormatter<TWriteBuffer, TReadBuffer, global::ActualLab.Time.Moment>();",
+            "RpcStream<T> sends its batches as T[]");
     }
 
     [Fact]

@@ -1,4 +1,5 @@
 using ActualLab.Fusion.Blazor.Internal;
+using ActualLab.Trimming;
 
 namespace ActualLab.Fusion.Blazor;
 
@@ -11,6 +12,12 @@ public abstract class ComputedStateComponent<T> : ComputedStateComponent, IState
     protected State UntypedState => base.State;
     protected new ComputedState<T> State => (ComputedState<T>)base.State;
     IState<T> IStatefulComponent<T>.State => (IState<T>)base.State;
+
+    protected ComputedStateComponent()
+    {
+        if (CodeKeeper.AlwaysFalse)
+            CodeKeeper.Keep<CreateDefaultStateOptionsFactory<T>>();
+    }
 
     protected virtual ComputedState<T>.Options GetStateOptions()
         => ComputedStateComponent.GetStateOptions<T>(GetType());

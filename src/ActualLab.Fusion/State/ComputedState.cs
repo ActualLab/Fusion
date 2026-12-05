@@ -313,8 +313,11 @@ public abstract class ComputedState<T> : ComputedState, IState<T>
     protected ComputedState(Options options, IServiceProvider services, bool initialize = true)
         : base(options, services, initialize)
     {
-        if (CodeKeeper.AlwaysFalse)
+        if (CodeKeeper.AlwaysFalse) {
             CodeKeeper.Keep<ComputedStateImpl.GetComputeTaskIfDisposedFactory<T>>();
+            CodeKeeper.Keep<ComputeFunctionExt.CompleteProduceValuePromiseFactory<T>>();
+            CodeKeeper.Keep<TaskExt.GetResultAsObjectSynchronouslyFactory<T>>();
+        }
     }
 
     // IResult<T> implementation

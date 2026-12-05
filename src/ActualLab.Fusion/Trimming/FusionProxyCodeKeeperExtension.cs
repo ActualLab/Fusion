@@ -2,6 +2,7 @@ using ActualLab.CommandR.Trimming;
 using ActualLab.Fusion.Client.Interception;
 using ActualLab.Fusion.Client.Internal;
 using ActualLab.Fusion.Interception;
+using ActualLab.Fusion.UI;
 using ActualLab.Interception;
 using ActualLab.Interception.Trimming;
 using ActualLab.Trimming;
@@ -75,5 +76,6 @@ public class FusionProxyCodeKeeperExtension : ProxyCodeKeeper.IExtension
         CodeKeeper.Keep<RpcComputeCallType.InboundCallFactory<TUnwrapped>>();
         CodeKeeper.Keep<RpcComputeCallType.OutboundCallFactory<TUnwrapped>>();
         CodeKeeper.Keep<RpcInvalidateCallType.InboundCallFactory<TUnwrapped>>();
+        CodeKeeper.Keep<UICommander.CreateUIActionFactory<TUnwrapped>>();
     }
 }
