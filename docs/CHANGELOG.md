@@ -11,6 +11,27 @@ It isn't included into the NuGet package version.
 To track updates in real time, see ["Fusion/🎉Releases" on Voxt.ai](https://voxt.ai/chat/s-1KCdcYy9z2-uJVPKZsbEo).
 
 
+## 16.2.11+48a00e303 | npm: 16.2.11
+
+Release date: 2026-12-04
+
+A compatibility fix for keyed MessagePack (`msgpack6k` / `msgpack6ck`, the formats TypeScript clients
+use): it serializes types the same way 16.1 did again. The npm packages are the same as 16.2.1 except for
+the version.
+
+### Fixed
+- `StringKeyObjectMessagePackFormatter` follows MessagePack v3's `forceStringKey` rules, as 16.1 did.
+  16.2.1's version failed to read types whose only usable constructor is non-public (an internal
+  `[SerializationConstructor]`, or any constructor under `[MessagePackObject(AllowPrivate = true)]`),
+  wrote get-only members 16.1 left out, and ignored `DataMember.Order`, member-level
+  `[MessagePackFormatter]` and readonly fields under `AllowPrivate`. Checked against 16.1's output over
+  every contract type of a production app: keyed bytes match.
+
+### Changed
+- In the keyed formats, a constructor parameter whose key is absent gets its member type's default, as
+  in 16.1; MessagePack v4's generated formatters, used by the default formats, pass the parameter's
+  declared default. See [Migrating from v16.1 to v16.2](Migration/To-v16.2.md).
+
 ## 16.2.1+d64087110 | npm: 16.2.1
 
 Release date: 2026-12-04
