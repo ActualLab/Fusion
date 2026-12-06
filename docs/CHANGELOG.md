@@ -11,6 +11,25 @@ It isn't included into the NuGet package version.
 To track updates in real time, see ["Fusion/🎉Releases" on Voxt.ai](https://voxt.ai/chat/s-1KCdcYy9z2-uJVPKZsbEo).
 
 
+## 16.2.28+655509a6d | npm: 16.2.28
+
+Release date: 2026-12-05
+
+Faster client startup: method invokers no longer need runtime code generation on clients and NativeAOT.
+The npm packages are the same as 16.2.23 except for the version.
+
+### Added
+- `ArgumentList.GetInvoker` now uses precompiled static invokers on clients (WebAssembly, MAUI) and
+  under NativeAOT. On a CoreCLR client, every invoked method used to cost a `DynamicMethod` JIT-compiled
+  with full optimization: ActualChat's Android app compiled 10 of them, one per RPC system call, before its
+  splash screen went away. Under NativeAOT, invokers ran on the expression interpreter. Servers keep
+  emitted `DynamicMethod`s, which are 1.1-1.6x faster per call; set `ArgumentList.PreferDynamicInvokers`
+  to change the default.
+- Generated proxies' `KeepCode()` roots the static invoker of every proxied method, so NativeAOT apps get
+  them for their own services as well as for RPC system calls. With the `ArgumentList.AllowGenerics`
+  feature switch off, the trimmer removes their generic-list code path.
+
+
 ## 16.2.23+9940aaecd | npm: 16.2.23
 
 Release date: 2026-12-05
