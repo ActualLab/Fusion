@@ -2,14 +2,14 @@
 description: We measured NativeAOT against CoreCLR + ReadyToRun on Voxt, a MAUI Blazor Hybrid app built on Fusion. With a startup profile and partial composite R2R, CoreCLR starts as fast as NativeAOT, ships a 2.5× smaller APK, builds 4× faster, and doesn't need static roots for everything the app may instantiate at runtime.
 ---
 
-# NativeAOT vs CoreCLR + ReadyToRun: Same Startup, a Fraction of the Size
+# .NET 11: CoreCLR + ReadyToRun Absolutely Beats NativeAOT on Mobile
 
 **Published:** 2026-12-05 by Alex Yakunin
 
 > **Disclosure:** I am the author of Fusion, and Voxt (ActualChat) is our app. Claude did most of the
 > builds and measurements described here and wrote parts of this post.
 
-[Voxt](https://voxt.ai) is a chat app built on Fusion: a .NET MAUI Blazor Hybrid client for Android,
+[Voxt](https://voxt.ai) is a chat app built on [Fusion](https://github.com/ActualLab/Fusion): a .NET MAUI Blazor Hybrid client for Android,
 iOS, Windows and macOS, and a server. In .NET 11, MAUI apps on Android, iOS and Mac Catalyst run on
 CoreCLR by default (Mono is still available as an opt-in), and on Android, Release builds are
 precompiled with ReadyToRun (R2R) by default. NativeAOT is the other option .NET offers, and it's an
@@ -19,7 +19,9 @@ We compared the two on all four platforms. The short version:
 
 1. **CoreCLR + R2R starts about as fast as NativeAOT**, once it has a good startup profile and nothing
    at startup generates code at runtime. On a Galaxy S26 Ultra, NativeAOT removes the splash screen
-   4% sooner; on an iPhone 13 Pro, it's 12% slower.
+   4% sooner; on an iPhone 13 Pro, it's 12% slower. After
+   [more startup work](./261206-coreclr-startup.md), CoreCLR starts 10% faster than NativeAOT on the
+   Galaxy S26 Ultra.
 2. **CoreCLR + R2R is much smaller.** The Android APK is 2.5× smaller, and the iOS app bundle is 1.5×
    smaller.
 3. **NativeAOT builds take 4× longer and need about 32 GB of RAM.** Its compiler alone uses 23.5 GB to
@@ -37,18 +39,6 @@ We compared the two on all four platforms. The short version:
 > JIT-compiles everything at startup. Point 1 holds on these phones only with a patched crossgen2,
 > until a .NET 11 servicing release ships the fix. See
 > [Android: phones without LSE atomics](#android-phones-without-lse-atomics).
-
-## What I expected
-
-I've always assumed that CoreCLR + R2R is the better option for an app like ours, and the reason is
-size. Size is an inherent problem of NativeAOT: it has to compile every method the app can possibly
-reach, with every generic instantiation it needs, because there's no JIT to fall back on. It can't
-know which of these methods will ever run, so it precompiles a lot of code that never does. And the
-larger the app, the worse it gets: more code, more generic types, more instantiations of them.
-
-CoreCLR + R2R doesn't have this problem, because it can precompile only what runs and leave the rest
-to the JIT, or to the interpreter on iOS. The open question was whether it can match NativeAOT's
-startup time.
 
 ## Results
 
@@ -76,6 +66,17 @@ the factor after the NativeAOT number shows how many times better (↑) or worse
 These are cold starts. The emulator difference is within the noise. We didn't measure NativeAOT
 startup on Windows and macOS.
 
+In these builds, only the runtime differs. After that, we kept working on Android startup, and
+[Improving CoreCLR + R2R Startup on Mobile](./261206-coreclr-startup.md) describes what we changed. Most of the
+changes help both runtimes. A few help only CoreCLR, e.g. the uncompressed assembly store, which also
+makes the APK 6 MB larger. With all of them in, CoreCLR wins on both counts. Both builds are from the
+same, later commit:
+
+| Galaxy S26 Ultra, later commit | CoreCLR + R2R | NativeAOT |
+|---|---|---|
+| Time to first screen | <span style="white-space: nowrap;">**480 ms** <span style="background: rgb(34,197,94); color: #fff; padding: 2px 6px; border-radius: 3px;">=1.0</span></span> | <span style="white-space: nowrap;">534 ms <span style="background: rgb(54,184,91); color: #fff; padding: 2px 6px; border-radius: 3px;">↓1.1×</span></span> |
+| APK | <span style="white-space: nowrap;">**61.7 MB** <span style="background: rgb(34,197,94); color: #fff; padding: 2px 6px; border-radius: 3px;">=1.0</span></span> | <span style="white-space: nowrap;">133.4 MB <span style="background: rgb(178,106,76); color: #fff; padding: 2px 6px; border-radius: 3px;">↓2.2×</span></span> |
+
 On the iPhone, partial R2R starts slower than the full R2R build we ship: iOS has no JIT, so every
 method the startup profile misses runs in the interpreter (see [iOS](#ios-full-r2r-not-partial)):
 
@@ -97,7 +98,7 @@ The main native image is the composite R2R image for CoreCLR and the executable 
 CoreCLR app also ships IL assemblies next to it, so the APK and the bundle are the fair comparison;
 the image rows show where the difference comes from. The NativeAOT builds weren't tuned for size, but
 we don't expect tuning to close the gap, for the reason described in
-[What I expected](#what-i-expected).
+[Expectations met](#expectations-met).
 
 Full R2R typically makes the app package 1.3–2.3× larger than partial R2R, and its native image up to
 15× larger:
@@ -131,80 +132,34 @@ cost of a gap:
 - **On CoreCLR, a gap costs JIT time.** Every `DynamicMethod` and compiled `Expression` is
   JIT-compiled on first use, and R2R can't precompile it, because it doesn't exist at build time. The
   app starts slower, but works.
-- **On NativeAOT, a gap is an exception or a much slower code path.** NativeAOT can't generate code at
-  all, so it interprets expression trees instead. Even that works only if every type involved was
-  compiled, so every closed generic type involved has to be rooted statically.
+- **On NativeAOT, a gap is a runtime error.** NativeAOT can't generate code at all, so a
+  `DynamicMethod` or `Reflection.Emit` throws, and so does `MakeGenericType` for a closed generic type
+  it didn't compile. Every closed generic type the app may need has to be rooted statically.
 
 So CoreCLR needs this work only for the code that runs at startup and on hot paths, and NativeAOT
 needs it everywhere, along with the roots described in [Static roots](#static-roots).
 
-Fusion used to generate a lot of code at runtime: constructor delegates for closed generic types
-(compute method functions, RPC calls, serializers), property getters and setters, and `ArgumentList`
-invokers, which call a service method with the arguments of an RPC call. A trace of Voxt's startup
-on Android found 398 `DynamicMethod`s from Fusion's constructor delegates alone.
+If a library needs generated code on NativeAOT anyway, expression trees are the only option:
+`Expression.Compile` returns a delegate that interprets the tree. It's much slower than a
+`DynamicMethod`, and on .NET 8+ it's no faster than plain reflection, so under NativeAOT, Fusion calls
+constructors and property accessors through reflection instead of building such delegates.
 
-What works on both runtimes is precompiled generic code reached through a single `MakeGenericType`
-call: a generic class closed over the types at hand, whose code crossgen2 and ILC can compile ahead of
-time. Fusion has several kinds of these:
-
-- **Generic instance factories.** A `GenericInstanceFactory<T>` subclass returns a delegate or an
-  object that works with `T`, e.g. the invoker of an inbound RPC call that returns `Task<T>`.
-  `GenericInstanceCache` creates one factory per closed type and caches what it produces. Fusion
-  has 35 of them.
-- **Typed factories.** Compute method functions, RPC calls, MessagePack and MemoryPack serializers,
-  `CommandContext` and `Completion` are created by typed factories since Fusion 16.1.4, so creating
-  one is a virtual call rather than a constructor delegate.
-- **Static invokers.** To call a method with an `ArgumentList`, Fusion creates an open-instance
-  delegate of the method's exact signature, e.g. `Func<TService, T1, T2, TResult>`, and passes it to
-  a generic invoker closed over the same types. Clients and NativeAOT use these in the next Fusion
-  release; servers keep `DynamicMethod`s, which are 1.1–1.6× faster per call.
-
-`ActivatorExt.CreateInstance` and Fusion's property getters also use plain reflection until a member
-is used often enough to pay for a delegate.
-
-Generic instance factories exist in Fusion mostly because of NativeAOT: with a JIT, emitting code at
-runtime does the same with less code. But they pay off on CoreCLR as well, because code that is
-precompiled doesn't have to be JIT-compiled at startup.
+Fusion used to generate a lot of code at runtime, and now it generates almost none on the client.
+[Getting rid of runtime code generation](./261206-coreclr-startup.md#getting-rid-of-runtime-code-generation)
+describes how, with code examples. Its generic instance factories exist mostly because of NativeAOT:
+with a JIT, emitting code at runtime does the same with less code. But they pay off on CoreCLR as well,
+because precompiled code doesn't have to be JIT-compiled at startup.
 
 ## CoreCLR + R2R
 
 ### Optimizing startup
 
 Initially, CoreCLR + R2R was about 15% slower than NativeAOT on the Android emulator, and almost all
-of that difference was JIT: a trace showed 3,846 methods JIT-compiled during startup. After the
-changes below, it compiles 433, and the difference is gone.
-
-**1. A fresh startup profile.** R2R can only precompile what it knows will run, and for generic code
-it has to be told which instantiations to compile. A startup profile (a `.mibc` file) is that list:
-we record a `.nettrace` of a cold start with `dotnet-trace`, convert it with `dotnet-pgo create-mibc`,
-and pass it to crossgen2 with `PublishReadyToRunPgoFiles`. A profile goes stale as code changes, so
-we re-record it. We record profiles on Android, Windows and iOS, merge them, and every platform
-compiles against the union: a merge only adds coverage.
-
-**2. A workaround for a crossgen2 bug.** crossgen2's `.mibc` reader skips an entry whose method doesn't
-resolve, and silently drops the entry after it as well
-([dotnet/runtime#138631](https://github.com/dotnet/runtime/issues/138631)). A union of profiles from
-several platforms has many such entries, so on Android only 14 of 444 fresh startup methods got
-compiled. We work around it with a small tool that writes every entry of the merged profile twice.
-
-**3. No code generation at startup**, as described in
-[Avoiding runtime code generation](#avoiding-runtime-code-generation). Besides Fusion, it was
-Blazor's `DefaultComponentActivator`, which compiles an `Expression` per component type when dynamic
-code is supported; the app now has its own activator.
-
-**4. No `AggressiveOptimization`.** crossgen2 never precompiles methods marked with it, so they're
-JIT-compiled on every start. Fusion 16.1.8 removed it from seven methods.
-
-**5. No tier-1 rejit during startup.** Tiered compilation counts calls into R2R code too, and compiles
-hot methods again at tier 1. Of 1,675 methods JIT-compiled during one Android cold start, ~1,200 were
-such promotions. Delaying call counting until startup is over cut the number ~15×:
-
-```xml
-<RuntimeHostConfigurationOption Include="System.Runtime.TieredCompilation.CallCountingDelayMs" Value="15000" />
-```
-
-`TieredCompilation_CallCounting=0` doesn't do the same thing: it disables counting, so every method is
-promoted as soon as the delay expires.
+of that difference was JIT: a trace showed 3,846 methods JIT-compiled during startup. A fresh startup
+profile, a fix for a crossgen2 profile reader bug, no code generation at startup, no
+`AggressiveOptimization`, and no tier-1 rejit during startup brought it down to 433, and the difference
+was gone. [Improving CoreCLR + R2R Startup on Mobile](./261206-coreclr-startup.md#removing-jit-work-from-startup)
+describes each of these changes.
 
 ### Partial vs full R2R
 
@@ -225,7 +180,7 @@ crossgen2 built from the 11.0.0 runtime commit with three upstream fixes, descri
 else. It's MIT-licensed, and it isn't an official Microsoft build:
 
 ```xml
-<PackageReference Include="ActualLab.Crossgen2.Patched" Version="11.0.0.2" PrivateAssets="all" />
+<PackageReference Include="ActualLab.Crossgen2.Patched" Version="11.0.0.4" PrivateAssets="all" />
 ```
 
 It replaces crossgen2 only while the project's crossgen2 pack is exactly 11.0.0. With any other
@@ -300,7 +255,7 @@ over the wire, and the converters of every type passed to JavaScript.
 
 This is the real cost of NativeAOT. The following parts of Fusion exist almost solely because of it:
 
-- **Generic instance factories**, described [above](#avoiding-runtime-code-generation), which
+- **Generic instance factories**, described in [Getting rid of runtime code generation](./261206-coreclr-startup.md#generic-instance-factories), which
   replace runtime code generation with code ILC can compile.
 - **`CodeKeeper`**, which roots types in dead branches that ILC must compile but that never run, and
   its keeper extensions for the interception, Commander, RPC and Fusion layers.
@@ -318,11 +273,13 @@ Fusion can root only what it knows about, so the app needs its own roots as well
 `App.AotHelper`, a ~3,200-line tool that scans the app's assemblies and IL for Blazor components,
 compute service APIs, serializable types, the MessagePack formatters and System.Text.Json converters
 their type graphs need, the types passed to JavaScript, and the generic types the app closes with
-`MakeGenericType`. It writes ~12,000 lines of `CodeKeeper.Keep` calls, and has to be re-run whenever
-such a type is added. A library update can require new roots too.
+`MakeGenericType`. It writes ~12,000 lines of `CodeKeeper.Keep` calls. We re-run it before each
+release. A library update can require new roots too.
 
-None of this is needed on CoreCLR, where a reflection call just works. And a missing root shows up
-only at runtime, on the screen that needs it: to find each one, the app has to be published (8–10
+CoreCLR builds use these roots as well, even though CoreCLR doesn't need them: they tell crossgen2
+which generic instantiations exist, so the full R2R image on iOS covers more of them. On CoreCLR, a
+missing root costs only JIT or interpreter time. On NativeAOT, it shows up only at runtime, on the
+screen that needs it: to find each one, the app has to be published (8–10
 minutes), started and clicked through. The lists below show what that looks like.
 
 ### Android
@@ -379,6 +336,33 @@ static coverage is complete. It took six publishes and two Fusion releases to ge
    `EnumFormatterFactory<T>` on enums that appear only in RPC method signatures. Fusion 16.2.19
    precompiles formatters for them too.
 
+## Expectations met
+
+For me, NativeAOT has always been an odd choice for a mobile app of any real size, and I've said so
+before. In 2024, I asked the .NET team about it in
+[dotnet/runtime#101466](https://github.com/dotnet/runtime/issues/101466): I didn't see "a single
+reason to prefer full AOT (think .NET Native) vs profile-guided AOT for nearly any non-toy mobile app
+or desktop app", and I expected most .NET developers to prefer unconstrained .NET with profile-guided
+AOT plus a JIT or an interpreter. The answer was that this is unlikely, because in the .NET team's
+benchmarks, NativeAOT had "very large wins in startup in full AOT that cannot be replicated by R2R".
+
+The reasoning behind my expectation is simple. NativeAOT has to compile every method the app can
+possibly reach, because there's no JIT to fall back on. It can't know which of these methods will ever
+run, so it compiles a lot of code that never does. CoreCLR + R2R can compile only what actually runs at
+startup and leave the rest to the JIT, or to the interpreter on iOS. That keeps the app compact, and
+the larger the app, the bigger the difference.
+
+Generics make this harder in .NET than in Java. Java erases generic type arguments, so one compiled
+method serves every instantiation. .NET keeps them: reference types share code, but every
+instantiation over a value type is separate native code. A full AOT compiler has to find every such
+instantiation statically, and it can't see the ones an app creates at runtime with `MakeGenericType`,
+which is how Fusion's serialization and RPC work. That's what the [static roots](#static-roots) are
+for.
+
+On .NET 11, the numbers are in. With a good startup profile, CoreCLR + R2R starts as fast as
+NativeAOT, and faster after [more startup work](./261206-coreclr-startup.md), while the app is 2.5×
+smaller and builds 4× faster. The expectations are met.
+
 ## Conclusions
 
 For an app like ours, **CoreCLR + partial composite R2R with a startup profile** is the better option:
@@ -394,12 +378,14 @@ matters on iOS, where there's no JIT either.
 
 If you want to do the same with your app:
 
-- use Fusion 16.1.8 or later, which generates much less code at startup;
+- use Fusion 16.2.28 or later, which generates almost no code at runtime on the client;
 - record a startup profile on each platform, merge them, and pass the union to crossgen2 with
-  `PublishReadyToRunPgoFiles`; re-record it when the code changes, and write each entry twice to work
-  around [the profile reader bug](https://github.com/dotnet/runtime/issues/138631);
+  `PublishReadyToRunPgoFiles`; re-record it when the code changes;
 - turn on composite R2R and pass `--partial` to crossgen2 on every platform that has a JIT (MAUI
   already does this on Android);
 - on .NET 11.0.0, publish with the [patched crossgen2](#bugs-we-had-to-patch) until the fixes ship;
 - set `CallCountingDelayMs` to cover your startup;
 - trace a cold start to see what's still JIT-compiled.
+
+[Improving CoreCLR + R2R Startup on Mobile](./261206-coreclr-startup.md) describes each of these
+steps, and what else we did to make Voxt start faster.
