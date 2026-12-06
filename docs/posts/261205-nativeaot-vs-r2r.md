@@ -32,7 +32,7 @@ We compared the two on all four platforms. The short version:
    handles it. Fusion's generic instance factories, `CodeKeeper`, the roots its source generators
    emit, and a 3,200-line tool in our app exist almost solely for this.
 5. **CoreCLR's problem is that it's new on Android and iOS.** To make it usable there, we had to ship
-   our own crossgen2 build with three upstream fixes. With them, it works.
+   our own crossgen2 build with two upstream fixes and two of our own. With them, it works.
 
 > **Important (Android, .NET 11.0.0):** on arm64 phones without LSE atomics, which are mostly older
 > and low-end ones, the runtime rejects the whole R2R image because of a crossgen2 bug, and the app
@@ -64,7 +64,7 @@ the factor after the NativeAOT number shows how many times better (↑) or worse
 | iPhone 13 Pro | <span style="white-space: nowrap;">765 ms <span style="background: rgb(34,197,94); color: #fff; padding: 2px 6px; border-radius: 3px;">=1.0</span></span> | <span style="white-space: nowrap;">857 ms <span style="background: rgb(55,184,91); color: #fff; padding: 2px 6px; border-radius: 3px;">↓1.1×</span></span> |
 
 These are cold starts. The emulator difference is within the noise. We didn't measure NativeAOT
-startup on Windows and macOS.
+startup on Windows and macOS. Newer numbers, measured after more startup work, are right below.
 
 In these builds, only the runtime differs. After that, we kept working on Android startup, and
 [Improving CoreCLR + R2R Startup on Mobile](./261206-coreclr-startup.md) describes what we changed. Most of the
@@ -176,8 +176,19 @@ statically.
 On Android and iOS, CoreCLR + R2R is new in .NET 11, and .NET 11.0.0's crossgen2 has bugs that made
 it unusable for us on both. We publish with
 [ActualLab.Crossgen2.Patched](https://github.com/ActualLab/ActualLab.Crossgen2.Patched): .NET 11.0.0's
-crossgen2 built from the 11.0.0 runtime commit with three upstream fixes, described below, and nothing
-else. It's MIT-licensed, and it isn't an official Microsoft build:
+crossgen2 built from the 11.0.0 runtime commit with four fixes and nothing else. It's MIT-licensed,
+and it isn't an official Microsoft build. The fixes:
+
+| Fix | Affects | Upstream |
+|---|---|---|
+| [No LSE in the arm64 R2R baseline](#android-phones-without-lse-atomics) | Android and Linux arm64 | [#137369](https://github.com/dotnet/runtime/pull/137369) |
+| [Hardware intrinsics kept in partial R2R images](#ios-full-r2r-not-partial) | iOS and other targets without a JIT | [#134030](https://github.com/dotnet/runtime/pull/134030), [#138183](https://github.com/dotnet/runtime/pull/138183) |
+| `.mibc` entries after an unresolvable method are no longer dropped ([#138631](https://github.com/dotnet/runtime/issues/138631)) | Every build with a startup profile | Ours |
+| Opt-in: precompile `[AggressiveOptimization]` methods | Targets with a JIT | Ours |
+
+The two fixes of our own are described in
+[Improving CoreCLR + R2R Startup on Mobile](./261206-coreclr-startup.md#removing-jit-work-from-startup).
+To use the package:
 
 ```xml
 <PackageReference Include="ActualLab.Crossgen2.Patched" Version="11.0.0.4" PrivateAssets="all" />

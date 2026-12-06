@@ -127,9 +127,20 @@ from Fusion, which the [next section](#getting-rid-of-runtime-code-generation) d
 Fusion, it was Blazor's `DefaultComponentActivator`, which compiles an `Expression` per component type
 when dynamic code is supported; the app now has its own activator.
 
-**4. No `AggressiveOptimization`.** crossgen2 doesn't precompile methods marked with it by default, so
-they're JIT-compiled on every start. Fusion 16.1.8 removed it from seven methods, and we now also pass
-`--compile-aggressive-optimization` to crossgen2.
+**4. Precompiled `AggressiveOptimization` methods.** crossgen2 never precompiles methods marked with
+`[MethodImpl(MethodImplOptions.AggressiveOptimization)]` for a target with a JIT, so they're
+JIT-compiled on every start. Fusion 16.1.8 removed it from seven methods. But CoreLib uses it too, e.g.
+on `AsyncTaskMethodBuilder<T>.AwaitUnsafeOnCompleted<TAwaiter>`, and an app gets one instantiation of
+it per result and awaiter type it awaits on. ActualLab.Crossgen2.Patched 11.0.0.3 adds an opt-in
+`--compile-aggressive-optimization` option that precompiles these methods like any other:
+
+```xml
+<ActualLabCrossgen2CompileAggressiveOptimization>true</ActualLabCrossgen2CompileAggressiveOptimization>
+```
+
+On the Android emulator, it halved the methods JIT-compiled before the first screen, from ~140 to ~65.
+The runtime doesn't re-tier these methods, so a vectorized hot loop marked this way stays on the
+baseline instruction set: use it with partial R2R, which compiles only what the profile lists.
 
 **5. No tier-1 rejit during startup.** Tiered compilation counts calls into R2R code too, and compiles
 hot methods again at tier 1. Of 1,675 methods JIT-compiled during one Android cold start, ~1,200 were
