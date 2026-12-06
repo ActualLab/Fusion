@@ -1,5 +1,5 @@
 ---
-description: We measured NativeAOT against CoreCLR + ReadyToRun on Voxt, a MAUI Blazor Hybrid app built on Fusion. With startup profiles and partial composite R2R, CoreCLR starts as fast as NativeAOT, ships a 2.3× smaller APK, and doesn't need a long chain of fixes to make the app start at all.
+description: We measured NativeAOT against CoreCLR + ReadyToRun on Voxt, a MAUI Blazor Hybrid app built on Fusion. With startup profiles and partial composite R2R, CoreCLR starts as fast as NativeAOT, ships a 2.4× smaller APK, and doesn't need a long chain of fixes to make the app start at all.
 ---
 
 # NativeAOT vs CoreCLR + ReadyToRun: Same Startup, a Fraction of the Size
@@ -11,28 +11,36 @@ description: We measured NativeAOT against CoreCLR + ReadyToRun on Voxt, a MAUI 
 > sessions where this work was done.
 
 [Voxt](https://voxt.ai) is a chat app built on Fusion: a .NET MAUI Blazor Hybrid client for Android,
-iOS, Windows and macOS, and a server. Since .NET 11, MAUI has no Mono path: by default, every platform
-runs on CoreCLR, and Release builds are precompiled with ReadyToRun (R2R). NativeAOT is the other option
-.NET offers, and it's an opt-in build in our app (`UseNativeAot=true`).
+iOS, Windows and macOS, and a server. In .NET 11, MAUI apps on Android, iOS and Mac Catalyst run on
+CoreCLR by default (Mono is still available as an opt-in), and on Android, Release builds are
+precompiled with ReadyToRun (R2R) by default. NativeAOT is the other option .NET offers, and it's an
+opt-in build in our app (`UseNativeAot=true`).
 
-This week we compared the two three times:
-
-- **Dec 1–2:** on Android, to decide which one to optimize for startup time;
-- **Dec 4–5:** on Windows, where we had to make the NativeAOT build start again after moving to
-  [MessagePack v4](261204-messagepack-v4.md) (startup wasn't measured there);
-- **Dec 5:** on Android again, on the code after that port, to check that the startup result still
-  holds.
+We recently compared the two: on Android, where we measured startup time, size and build cost, and
+on Windows, where we only had to make the NativeAOT build work.
 
 The short version:
 
 1. **CoreCLR + R2R starts as fast as NativeAOT**, once it has a good startup profile and nothing at
-   startup generates code at runtime. On Android, three A/B runs of the optimized build against
-   NativeAOT came out at −23 ms, 0 ms and +118 ms for NativeAOT, out of ~1.25–1.5 s, and none of
-   these differences is statistically significant.
-2. **It's much smaller.** The Android APK is 56 MB on CoreCLR + partial R2R vs 130 MB on NativeAOT.
+   startup generates code at runtime. On the Android emulator, the difference between them isn't
+   statistically significant. On a real phone, a Galaxy S26 Ultra, NativeAOT removed the splash
+   screen ~25 ms (4%) sooner, out of ~650 ms. On an iPhone, NativeAOT was ~90 ms (12%) slower.
+2. **It's much smaller.** The Android APK is 57 MB on CoreCLR + partial R2R vs 139 MB on NativeAOT,
+   and the iOS app bundle is 365 MB on CoreCLR + full R2R vs 542 MB on NativeAOT.
    Partial R2R, which compiles only the methods the startup profile lists, is the main reason.
-3. **CoreCLR is far less trouble.** Getting a NativeAOT build to show the chat list took a chain of
-   fixes in the app and in Fusion, and every failure showed up one screen at a time, at runtime.
+3. **CoreCLR is far less code to maintain.** Making NativeAOT work in a large app is hard: getting
+   our build to show the chat list took a chain of fixes in the app and in Fusion, every failure
+   showed up one screen at a time, at runtime, and keeping it working requires tooling like the AOT
+   helper generator, which exists almost solely because of NativeAOT. A NativeAOT build also takes
+   ~4× as long, and its compiler needs ~14× as much memory: 23.5 GB. CoreCLR + R2R has problems of
+   its own: on Android and iOS it's new in .NET 11, and working around its bugs took me a fair amount
+   of time. But each of these bugs has a workaround, and I expect them to go away as it matures.
+
+> **Important (Android, .NET 11.0.0):** on arm64 phones without LSE atomics, which are mostly older
+> and low-end ones, the runtime throws away the whole R2R image because of a crossgen2 bug, and the
+> app JIT-compiles everything at startup. Point 1 holds on these phones only with a patched crossgen2,
+> until a .NET 11 servicing release ships the fix. NativeAOT isn't affected. See
+> [Android phones without LSE atomics](#android-phones-without-lse-atomics).
 
 ### What I expected
 
@@ -44,14 +52,15 @@ a lot of code that never does. And the larger the app, the worse it gets: more c
 types, more instantiations of them.
 
 CoreCLR + R2R doesn't have this problem, because it can precompile only what runs and leave the rest
-to the JIT, or to the interpreter on iOS. The open question was whether it can match NativeAOT's startup time, and this week's work
-answers it.
+to the JIT, or to the interpreter on iOS. The open question was whether it can match NativeAOT's
+startup time.
 
 ## Startup Time
 
 ### How we measured
 
-All NativeAOT-vs-CoreCLR startup numbers are from an Android x86_64 emulator (API 36, 4 vCPUs, 6 GB
+Except for the [real phone](#on-a-real-phone) results, all NativeAOT-vs-CoreCLR startup numbers are
+from an Android x86_64 emulator (API 36, 4 vCPUs, 6 GB
 RAM) on a Ryzen 9 9950X3D, with the app built for `android-x64`. A script alternates the builds,
 starts each one cold (the process is new, the OS file cache is warm), and compares medians with a
 Mann-Whitney test. The time is measured from Android's `Start proc` log line to the moment the splash
@@ -63,30 +72,23 @@ given High priority, and restarted before each run.
 
 ### Results
 
-Our first run, on Dec 1, had CoreCLR + R2R about 15% slower than NativeAOT: 1580 vs 1344 ms to
-"splash removed". We profiled the CoreCLR build and fixed what the traces showed (see
-[Optimizing CoreCLR + R2R](#optimizing-coreclr-r2r)), and that removed the difference. These are the
-runs after it.
+Initially, CoreCLR + R2R was about 15% slower than NativeAOT. We profiled the CoreCLR build and fixed
+what the traces showed (see [Optimizing CoreCLR + R2R](#optimizing-coreclr-r2r)), and that removed
+the difference. These are the results after it.
 
-The numbers are median times to "splash removed", in ms, and `n` is the number of starts per build.
-CoreCLR + R2R is the reference (=1.0), and the factor after a NativeAOT result shows how many times
-faster (↑) or slower (↓) it is, as in the [November 16 post](261116-grpc-bench.md). The last column is
-the p-value of the difference:
+The numbers are median times to "splash removed", in ms, with 24 starts per build. CoreCLR + R2R is
+the reference (=1.0), and the factor after the NativeAOT result shows how many times faster (↑) or
+slower (↓) it is, as in the [November 16 post](261116-grpc-bench.md):
 
-| Run | CoreCLR + R2R | NativeAOT | p |
+| | CoreCLR + R2R | NativeAOT | p |
 |---|---|---|---|
-| Android, Dec 2, n=24 | <span style="white-space: nowrap;">1252 <span style="background: rgb(34,197,94); color: #fff; padding: 2px 6px; border-radius: 3px;">=1.0</span></span> | <span style="white-space: nowrap;">1229 <span style="background: rgb(34,197,94); color: #fff; padding: 2px 6px; border-radius: 3px;">↑1.02×</span></span> | 0.29 |
-| Android, Dec 2, Fusion 16.1.8, new AVD, n=24 | <span style="white-space: nowrap;">1519 <span style="background: rgb(34,197,94); color: #fff; padding: 2px 6px; border-radius: 3px;">=1.0</span></span> | <span style="white-space: nowrap;">1519 <span style="background: rgb(34,197,94); color: #fff; padding: 2px 6px; border-radius: 3px;">=1.0</span></span> | 0.89 |
-| Android, Dec 5, current code, n=24 | <span style="white-space: nowrap;">1286 <span style="background: rgb(34,197,94); color: #fff; padding: 2px 6px; border-radius: 3px;">=1.0</span></span> | <span style="white-space: nowrap;">1404 <span style="background: rgb(50,187,92); color: #fff; padding: 2px 6px; border-radius: 3px;">↓1.09×</span></span> | 0.99 |
+| Android emulator | <span style="white-space: nowrap;">1286 <span style="background: rgb(34,197,94); color: #fff; padding: 2px 6px; border-radius: 3px;">=1.0</span></span> | <span style="white-space: nowrap;">1404 <span style="background: rgb(50,187,92); color: #fff; padding: 2px 6px; border-radius: 3px;">↓1.09×</span></span> | 0.99 |
 
-In the first Dec 2 run, the chat list loaded at 1148 ms on CoreCLR and 1136 ms on NativeAOT. CoreCLR even reached `MarkAppCreated`, one of the app's own startup marks, earlier
-than NativeAOT: 821 vs 860 ms.
+The noise in this run was high (the interquartile range was ~300 ms for CoreCLR and ~260 ms for
+NativeAOT), so the 118 ms difference is within it, and it isn't statistically significant. The chat
+list loaded at 1198 ms on CoreCLR and 1293 ms on NativeAOT.
 
-The Android Dec 5 run used the code with the MessagePack v4 port, after the profiles were re-recorded on it.
-Its noise was higher (the interquartile range was ~300 ms for CoreCLR and ~260 ms for NativeAOT), so
-the +118 ms is within it. The chat list loaded at 1198 ms on CoreCLR and 1293 ms on NativeAOT.
-
-The app's own trace marks show where each runtime spends its time (Android, Dec 5 run, median ms):
+The app's own trace marks show where each runtime spends its time (median ms):
 
 | Phase | CoreCLR + R2R | NativeAOT |
 |---|---|---|
@@ -100,15 +102,39 @@ The app's own trace marks show where each runtime spends its time (Android, Dec 
 
 A few things in this data are worth noting:
 
-- **NativeAOT has no runtime-initialization advantage here.** On Dec 2, both builds spent ~200–220 ms
-  before the first managed code ran. In the Android Dec 5 run, NativeAOT was slower until Blazor started. We haven't
-  verified why; loading a native library that's ten times larger is a plausible cause.
+- **NativeAOT has no runtime-initialization advantage here.** It was slower until Blazor started. We
+  haven't verified why; loading a native library that's ten times larger is a plausible cause.
 - **After that, NativeAOT is 15–35 ms faster per phase**, because it doesn't run the JIT. These two
   effects roughly cancel out.
 - **The initial 15% difference was JIT.** A trace of the unoptimized CoreCLR build showed 3,846
   methods compiled by the JIT during startup, at 1,649 ms of CPU time summed over all threads. The
   optimized build compiles 433 (153 ms of CPU). The wall-clock gain is smaller than the CPU gain,
   because much of that JIT work ran in parallel with other startup work.
+
+### On a real phone
+
+We also compared both builds on a Galaxy S26 Ultra: arm64 Release builds, with CoreCLR built by the
+[patched crossgen2](#android-phones-without-lse-atomics) and a startup profile that includes one
+recorded on this phone. Each build got 2 warm-up cold starts that we discarded, then 5 measured ones,
+with the app force-stopped before each start. The times are medians in ms from Android's
+`Start proc` to each mark, CoreCLR + R2R is the reference again, and p is from an exact Mann-Whitney
+test:
+
+| Mark | CoreCLR + R2R | NativeAOT | p |
+|---|---|---|---|
+| Blazor root component created | <span style="white-space: nowrap;">371 <span style="background: rgb(34,197,94); color: #fff; padding: 2px 6px; border-radius: 3px;">=1.0</span></span> | <span style="white-space: nowrap;">399 <span style="background: rgb(48,188,92); color: #fff; padding: 2px 6px; border-radius: 3px;">↓1.08×</span></span> | 0.016 |
+| Chat list loaded | <span style="white-space: nowrap;">574 <span style="background: rgb(34,197,94); color: #fff; padding: 2px 6px; border-radius: 3px;">=1.0</span></span> | <span style="white-space: nowrap;">583 <span style="background: rgb(37,195,94); color: #fff; padding: 2px 6px; border-radius: 3px;">↓1.02×</span></span> | 0.11 |
+| Splash removed | <span style="white-space: nowrap;">651 <span style="background: rgb(34,197,94); color: #fff; padding: 2px 6px; border-radius: 3px;">=1.0</span></span> | <span style="white-space: nowrap;">626 <span style="background: rgb(34,197,94); color: #fff; padding: 2px 6px; border-radius: 3px;">↑1.04×</span></span> | 0.032 |
+| First frame (`am start -W`) | <span style="white-space: nowrap;">687 <span style="background: rgb(34,197,94); color: #fff; padding: 2px 6px; border-radius: 3px;">=1.0</span></span> | <span style="white-space: nowrap;">664 <span style="background: rgb(34,197,94); color: #fff; padding: 2px 6px; border-radius: 3px;">↑1.03×</span></span> | 0.032 |
+
+CoreCLR reaches the Blazor root component ~28 ms sooner, and NativeAOT removes the splash screen
+~25 ms sooner, so NativeAOT gains its time between these two marks, not in runtime initialization.
+By the time the splash is removed, CoreCLR has JIT-compiled ~293 methods, which took ~35 ms. With 5
+starts per build, the smallest possible p is 0.008, so these p-values mean the two samples barely
+overlap, not that the result is strong. The builds also ran one after another rather than
+interleaved, so any drift of the phone between them isn't controlled. So on this phone NativeAOT has
+a small edge, while on the emulator the difference wasn't significant: it's small either way, and it
+depends on the device.
 
 ### Optimizing CoreCLR + R2R
 
@@ -169,24 +195,95 @@ method is promoted as soon as the delay expires.
 
 The profile refresh alone gave about 40% of the speedup. The rest came from items 2–5.
 
+## Android Phones Without LSE Atomics
+
+All startup numbers above are from an x64 emulator. On real arm64 phones, .NET 11.0.0 has a problem
+that the emulator can't show: [dotnet/runtime#137348](https://github.com/dotnet/runtime/issues/137348)
+(the Android duplicate is [dotnet/android#13848](https://github.com/dotnet/android/issues/13848)).
+
+**What goes wrong.** For arm64 Unix targets, and Android is one of them, .NET 11.0.0's crossgen2 adds
+`lse` (the ARMv8.1 atomic instructions) to the baseline instruction set of every R2R image it produces.
+On a CPU without LSE, the runtime then rejects the whole image, our composite image included, and
+everything the app runs at startup is JIT-compiled. Nothing is logged, and the assemblies still load
+as R2R modules. According to the runtime maintainers in the issue, it isn't supposed to work this way:
+LSE is meant to be tracked per method, so a CPU without it should lose only the methods that use it.
+
+Passing `--instruction-set` to crossgen2 doesn't help: the baseline is added anyway, and `-lse` marks
+LSE as unsupported, so the image is rejected on phones that do have it. With stock crossgen2, no single
+arm64 APK keeps its R2R code on both kinds of phones.
+
+**Which phones.** CPUs built only from Cortex-A53/A57/A72/A73-class cores: Snapdragon 4xx/6xx
+(including 662, 665, 680 and 685), MediaTek Helio A22, P22, P35 and G25–G37, Exynos 7884, 7904 and
+9611, Kirin 710. That covers phones like the Galaxy A12, A03s and A23 4G, Redmi 9A, 9C, Note 8 and
+Note 13 4G, and Moto G30, and phones on the Snapdragon 680/685 were still launching in 2024. CPUs with
+only Cortex-A55/A75 or newer cores have LSE. We found no public data on what share of phones in use lack
+it. To check a phone, run `adb shell grep -m1 Features /proc/cpuinfo`: without `atomics` in the list,
+there's no LSE.
+
+**What it costs.** We measured it on a real phone, a Galaxy S26 Ultra, which has LSE, and simulated a
+phone without it
+with `DOTNET_EnableArm64Atomics=0`, the same setting the upstream fix's test uses. The build is Voxt's
+Release arm64 build with partial composite R2R and the startup profile, with 3 cold starts per row.
+"JIT-compiled" is the number of methods `JitInfo` reports when the splash screen is removed, and
+"JIT time" is the time those methods took to compile:
+
+| crossgen2 | LSE | JIT-compiled | JIT time | Time to splash removed |
+|---|---|---|---|---|
+| Stock 11.0.0 | yes | ~480 | ~60 ms | <span style="white-space: nowrap;">0.55 s <span style="background: rgb(34,197,94); color: #fff; padding: 2px 6px; border-radius: 3px;">=1.0</span></span> |
+| Stock 11.0.0 | no | 32,143–38,262 | 2.4–3.0 s | <span style="white-space: nowrap;">1.23–1.41 s <span style="background: rgb(197,94,73); color: #fff; padding: 2px 6px; border-radius: 3px;">↓2.2–2.6×</span></span> |
+| Patched 11.0.0 | yes | ~480 | ~55 ms | <span style="white-space: nowrap;">0.54 s <span style="background: rgb(34,197,94); color: #fff; padding: 2px 6px; border-radius: 3px;">↑1.02×</span></span> |
+| Patched 11.0.0 | no | ~1,050 | ~125 ms | <span style="white-space: nowrap;">0.57 s <span style="background: rgb(41,192,93); color: #fff; padding: 2px 6px; border-radius: 3px;">↓1.04×</span></span> |
+
+So even on a flagship phone, when the R2R code can't be used and everything goes through the JIT,
+startup takes 2.2–2.6× as long: it nearly triples. And the
+S26 Ultra has fast cores, so the JIT work costs it under a second. A phone that actually lacks LSE has
+slow ones, and the same work takes several seconds there: one report in the issue shows a 21–23 s cold
+start on a Snapdragon 665 phone, with ~28,000 methods JIT-compiled, against 2.1–2.5 s on a Pixel 8 Pro.
+
+**The fix and the workaround.** The upstream fix,
+[dotnet/runtime#137369](https://github.com/dotnet/runtime/pull/137369), removes that one line from
+crossgen2. At the time of writing it's approved but not merged, and the maintainers expect to include the fix in
+a .NET 11 servicing update, without a version or date yet. Until then, we use
+[ActualLab.Crossgen2.Patched](https://github.com/ActualLab/ActualLab.Crossgen2.Patched): .NET 11.0.0's
+crossgen2 built from the 11.0.0 runtime commit with that fix applied. Version 11.0.0.2 also includes
+two upstream fixes for partial R2R on iOS, described in
+[Partial R2R on iOS](#partial-r2r-on-ios), and nothing else. The native JIT
+libraries in it are Microsoft's, unchanged. It's MIT-licensed, it isn't an official Microsoft build,
+and it has win-x64, linux-x64 and osx-arm64 hosts in one package. Add it to the project you publish
+with R2R:
+
+```xml
+<PackageReference Include="ActualLab.Crossgen2.Patched" Version="11.0.0.2" PrivateAssets="all" />
+```
+
+It replaces crossgen2 only while the project's crossgen2 pack is exactly 11.0.0. With any other
+version, it warns (`ALCG2001`) and leaves the SDK's crossgen2 in place, so it can't break a later .NET
+upgrade. Remove it once a servicing release ships the fixes. Voxt uses it for its Android and iOS Release builds,
+and the app now also logs how many methods were JIT-compiled by the first render: thousands mean the
+R2R image was rejected.
+
+**What it means for this post.** The startup comparison above holds on phones with LSE, and on every
+phone with the patched crossgen2. On a phone without LSE and stock 11.0.0 crossgen2, CoreCLR + R2R
+starts with no precompiled code at all, and NativeAOT, which doesn't depend on LSE, wins by far. I'll
+update this section once the fix ships.
+
 ## Size
 
 ### APK
 
-| Android x64 | CoreCLR + partial R2R | NativeAOT |
+| Android | CoreCLR + partial R2R | NativeAOT |
 |---|---|---|
-| APK, Android, Dec 2 | <span style="white-space: nowrap;">**56.1 MB** <span style="background: rgb(34,197,94); color: #fff; padding: 2px 6px; border-radius: 3px;">=1.0</span></span> | <span style="white-space: nowrap;">130.5 MB <span style="background: rgb(192,98,74); color: #fff; padding: 2px 6px; border-radius: 3px;">↓2.3×</span></span> |
-| APK, Android, Dec 5 | <span style="white-space: nowrap;">**57.0 MB** <span style="background: rgb(34,197,94); color: #fff; padding: 2px 6px; border-radius: 3px;">=1.0</span></span> | <span style="white-space: nowrap;">139.1 MB <span style="background: rgb(200,92,73); color: #fff; padding: 2px 6px; border-radius: 3px;">↓2.4×</span></span> |
-| Main native code library, compressed | <span style="white-space: nowrap;">**24.0 MB** <span style="background: rgb(34,197,94); color: #fff; padding: 2px 6px; border-radius: 3px;">=1.0</span></span> | <span style="white-space: nowrap;">99.7 MB <span style="background: rgb(212,60,60); color: #fff; padding: 2px 6px; border-radius: 3px;">↓4.2×</span></span> |
-| Main native code library, uncompressed | <span style="white-space: nowrap;">**24.2 MB** <span style="background: rgb(34,197,94); color: #fff; padding: 2px 6px; border-radius: 3px;">=1.0</span></span> | <span style="white-space: nowrap;">248.9 MB <span style="background: rgb(136,39,39); color: #fff; padding: 2px 6px; border-radius: 3px;">↓10×</span></span> |
-| Installed size, estimated | <span style="white-space: nowrap;">**~104 MB** <span style="background: rgb(34,197,94); color: #fff; padding: 2px 6px; border-radius: 3px;">=1.0</span></span> | <span style="white-space: nowrap;">~394 MB <span style="background: rgb(220,62,62); color: #fff; padding: 2px 6px; border-radius: 3px;">↓3.8×</span></span> |
+| APK, arm64 | <span style="white-space: nowrap;">**54.7 MB** <span style="background: rgb(34,197,94); color: #fff; padding: 2px 6px; border-radius: 3px;">=1.0</span></span> | <span style="white-space: nowrap;">135.7 MB <span style="background: rgb(204,90,72); color: #fff; padding: 2px 6px; border-radius: 3px;">↓2.5×</span></span> |
+| APK, x64 | <span style="white-space: nowrap;">**57.0 MB** <span style="background: rgb(34,197,94); color: #fff; padding: 2px 6px; border-radius: 3px;">=1.0</span></span> | <span style="white-space: nowrap;">139.1 MB <span style="background: rgb(200,92,73); color: #fff; padding: 2px 6px; border-radius: 3px;">↓2.4×</span></span> |
+| x64, main native code library, compressed | <span style="white-space: nowrap;">**24.0 MB** <span style="background: rgb(34,197,94); color: #fff; padding: 2px 6px; border-radius: 3px;">=1.0</span></span> | <span style="white-space: nowrap;">99.7 MB <span style="background: rgb(212,60,60); color: #fff; padding: 2px 6px; border-radius: 3px;">↓4.2×</span></span> |
+| x64, main native code library, uncompressed | <span style="white-space: nowrap;">**24.2 MB** <span style="background: rgb(34,197,94); color: #fff; padding: 2px 6px; border-radius: 3px;">=1.0</span></span> | <span style="white-space: nowrap;">248.9 MB <span style="background: rgb(136,39,39); color: #fff; padding: 2px 6px; border-radius: 3px;">↓10×</span></span> |
+| x64, installed size, estimated | <span style="white-space: nowrap;">**~104 MB** <span style="background: rgb(34,197,94); color: #fff; padding: 2px 6px; border-radius: 3px;">=1.0</span></span> | <span style="white-space: nowrap;">~394 MB <span style="background: rgb(220,62,62); color: #fff; padding: 2px 6px; border-radius: 3px;">↓3.8×</span></span> |
 
 The NativeAOT build wasn't tuned for size, so some of that difference could be recovered. But even a
 large reduction wouldn't change the order, for the reason described in
 [What I expected](#what-i-expected): NativeAOT compiles everything the app can reach, while partial
-R2R compiles what the app actually runs at startup and leaves the rest to the JIT. (iOS has no JIT,
-so it uses full R2R with the interpreter as a fallback; see
-[Where partial R2R doesn't fit](#where-partial-r2r-doesn-t-fit).)
+R2R compiles what the app actually runs at startup and leaves the rest to the JIT. iOS has no JIT,
+so we stay on full R2R there; see [Partial R2R on iOS](#partial-r2r-on-ios).
 
 ### Partial vs full R2R
 
@@ -216,27 +313,102 @@ Partial R2R also isn't just "full R2R minus some code": the profile names exact
 generic instantiations, including value-type ones, that a full build can't enumerate statically and
 skips.
 
-On Windows, the NativeAOT `ActualChat.exe` we built on Dec 5 is 244 MiB.
+On Windows, the NativeAOT `ActualChat.exe` is 244 MiB.
 
-### Where partial R2R doesn't fit
+### Partial R2R on iOS
 
 **iOS has no JIT.** Everything R2R doesn't compile runs in the interpreter for the life of the process,
-so a profile miss there is permanent. We tried partial R2R on an iPhone anyway (339 → 141 MB bundle,
-same startup), and opening a chat hung. iOS stays on full R2R, and its profile serves the opposite
-purpose: we record the methods that ran *interpreted* and feed them back to crossgen2. For ~1 MB of
-bundle size, that removed 95% of them (2,835 → 140).
+so a profile miss there is permanent. That's why the iOS profile is wider than the Android one: it's
+the union of the recorded profiles plus a statically generated list of methods reached through
+reflection, ~187k entries in total. Partial R2R compiles 116k methods from it, vs ~476k in a full
+build.
+
+These are device Release builds of the same commit on an iPhone 13 Pro, with NativeAOT for
+comparison. Startup is the time from process launch to the chat list being loaded, the best of 7 cold
+starts, with the three builds measured back to back. Full R2R, which is what we ship on iOS, is the
+reference:
+
+| iOS, iPhone 13 Pro | CoreCLR + full R2R | CoreCLR + partial R2R | NativeAOT |
+|---|---|---|---|
+| App bundle | <span style="white-space: nowrap;">365 MB <span style="background: rgb(34,197,94); color: #fff; padding: 2px 6px; border-radius: 3px;">=1.0</span></span> | <span style="white-space: nowrap;">**276 MB** <span style="background: rgb(34,197,94); color: #fff; padding: 2px 6px; border-radius: 3px;">↑1.3×</span></span> | <span style="white-space: nowrap;">542 MB <span style="background: rgb(108,151,85); color: #fff; padding: 2px 6px; border-radius: 3px;">↓1.5×</span></span> |
+| Main app code | <span style="white-space: nowrap;">136 MB <span style="background: rgb(34,197,94); color: #fff; padding: 2px 6px; border-radius: 3px;">=1.0</span></span> | <span style="white-space: nowrap;">**37 MB** <span style="background: rgb(34,197,94); color: #fff; padding: 2px 6px; border-radius: 3px;">↑3.7×</span></span> | <span style="white-space: nowrap;">266 MB <span style="background: rgb(159,118,78); color: #fff; padding: 2px 6px; border-radius: 3px;">↓2.0×</span></span> |
+| Time to chat list loaded | <span style="white-space: nowrap;">**765 ms** <span style="background: rgb(34,197,94); color: #fff; padding: 2px 6px; border-radius: 3px;">=1.0</span></span> | <span style="white-space: nowrap;">818 ms <span style="background: rgb(46,189,92); color: #fff; padding: 2px 6px; border-radius: 3px;">↓1.07×</span></span> | <span style="white-space: nowrap;">857 ms <span style="background: rgb(55,184,91); color: #fff; padding: 2px 6px; border-radius: 3px;">↓1.1×</span></span> |
+
+"Main app code" is the composite R2R image for CoreCLR and the executable for NativeAOT.
+
+Partial R2R makes the bundle 89 MB smaller, and startup ~50 ms (7%) slower. The bundle shrinks less
+than the main image, because the rest of it (the share extension, which has no profile and stays on
+full R2R, web assets and native frameworks) doesn't change. We decided to stay on full R2R on iOS:
+besides the slower startup, every method the profile misses runs in the interpreter for the life of
+the process, and only startup was measured here, not the work the app does after it. Partial R2R is
+still an option for us to try again later.
+
+NativeAOT is the slowest of the three here, ~90 ms (12%) behind full R2R, and its bundle is the
+largest: its share extension alone is 221 MB, vs 114 MB on CoreCLR. Our NativeAOT build keeps full
+metadata and reflection support, which probably accounts for much of the size, but we haven't
+measured that. NativeAOT also initializes its runtime sooner, but then takes longer to reach the
+Blazor root component; we haven't investigated why.
+
+Partial R2R on iOS needs two things to work. The SDK's `PublishReadyToRunStripILBodies` replaces the
+IL of precompiled methods with throwing stubs, which is fatal when the rest runs in the interpreter,
+so it has to be off. And stock .NET 11.0.0 crossgen2 can't produce a working partial image for iOS at
+all: the first time we tried partial R2R on an iPhone, opening a chat hung.
+
+**The hang is a crossgen2 bug.** We traced it on the iOS simulator, which also runs only R2R code and
+the interpreter. R2R code and the interpreter disagree about SIMD there:
+
+- crossgen2 compiles `AdvSimd.IsSupported` and similar checks as `true`, since AdvSimd is part of the
+  arm64 baseline.
+- The interpreter doesn't expand these intrinsics. If a method like `AdvSimd.IsSupported` has no R2R
+  body, the interpreter answers `false`, and every other hardware intrinsic throws
+  `PlatformNotSupportedException`.
+
+crossgen2 knows about this: for targets without a JIT, it adds every hardware-intrinsic method to the
+image, so the interpreter always gets R2R's answer. But in .NET 11.0.0, `--partial` drops these
+methods, because they aren't in the profile. You can see it without any profile: compiling CoreLib
+for the iOS simulator with `--partial` produces 0 methods, while the fixed crossgen2 produces 62 (58
+intrinsics and 4 `IsHardwareAccelerated` getters).
+
+In our build, `Utf8Utility.GetPointerToFirstInvalidByte` was precompiled assuming AdvSimd, and called
+a vectorized ASCII helper that wasn't in the image. Interpreted, the helper saw no SIMD support and
+threw `PlatformNotSupportedException`, so UTF-8 decoding stopped working. The next exception the app
+threw needed UTF-8 decoding too, to capture its stack trace, so raising it threw again, and so on:
+~77,000 native frames of recursion, the main thread at 100% CPU, the splash screen forever, and no
+crash report. Which code hits this first depends on which vectorized helpers the profile happens to
+leave out: our partial builds with larger profiles started fine, and one with an older profile hung
+at startup. We couldn't rebuild the exact build that hung on the iPhone, so it having the same cause
+is our inference from the mechanism, not something we reproduced.
+
+It's fixed upstream by [dotnet/runtime#134030](https://github.com/dotnet/runtime/pull/134030) and
+[dotnet/runtime#138183](https://github.com/dotnet/runtime/pull/138183), both merged for .NET 12
+Preview 1, not for .NET 11. Version 11.0.0.2 of the
+[patched crossgen2](#android-phones-without-lse-atomics) includes both fixes, and the partial
+builds above use it. Setting `DOTNET_EnableHWIntrinsic=0` also fixes it, with stock crossgen2: the runtime then
+rejects only the R2R methods that depend on SIMD (on a 116k-method image, interpreted methods went
+from 1,700 to 2,050), so both sides agree there's no SIMD, at the cost of running vectorized text and
+span code interpreted and without SIMD. We verified that one only on the simulator. Full R2R isn't
+affected by this bug.
 
 ## How Much Trouble Each One Is
 
 ### CoreCLR + R2R
 
-Everything in [Optimizing CoreCLR + R2R](#optimizing-coreclr-r2r) was performance work. None of it was needed
-for the app to *work*: a stale profile or a `DynamicMethod` at startup costs milliseconds, not a crash.
-And most of it helps NativeAOT and iOS too: typed factories mean less reflection everywhere.
+Everything in [Optimizing CoreCLR + R2R](#optimizing-coreclr-r2r) was performance work, and none of
+it added code we have to maintain: a stale profile or a `DynamicMethod` at startup costs
+milliseconds, not a crash. Most of it helps NativeAOT and iOS too: typed factories mean less
+reflection everywhere.
+
+The trouble with CoreCLR + R2R is that on Android and iOS it's new in .NET 11, and so are its bugs:
+the [LSE bug](#android-phones-without-lse-atomics) on Android, the
+[SIMD bug](#partial-r2r-on-ios) in partial images on iOS, and the
+[profile reader bug](https://github.com/dotnet/runtime/issues/138631) everywhere. Finding and working
+around them took a fair amount of time. But they are bugs in the toolchain, not in the app: each one
+has a workaround outside the app's code (a patched crossgen2, a tool that writes each profile entry
+twice), and they'll go away as fixes ship.
 
 A CoreCLR build of the Windows app publishes in about a minute.
 
-### NativeAOT on Android (Dec 1–2)
+### NativeAOT on Android
 
 To show the chat list, the NativeAOT build needed fixes for these runtime failures, found one at a
 time:
@@ -249,26 +421,31 @@ time:
    `IReadOnlyList<int>`;
 6. a missing converter for an enum, which led to writing a new IL scanner that finds JS interop
    argument types;
-7. Serilog failing to format stack traces, as a side effect of the errors above.
+7. Serilog failing to format stack traces, as a side effect of the errors above;
+8. onboarding for a new account crashes on `RecordDiffPropertyInfo<bool?, bool>`;
+9. the bar of active chats is missing: reading one of the app's stored values fails with the same
+   `Cannot instantiate a generic type on a ByRef-like type` error as on Windows (see below). This one
+   took a Fusion release: 16.2.23's serialization-roots generator also visits the type arguments of
+   generic method calls, and the app now runs that generator in every client assembly.
 
-Then onboarding for a new account crashed on `RecordDiffPropertyInfo<bool?, bool>`, and that one is
-still open. On Dec 5, on the code with the MessagePack v4 port, the build got further: it starts,
-signs in and shows the chat list, but the bottom bar of active chats is missing, because reading one
-of the app's stored values hits the same `Cannot instantiate a generic type on a ByRef-like type`
-error as on Windows (see below). It needs one more root. Each of these is a type that is reached through reflection, and that ILC doesn't see
+After that, the app worked on the emulator: the chat list, the bar of active chats, opening a chat
+and the avatar editor, with no exceptions. We haven't re-checked onboarding since.
+
+Each of these failures is a type that is reached through reflection, and that ILC doesn't see
 statically. None of them exists on CoreCLR.
 
-Building wasn't cheap either: ~13 minutes per build, ILC peaking at ~25 GB of RAM, and an 18.8 GB
-`.dgml.xml` file written by the Android SDK's Java wrapper trimming, which we had to turn off.
+Building wasn't cheap either (see [Build time and memory](#build-time-and-memory)), and at first it
+also wrote an 18.8 GB `.dgml.xml` file from the Android SDK's Java wrapper trimming, which we had to
+turn off.
 
-### NativeAOT on Windows (Dec 4–5)
+### NativeAOT on Windows
 
 The Windows NativeAOT build is not something we ship: we keep it as a test. iOS runs without dynamic
 code too, but it still has an interpreter to fall back on, so gaps in our static coverage (a missing
 MessagePack formatter, say) stay hidden there. A NativeAOT build has no fallback, so if it starts and
 shows the chat list, the coverage is there.
 
-After the MessagePack v4 port, it took six publishes and two Fusion releases to get there:
+It took six publishes and two Fusion releases to get there:
 
 1. **ILC fails:** `C++/CLI is not supported: DirectWriteForwarder.dll`. The `net11.0-windows` target
    made NuGet pick System.Reactive 6.x's Windows build, which references the WPF framework, and
@@ -281,7 +458,7 @@ After the MessagePack v4 port, it took six publishes and two Fusion releases to 
    supported there. Fixing it means rewriting the WASAPI interop; we skipped it, since this build
    doesn't need audio.
 4. **The app starts, but the chat list doesn't load:** `TypeLoadException: Cannot instantiate a
-   generic type on a ByRef-like type`. MessagePack v4 formatters are generic over `ref struct` buffer
+   generic type on a ByRef-like type`. MessagePack's v4 formatters are generic over `ref struct` buffer
    types, and NativeAOT can't close such generics at runtime. Fusion 16.2.17 added
    `[assembly: MessagePackGenericFormatter]`, which declares an app's generic formatters so the
    generator can precompile them.
@@ -291,6 +468,34 @@ After the MessagePack v4 port, it took six publishes and two Fusion releases to 
 
 Each NativeAOT publish took 8–9 minutes, most of it in ILC, which used 8–10 GB of RAM. The resulting
 executable is 244 MiB, and the app's working set after start was ~550 MB.
+
+### NativeAOT on iOS
+
+The iOS NativeAOT build needed one code fix: `Class.GetHandle("WKContentView")` becomes a link-time
+reference to the class under NativeAOT, and since `WKContentView` is a private class, linking fails.
+Looking the class up at runtime with `objc_getClass` avoids it. And NativeAOT is used only by
+`dotnet publish`: `dotnet build` with `PublishAot=true` silently produces a CoreCLR app with no R2R
+code, which runs everything in the interpreter.
+
+### Build time and memory
+
+A NativeAOT build is much slower and needs far more memory. Both builds below are Android arm64
+Release builds of the same commit on a Ryzen 9 9950X3D with 94 GB of RAM, with nothing else running.
+The app project was built from scratch, and the libraries it references were already built:
+
+| Android arm64 build | CoreCLR + partial R2R | NativeAOT |
+|---|---|---|
+| Build time | <span style="white-space: nowrap;">**2.3 min** <span style="background: rgb(34,197,94); color: #fff; padding: 2px 6px; border-radius: 3px;">=1.0</span></span> | <span style="white-space: nowrap;">9.6 min <span style="background: rgb(211,60,60); color: #fff; padding: 2px 6px; border-radius: 3px;">↓4.2×</span></span> |
+| Peak memory of the compiler (crossgen2 / ILC) | <span style="white-space: nowrap;">**1.6 GB** <span style="background: rgb(34,197,94); color: #fff; padding: 2px 6px; border-radius: 3px;">=1.0</span></span> | <span style="white-space: nowrap;">23.5 GB <span style="background: rgb(108,31,31); color: #fff; padding: 2px 6px; border-radius: 3px;">↓14×</span></span> |
+
+Other builds on the same machine took 9.6–12.5 minutes on NativeAOT and 2.1–3.5 minutes
+on CoreCLR. With partial R2R, crossgen2 itself ran for only ~6 s, because it compiles only the methods
+in the profile; most of the CoreCLR build time is the rest of the Android build. ILC, on the other
+hand, needs 23.5 GB of private memory on its own, so on a 16 GB machine this build won't fit in RAM.
+We haven't tried it, but 32 GB looks like the practical minimum for building our app with NativeAOT.
+
+On iOS, we built with NativeAOT on a 16 GB M1 Mac mini with ILC running single-threaded: building
+the app and its share extension took ~28 minutes, at a peak of ~10.6 GB.
 
 ### The cost that stays
 
@@ -304,10 +509,15 @@ were released.
 ## Conclusions
 
 For an app like ours, **CoreCLR + partial composite R2R with a startup profile** is the better
-option: the same startup time as NativeAOT, an APK less than half the size, and a build that fails
-only in the ways the rest of .NET does. This is what I expected, and on Dec 1, after the first
-Android measurements, I decided to focus on CoreCLR: NativeAOT loses to it on size, its startup gain
+option: about the same startup time as NativeAOT, an APK less than half the size, a build that takes
+a quarter of the time and a fraction of the memory, and no extra code to keep it working. Its
+problems are the bugs of a runtime that's new on mobile, and they have workarounds. This is what I expected, and after the first Android measurements, I decided to focus on
+CoreCLR: NativeAOT loses to it on size, its startup gain
 is small, and it comes with a lot of restrictions. The size gap will only grow as the app grows.
+
+On Android with .NET 11.0.0, this holds only with the
+[patched crossgen2](#android-phones-without-lse-atomics), or once a servicing release fixes the LSE
+bug: without it, phones without LSE lose all R2R code at startup.
 
 NativeAOT is still useful to us, though, as a benchmark and as a test. As a benchmark, it shows the
 startup time an app gets without a JIT, which is a good target for the CoreCLR build. As a test, a
@@ -321,15 +531,21 @@ If you want to do the same with your app:
   `PublishReadyToRunPgoFiles`; re-record it when the code changes, and if you merge profiles from
   different builds, write each entry twice to work around
   [the crossgen2 bug](https://github.com/dotnet/runtime/issues/138631);
-- turn on composite R2R and pass `--partial` to crossgen2 on every platform that has a JIT
-  (MAUI already does this on Android);
+- turn on composite R2R and pass `--partial` to crossgen2 on every platform that has a JIT (MAUI
+  already does this on Android); on iOS, weigh the size against the interpreter, as described in
+  [Partial R2R on iOS](#partial-r2r-on-ios);
+- on Android with .NET 11.0.0, publish with the
+  [patched crossgen2](#android-phones-without-lse-atomics) until the LSE fix ships in servicing;
 - set `CallCountingDelayMs` to cover your startup;
 - trace a cold start to see what's still JIT-compiled.
 
 ### Caveats
 
-- Startup times are from the Android emulator. We haven't run the same A/B on an arm64 phone, or on
-  Windows.
+- The Android phone comparison has only 5 starts per build, on one phone, and the iPhone numbers are
+  the best of 7 starts, also on one phone. We haven't measured startup on Windows. The emulator is x64, so it isn't
+  affected by the LSE bug.
+- The LSE numbers are from a Galaxy S26 Ultra, which has LSE, with LSE turned off by a runtime setting. We haven't
+  measured the app on a phone that actually lacks it.
 - The NativeAOT build wasn't tuned for size.
 - On Windows, we measured the NativeAOT executable's size but not the total size of the CoreCLR
   publish folder, so there is no Windows row in the APK table.
