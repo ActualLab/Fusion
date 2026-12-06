@@ -23,6 +23,11 @@ public abstract partial record ArgumentList
         = InterceptionFeatures.ArgumentListAllowGenerics
             && RuntimeCodegen.Mode == RuntimeCodegenMode.DynamicMethods
             && !OSInfo.IsAnyClient;
+    // When false, GetInvoker tries StaticInvokerFactory first: static invokers are slower than emitted ones,
+    // but they need no JIT, and without DynamicMethods the alternative is the expression interpreter.
+    // Changing it affects only the invokers created later.
+    public static bool PreferDynamicInvokers { get; set; }
+        = RuntimeCodegen.Mode == RuntimeCodegenMode.DynamicMethods && !OSInfo.IsAnyClient;
 
     public static readonly ArgumentList Empty = new ArgumentList0();
 
@@ -99,6 +104,8 @@ public sealed record ArgumentList0 : ArgumentList
                 var (def, method1) = key;
                 if (method1.GetParameters().Length != 0)
                     throw new ArgumentOutOfRangeException(nameof(method));
+                if (!PreferDynamicInvokers && StaticInvokerFactory.TryCreate(method1) is { } staticInvoker)
+                    return staticInvoker;
 
                 var declaringType = method1.DeclaringType!;
                 var m = new DynamicMethod("_Invoke",
@@ -133,6 +140,8 @@ public sealed record ArgumentList0 : ArgumentList
                 var (def, method1) = key;
                 if (method1.GetParameters().Length != 0)
                     throw new ArgumentOutOfRangeException(nameof(method));
+                if (!PreferDynamicInvokers && StaticInvokerFactory.TryCreate(method1) is { } staticInvoker)
+                    return staticInvoker;
 
                 var pSource = Expression.Parameter(typeof(object), "source");
                 var pList = Expression.Parameter(typeof(ArgumentList), "list");

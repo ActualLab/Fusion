@@ -1,0 +1,113 @@
+<#@ template debug="false" hostspecific="true" language="C#" #>
+<#@ output extension=".cs" encoding="utf-8" #>
+<#@ assembly Name="System.Core.dll" #>
+<#@ import namespace="System" #>
+<#@ import namespace="System.Collections.Generic" #>
+<#@ import namespace="System.Linq" #>
+<#@ import namespace="System.Text" #>
+<#
+    const int maxItemCount = 10;
+    const int maxGenericItemCount = 4;
+
+    string ItemList(string format, int count)
+        => string.Join(", ", Enumerable.Range(0, count).Select(i => string.Format(format, i)));
+
+    string ItemTypes(int c)
+        => c == 0 ? "" : ", " + ItemList("T{0}", c);
+
+    string GenericItem(int i)
+        => i < maxGenericItemCount ? $"g.Item{i}" : $"(T{i})g.Item{i}!";
+
+#>
+// ReSharper disable ArrangeConstructorOrDestructorBody
+using ActualLab.Interception.Internal;
+using ActualLab.Trimming;
+
+namespace ActualLab.Interception.Internal
+{
+<# var isFirst = true;
+foreach (var hasResult in new[] { true, false }) {
+    for (var c = 0; c <= maxItemCount; c++) {
+        if (!isFirst)
+            WriteLine("");
+        isFirst = false;
+        var typeArgs = "TTarget" + ItemTypes(c) + (hasResult ? ", TResult" : "");
+        var className = hasResult ? "StaticFuncInvokerFactory" : "StaticActionInvokerFactory";
+        var delegateType = hasResult ? $"Func<{typeArgs}>" : $"Action<{typeArgs}>";
+        var genericList = $"ArgumentListG{c}<{ItemList("T{0}", Math.Min(c, maxGenericItemCount))}>";
+        var simpleList = $"ArgumentListS{c}";
+        var call = hasResult ? "return method.Invoke" : "method.Invoke";
+        var genericArgs = string.Join("", Enumerable.Range(0, c).Select(i => ", " + GenericItem(i)));
+        var simpleArgs = string.Join("", Enumerable.Range(0, c).Select(i => $", (T{i})s.Item{i}!"));
+#>
+    public sealed class <#=className#><<#=typeArgs#>> : StaticInvokerFactory
+    {
+        public override Func<object?, ArgumentList, object?> Create(Delegate untypedMethod)
+        {
+            var method = (<#=delegateType#>)untypedMethod;
+<#      if (c == 0) {
+            if (hasResult) { #>
+            return (target, _) => method.Invoke((TTarget)target!);
+<#          } else { #>
+            return (target, _) => {
+                method.Invoke((TTarget)target!);
+                return null;
+            };
+<#          } #>
+<#      } else { #>
+            return (target, args) => {
+                if (InterceptionFeatures.ArgumentListAllowGenerics && args is <#=genericList#> g) {
+                    <#=call#>((TTarget)target!<#=genericArgs#>);
+<#          if (!hasResult) { #>
+                    return null;
+<#          } #>
+                }
+
+                var s = (<#=simpleList#>)args;
+                <#=call#>((TTarget)target!<#=simpleArgs#>);
+<#          if (!hasResult) { #>
+                return null;
+<#          } #>
+            };
+<#      } #>
+        }
+    }
+<#  }
+} #>
+}
+
+namespace ActualLab.Interception.Trimming
+{
+    public static partial class ArgumentListCodeKeeper
+    {
+<# isFirst = true;
+foreach (var hasResult in new[] { true, false }) {
+    for (var c = 0; c <= maxItemCount; c++) {
+        if (!isFirst)
+            WriteLine("");
+        isFirst = false;
+        var typeArgs = "TTarget" + ItemTypes(c) + (hasResult ? ", TResult" : "");
+        var keeperTypeArgs = string.Join(", ", new[] { "TTarget" }
+            .Concat(hasResult ? new[] { "TResult" } : new string[0])
+            .Concat(Enumerable.Range(0, c).Select(i => $"T{i}")));
+        var className = hasResult ? "StaticFuncInvokerFactory" : "StaticActionInvokerFactory";
+        var delegateType = hasResult ? $"Func<{typeArgs}>" : $"Action<{typeArgs}>";
+        var methodName = hasResult ? "KeepStaticFuncInvoker" : "KeepStaticActionInvoker";
+        var dams = string.Join(",\n", keeperTypeArgs.Split(new[] { ", " }, StringSplitOptions.None)
+            .Select(n => $"            [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.All)] {n}"));
+#>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        public static void <#=methodName#><
+<#=dams#>>()
+        {
+            if (CodeKeeper.AlwaysTrue)
+                return;
+
+            CodeKeeper.Keep<<#=delegateType#>>();
+            CodeKeeper.Keep<<#=className#><<#=typeArgs#>>>();
+            new <#=className#><<#=typeArgs#>>().Create(null!);
+        }
+<#  }
+} #>
+    }
+}

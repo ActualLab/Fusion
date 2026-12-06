@@ -20,6 +20,10 @@
       <Generator>TextTemplatingFileGenerator</Generator>
       <LastGenOutput>ArgumentList-Generated.cs</LastGenOutput>
     </None>
+    <None Update="Internal\StaticInvokerFactory-Generated.tt">
+      <Generator>TextTemplatingFileGenerator</Generator>
+      <LastGenOutput>StaticInvokerFactory-Generated.cs</LastGenOutput>
+    </None>
   </ItemGroup>
 
   <ItemGroup>
@@ -27,6 +31,11 @@
       <AutoGen>True</AutoGen>
       <DesignTime>True</DesignTime>
       <DependentUpon>ArgumentList-Generated.tt</DependentUpon>
+    </Compile>
+    <Compile Update="Internal\StaticInvokerFactory-Generated.cs">
+      <AutoGen>True</AutoGen>
+      <DesignTime>True</DesignTime>
+      <DependentUpon>StaticInvokerFactory-Generated.tt</DependentUpon>
     </Compile>
   </ItemGroup>
 

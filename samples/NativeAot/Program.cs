@@ -1,6 +1,9 @@
 using System.Reflection;
+using ActualLab.Fusion.Client.Internal;
 using ActualLab.Interception;
+using ActualLab.Interception.Internal;
 using ActualLab.Rpc;
+using ActualLab.Rpc.Infrastructure;
 using ActualLab.Serialization.Internal;
 using MessagePack;
 using System.Text.Json.Serialization;
@@ -33,6 +36,20 @@ var m10 = typeof(Invoker).GetMethod(nameof(Invoker.Format10), BindingFlags.Publi
 WriteLine(l0.GetInvoker(m0).Invoke(null, l0));
 WriteLine(l2.GetInvoker(m2).Invoke(null, l2));
 WriteLine(l10.GetInvoker(m10).Invoke(null, l10));
+WriteLine($"ArgumentList.PreferDynamicInvokers: {ArgumentList.PreferDynamicInvokers}");
+// GetInvoker tries these first unless PreferDynamicInvokers is set; proxy keep-code roots their instantiations
+foreach (var serviceType in new[] { typeof(IRpcSystemCalls), typeof(IRpcComputeSystemCalls), typeof(ITestService) }) {
+    var methods = serviceType.GetMethods();
+    var missing = methods.Where(m => StaticInvokerFactory.TryCreate(m) is null).Select(m => m.Name).ToList();
+    var suffix = missing.Count == 0 ? "" : $", missing: {string.Join(", ", missing)}";
+    WriteLine($"{serviceType.Name}: {methods.Length - missing.Count}/{methods.Length} static invokers{suffix}");
+}
+// The invoker RPC actually uses must be the static one, i.e. a closure of the same type as TryCreate's
+var okMethod = typeof(IRpcSystemCalls).GetMethod(nameof(IRpcSystemCalls.Ok))!;
+var okInvoker = new MethodDef(typeof(IRpcSystemCalls), okMethod).ArgumentListInvoker;
+var okStaticInvokerType = StaticInvokerFactory.TryCreate(okMethod)?.Target?.GetType();
+var isOkInvokerStatic = okStaticInvokerType is not null && okInvoker.Target?.GetType() == okStaticInvokerType;
+WriteLine($"IRpcSystemCalls.Ok uses a static invoker: {isOkInvokerStatic}");
 
 // AotInstance never closes a formatter at run time: only the roots' module initializer could register this use,
 // and it must have run before Main

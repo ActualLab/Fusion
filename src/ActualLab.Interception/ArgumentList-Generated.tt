@@ -456,6 +456,8 @@ public sealed record <#=className#> : ArgumentList<#=itemCount#>
                 if (parameters[<#=t#>].ParameterType != type.ItemTypes[<#=t#>])
                     throw new ArgumentOutOfRangeException(nameof(method));
 <# } #>
+                if (!PreferDynamicInvokers && StaticInvokerFactory.TryCreate(method1) is { } staticInvoker)
+                    return staticInvoker;
 
                 var declaringType = method1.DeclaringType!;
                 var itemType = (Type?)null;
@@ -506,6 +508,8 @@ public sealed record <#=className#> : ArgumentList<#=itemCount#>
                 if (parameters[<#=t#>].ParameterType != type.ItemTypes[<#=t#>])
                     throw new ArgumentOutOfRangeException(nameof(method));
 <# } #>
+                if (!PreferDynamicInvokers && StaticInvokerFactory.TryCreate(method1) is { } staticInvoker)
+                    return staticInvoker;
 
                 var pSource = Expression.Parameter(typeof(object), "source");
                 var pList = Expression.Parameter(typeof(ArgumentList), "list");

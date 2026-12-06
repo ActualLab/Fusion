@@ -415,6 +415,21 @@ public class ProxyTypeGenerator
                         keepGenericMethodName.WithTypeArgumentList(keepMethodTypeArguments)))
                 .WithArgumentList(keepMethodArguments);
             KeepCodeMethodStatements.Add(ExpressionStatement(keepMethodCallExpression));
+            // StaticInvokerFactory closes its generic types over the declaring type at run time,
+            // and NativeAOT can do that only for the instantiations rooted here
+            var keepInvokerMethodName = returnTypeIsVoid
+                ? CodeKeeperKeepStaticActionInvokerGenericMethodName
+                : CodeKeeperKeepStaticFuncInvokerGenericMethodName;
+            var keepInvokerTypeArguments = TypeArgumentList(CommaSeparatedList(
+                new[] { method.ContainingType.ToTypeRef() }
+                    .Concat(returnTypeIsVoid ? Array.Empty<TypeSyntax>() : new[] { returnType })
+                    .Concat(method.Parameters.Select(p => p.Type.ToTypeRef()))));
+            KeepCodeMethodStatements.Add(ExpressionStatement(
+                InvocationExpression(
+                    MemberAccessExpression(
+                        SyntaxKind.SimpleMemberAccessExpression,
+                        ArgumentListCodeKeeperTypeName,
+                        keepInvokerMethodName.WithTypeArgumentList(keepInvokerTypeArguments)))));
             methodIndex++;
         }
 

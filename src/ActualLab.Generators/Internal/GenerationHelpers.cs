@@ -41,6 +41,7 @@ public static class GenerationHelpers
     public static readonly IdentifierNameSyntax InvocationTypeName = IdentifierName($"{InterceptionGns}.Invocation");
     public static readonly IdentifierNameSyntax CodeKeeperTypeName = IdentifierName($"{TrimmingGns}.CodeKeeper");
     public static readonly IdentifierNameSyntax ProxyCodeKeeperTypeName = IdentifierName($"{InterceptionTrimmingGns}.ProxyCodeKeeper");
+    public static readonly IdentifierNameSyntax ArgumentListCodeKeeperTypeName = IdentifierName($"{InterceptionTrimmingGns}.ArgumentListCodeKeeper");
     public static readonly IdentifierNameSyntax ErrorsTypeName = IdentifierName($"{InterceptionInternalGns}.Errors");
     public static readonly IdentifierNameSyntax ProxyMethodTableTypeName = IdentifierName($"{InterceptionGns}.ProxyMethodTable");
     public static readonly IdentifierNameSyntax InterceptorBindingTypeName = IdentifierName($"{InterceptionGns}.InterceptorBinding");
@@ -67,6 +68,8 @@ public static class GenerationHelpers
     public static readonly GenericNameSyntax CodeKeeperKeepProxyGenericMethodName = GenericName("KeepProxy");
     public static readonly GenericNameSyntax CodeKeeperKeepAsyncMethodGenericMethodName = GenericName("KeepAsyncMethod");
     public static readonly GenericNameSyntax CodeKeeperKeepSyncMethodGenericMethodName = GenericName("KeepSyncMethod");
+    public static readonly GenericNameSyntax CodeKeeperKeepStaticFuncInvokerGenericMethodName = GenericName("KeepStaticFuncInvoker");
+    public static readonly GenericNameSyntax CodeKeeperKeepStaticActionInvokerGenericMethodName = GenericName("KeepStaticActionInvoker");
     // Properties, fields, locals
     public static readonly IdentifierNameSyntax ProxyTargetPropertyName = IdentifierName("ProxyTarget");
     public static readonly IdentifierNameSyntax BindingPropertyName = IdentifierName("Binding");

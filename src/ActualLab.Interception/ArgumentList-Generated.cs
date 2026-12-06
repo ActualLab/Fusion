@@ -336,6 +336,8 @@ public sealed record ArgumentListG1<T0> : ArgumentList1
                     throw new ArgumentOutOfRangeException(nameof(method));
                 if (parameters[0].ParameterType != type.ItemTypes[0])
                     throw new ArgumentOutOfRangeException(nameof(method));
+                if (!PreferDynamicInvokers && StaticInvokerFactory.TryCreate(method1) is { } staticInvoker)
+                    return staticInvoker;
 
                 var declaringType = method1.DeclaringType!;
                 var itemType = (Type?)null;
@@ -378,6 +380,8 @@ public sealed record ArgumentListG1<T0> : ArgumentList1
                     throw new ArgumentOutOfRangeException(nameof(method));
                 if (parameters[0].ParameterType != type.ItemTypes[0])
                     throw new ArgumentOutOfRangeException(nameof(method));
+                if (!PreferDynamicInvokers && StaticInvokerFactory.TryCreate(method1) is { } staticInvoker)
+                    return staticInvoker;
 
                 var pSource = Expression.Parameter(typeof(object), "source");
                 var pList = Expression.Parameter(typeof(ArgumentList), "list");
@@ -629,6 +633,8 @@ public sealed record ArgumentListS1 : ArgumentList1
                     throw new ArgumentOutOfRangeException(nameof(method));
                 if (parameters[0].ParameterType != type.ItemTypes[0])
                     throw new ArgumentOutOfRangeException(nameof(method));
+                if (!PreferDynamicInvokers && StaticInvokerFactory.TryCreate(method1) is { } staticInvoker)
+                    return staticInvoker;
 
                 var declaringType = method1.DeclaringType!;
                 var itemType = (Type?)null;
@@ -673,6 +679,8 @@ public sealed record ArgumentListS1 : ArgumentList1
                     throw new ArgumentOutOfRangeException(nameof(method));
                 if (parameters[0].ParameterType != type.ItemTypes[0])
                     throw new ArgumentOutOfRangeException(nameof(method));
+                if (!PreferDynamicInvokers && StaticInvokerFactory.TryCreate(method1) is { } staticInvoker)
+                    return staticInvoker;
 
                 var pSource = Expression.Parameter(typeof(object), "source");
                 var pList = Expression.Parameter(typeof(ArgumentList), "list");
@@ -974,6 +982,8 @@ public sealed record ArgumentListG2<T0, T1> : ArgumentList2
                     throw new ArgumentOutOfRangeException(nameof(method));
                 if (parameters[1].ParameterType != type.ItemTypes[1])
                     throw new ArgumentOutOfRangeException(nameof(method));
+                if (!PreferDynamicInvokers && StaticInvokerFactory.TryCreate(method1) is { } staticInvoker)
+                    return staticInvoker;
 
                 var declaringType = method1.DeclaringType!;
                 var itemType = (Type?)null;
@@ -1020,6 +1030,8 @@ public sealed record ArgumentListG2<T0, T1> : ArgumentList2
                     throw new ArgumentOutOfRangeException(nameof(method));
                 if (parameters[1].ParameterType != type.ItemTypes[1])
                     throw new ArgumentOutOfRangeException(nameof(method));
+                if (!PreferDynamicInvokers && StaticInvokerFactory.TryCreate(method1) is { } staticInvoker)
+                    return staticInvoker;
 
                 var pSource = Expression.Parameter(typeof(object), "source");
                 var pList = Expression.Parameter(typeof(ArgumentList), "list");
@@ -1337,6 +1349,8 @@ public sealed record ArgumentListS2 : ArgumentList2
                     throw new ArgumentOutOfRangeException(nameof(method));
                 if (parameters[1].ParameterType != type.ItemTypes[1])
                     throw new ArgumentOutOfRangeException(nameof(method));
+                if (!PreferDynamicInvokers && StaticInvokerFactory.TryCreate(method1) is { } staticInvoker)
+                    return staticInvoker;
 
                 var declaringType = method1.DeclaringType!;
                 var itemType = (Type?)null;
@@ -1387,6 +1401,8 @@ public sealed record ArgumentListS2 : ArgumentList2
                     throw new ArgumentOutOfRangeException(nameof(method));
                 if (parameters[1].ParameterType != type.ItemTypes[1])
                     throw new ArgumentOutOfRangeException(nameof(method));
+                if (!PreferDynamicInvokers && StaticInvokerFactory.TryCreate(method1) is { } staticInvoker)
+                    return staticInvoker;
 
                 var pSource = Expression.Parameter(typeof(object), "source");
                 var pList = Expression.Parameter(typeof(ArgumentList), "list");
@@ -1746,6 +1762,8 @@ public sealed record ArgumentListG3<T0, T1, T2> : ArgumentList3
                     throw new ArgumentOutOfRangeException(nameof(method));
                 if (parameters[2].ParameterType != type.ItemTypes[2])
                     throw new ArgumentOutOfRangeException(nameof(method));
+                if (!PreferDynamicInvokers && StaticInvokerFactory.TryCreate(method1) is { } staticInvoker)
+                    return staticInvoker;
 
                 var declaringType = method1.DeclaringType!;
                 var itemType = (Type?)null;
@@ -1796,6 +1814,8 @@ public sealed record ArgumentListG3<T0, T1, T2> : ArgumentList3
                     throw new ArgumentOutOfRangeException(nameof(method));
                 if (parameters[2].ParameterType != type.ItemTypes[2])
                     throw new ArgumentOutOfRangeException(nameof(method));
+                if (!PreferDynamicInvokers && StaticInvokerFactory.TryCreate(method1) is { } staticInvoker)
+                    return staticInvoker;
 
                 var pSource = Expression.Parameter(typeof(object), "source");
                 var pList = Expression.Parameter(typeof(ArgumentList), "list");
@@ -2178,6 +2198,8 @@ public sealed record ArgumentListS3 : ArgumentList3
                     throw new ArgumentOutOfRangeException(nameof(method));
                 if (parameters[2].ParameterType != type.ItemTypes[2])
                     throw new ArgumentOutOfRangeException(nameof(method));
+                if (!PreferDynamicInvokers && StaticInvokerFactory.TryCreate(method1) is { } staticInvoker)
+                    return staticInvoker;
 
                 var declaringType = method1.DeclaringType!;
                 var itemType = (Type?)null;
@@ -2234,6 +2256,8 @@ public sealed record ArgumentListS3 : ArgumentList3
                     throw new ArgumentOutOfRangeException(nameof(method));
                 if (parameters[2].ParameterType != type.ItemTypes[2])
                     throw new ArgumentOutOfRangeException(nameof(method));
+                if (!PreferDynamicInvokers && StaticInvokerFactory.TryCreate(method1) is { } staticInvoker)
+                    return staticInvoker;
 
                 var pSource = Expression.Parameter(typeof(object), "source");
                 var pList = Expression.Parameter(typeof(ArgumentList), "list");
@@ -2651,6 +2675,8 @@ public sealed record ArgumentListG4<T0, T1, T2, T3> : ArgumentList4
                     throw new ArgumentOutOfRangeException(nameof(method));
                 if (parameters[3].ParameterType != type.ItemTypes[3])
                     throw new ArgumentOutOfRangeException(nameof(method));
+                if (!PreferDynamicInvokers && StaticInvokerFactory.TryCreate(method1) is { } staticInvoker)
+                    return staticInvoker;
 
                 var declaringType = method1.DeclaringType!;
                 var itemType = (Type?)null;
@@ -2705,6 +2731,8 @@ public sealed record ArgumentListG4<T0, T1, T2, T3> : ArgumentList4
                     throw new ArgumentOutOfRangeException(nameof(method));
                 if (parameters[3].ParameterType != type.ItemTypes[3])
                     throw new ArgumentOutOfRangeException(nameof(method));
+                if (!PreferDynamicInvokers && StaticInvokerFactory.TryCreate(method1) is { } staticInvoker)
+                    return staticInvoker;
 
                 var pSource = Expression.Parameter(typeof(object), "source");
                 var pList = Expression.Parameter(typeof(ArgumentList), "list");
@@ -3152,6 +3180,8 @@ public sealed record ArgumentListS4 : ArgumentList4
                     throw new ArgumentOutOfRangeException(nameof(method));
                 if (parameters[3].ParameterType != type.ItemTypes[3])
                     throw new ArgumentOutOfRangeException(nameof(method));
+                if (!PreferDynamicInvokers && StaticInvokerFactory.TryCreate(method1) is { } staticInvoker)
+                    return staticInvoker;
 
                 var declaringType = method1.DeclaringType!;
                 var itemType = (Type?)null;
@@ -3214,6 +3244,8 @@ public sealed record ArgumentListS4 : ArgumentList4
                     throw new ArgumentOutOfRangeException(nameof(method));
                 if (parameters[3].ParameterType != type.ItemTypes[3])
                     throw new ArgumentOutOfRangeException(nameof(method));
+                if (!PreferDynamicInvokers && StaticInvokerFactory.TryCreate(method1) is { } staticInvoker)
+                    return staticInvoker;
 
                 var pSource = Expression.Parameter(typeof(object), "source");
                 var pList = Expression.Parameter(typeof(ArgumentList), "list");
@@ -3692,6 +3724,8 @@ public sealed record ArgumentListG5<T0, T1, T2, T3> : ArgumentList5
                     throw new ArgumentOutOfRangeException(nameof(method));
                 if (parameters[4].ParameterType != type.ItemTypes[4])
                     throw new ArgumentOutOfRangeException(nameof(method));
+                if (!PreferDynamicInvokers && StaticInvokerFactory.TryCreate(method1) is { } staticInvoker)
+                    return staticInvoker;
 
                 var declaringType = method1.DeclaringType!;
                 var itemType = (Type?)null;
@@ -3752,6 +3786,8 @@ public sealed record ArgumentListG5<T0, T1, T2, T3> : ArgumentList5
                     throw new ArgumentOutOfRangeException(nameof(method));
                 if (parameters[4].ParameterType != type.ItemTypes[4])
                     throw new ArgumentOutOfRangeException(nameof(method));
+                if (!PreferDynamicInvokers && StaticInvokerFactory.TryCreate(method1) is { } staticInvoker)
+                    return staticInvoker;
 
                 var pSource = Expression.Parameter(typeof(object), "source");
                 var pList = Expression.Parameter(typeof(ArgumentList), "list");
@@ -4261,6 +4297,8 @@ public sealed record ArgumentListS5 : ArgumentList5
                     throw new ArgumentOutOfRangeException(nameof(method));
                 if (parameters[4].ParameterType != type.ItemTypes[4])
                     throw new ArgumentOutOfRangeException(nameof(method));
+                if (!PreferDynamicInvokers && StaticInvokerFactory.TryCreate(method1) is { } staticInvoker)
+                    return staticInvoker;
 
                 var declaringType = method1.DeclaringType!;
                 var itemType = (Type?)null;
@@ -4329,6 +4367,8 @@ public sealed record ArgumentListS5 : ArgumentList5
                     throw new ArgumentOutOfRangeException(nameof(method));
                 if (parameters[4].ParameterType != type.ItemTypes[4])
                     throw new ArgumentOutOfRangeException(nameof(method));
+                if (!PreferDynamicInvokers && StaticInvokerFactory.TryCreate(method1) is { } staticInvoker)
+                    return staticInvoker;
 
                 var pSource = Expression.Parameter(typeof(object), "source");
                 var pList = Expression.Parameter(typeof(ArgumentList), "list");
@@ -4866,6 +4906,8 @@ public sealed record ArgumentListG6<T0, T1, T2, T3> : ArgumentList6
                     throw new ArgumentOutOfRangeException(nameof(method));
                 if (parameters[5].ParameterType != type.ItemTypes[5])
                     throw new ArgumentOutOfRangeException(nameof(method));
+                if (!PreferDynamicInvokers && StaticInvokerFactory.TryCreate(method1) is { } staticInvoker)
+                    return staticInvoker;
 
                 var declaringType = method1.DeclaringType!;
                 var itemType = (Type?)null;
@@ -4932,6 +4974,8 @@ public sealed record ArgumentListG6<T0, T1, T2, T3> : ArgumentList6
                     throw new ArgumentOutOfRangeException(nameof(method));
                 if (parameters[5].ParameterType != type.ItemTypes[5])
                     throw new ArgumentOutOfRangeException(nameof(method));
+                if (!PreferDynamicInvokers && StaticInvokerFactory.TryCreate(method1) is { } staticInvoker)
+                    return staticInvoker;
 
                 var pSource = Expression.Parameter(typeof(object), "source");
                 var pList = Expression.Parameter(typeof(ArgumentList), "list");
@@ -5500,6 +5544,8 @@ public sealed record ArgumentListS6 : ArgumentList6
                     throw new ArgumentOutOfRangeException(nameof(method));
                 if (parameters[5].ParameterType != type.ItemTypes[5])
                     throw new ArgumentOutOfRangeException(nameof(method));
+                if (!PreferDynamicInvokers && StaticInvokerFactory.TryCreate(method1) is { } staticInvoker)
+                    return staticInvoker;
 
                 var declaringType = method1.DeclaringType!;
                 var itemType = (Type?)null;
@@ -5574,6 +5620,8 @@ public sealed record ArgumentListS6 : ArgumentList6
                     throw new ArgumentOutOfRangeException(nameof(method));
                 if (parameters[5].ParameterType != type.ItemTypes[5])
                     throw new ArgumentOutOfRangeException(nameof(method));
+                if (!PreferDynamicInvokers && StaticInvokerFactory.TryCreate(method1) is { } staticInvoker)
+                    return staticInvoker;
 
                 var pSource = Expression.Parameter(typeof(object), "source");
                 var pList = Expression.Parameter(typeof(ArgumentList), "list");
@@ -6170,6 +6218,8 @@ public sealed record ArgumentListG7<T0, T1, T2, T3> : ArgumentList7
                     throw new ArgumentOutOfRangeException(nameof(method));
                 if (parameters[6].ParameterType != type.ItemTypes[6])
                     throw new ArgumentOutOfRangeException(nameof(method));
+                if (!PreferDynamicInvokers && StaticInvokerFactory.TryCreate(method1) is { } staticInvoker)
+                    return staticInvoker;
 
                 var declaringType = method1.DeclaringType!;
                 var itemType = (Type?)null;
@@ -6242,6 +6292,8 @@ public sealed record ArgumentListG7<T0, T1, T2, T3> : ArgumentList7
                     throw new ArgumentOutOfRangeException(nameof(method));
                 if (parameters[6].ParameterType != type.ItemTypes[6])
                     throw new ArgumentOutOfRangeException(nameof(method));
+                if (!PreferDynamicInvokers && StaticInvokerFactory.TryCreate(method1) is { } staticInvoker)
+                    return staticInvoker;
 
                 var pSource = Expression.Parameter(typeof(object), "source");
                 var pList = Expression.Parameter(typeof(ArgumentList), "list");
@@ -6869,6 +6921,8 @@ public sealed record ArgumentListS7 : ArgumentList7
                     throw new ArgumentOutOfRangeException(nameof(method));
                 if (parameters[6].ParameterType != type.ItemTypes[6])
                     throw new ArgumentOutOfRangeException(nameof(method));
+                if (!PreferDynamicInvokers && StaticInvokerFactory.TryCreate(method1) is { } staticInvoker)
+                    return staticInvoker;
 
                 var declaringType = method1.DeclaringType!;
                 var itemType = (Type?)null;
@@ -6949,6 +7003,8 @@ public sealed record ArgumentListS7 : ArgumentList7
                     throw new ArgumentOutOfRangeException(nameof(method));
                 if (parameters[6].ParameterType != type.ItemTypes[6])
                     throw new ArgumentOutOfRangeException(nameof(method));
+                if (!PreferDynamicInvokers && StaticInvokerFactory.TryCreate(method1) is { } staticInvoker)
+                    return staticInvoker;
 
                 var pSource = Expression.Parameter(typeof(object), "source");
                 var pList = Expression.Parameter(typeof(ArgumentList), "list");
@@ -7604,6 +7660,8 @@ public sealed record ArgumentListG8<T0, T1, T2, T3> : ArgumentList8
                     throw new ArgumentOutOfRangeException(nameof(method));
                 if (parameters[7].ParameterType != type.ItemTypes[7])
                     throw new ArgumentOutOfRangeException(nameof(method));
+                if (!PreferDynamicInvokers && StaticInvokerFactory.TryCreate(method1) is { } staticInvoker)
+                    return staticInvoker;
 
                 var declaringType = method1.DeclaringType!;
                 var itemType = (Type?)null;
@@ -7682,6 +7740,8 @@ public sealed record ArgumentListG8<T0, T1, T2, T3> : ArgumentList8
                     throw new ArgumentOutOfRangeException(nameof(method));
                 if (parameters[7].ParameterType != type.ItemTypes[7])
                     throw new ArgumentOutOfRangeException(nameof(method));
+                if (!PreferDynamicInvokers && StaticInvokerFactory.TryCreate(method1) is { } staticInvoker)
+                    return staticInvoker;
 
                 var pSource = Expression.Parameter(typeof(object), "source");
                 var pList = Expression.Parameter(typeof(ArgumentList), "list");
@@ -8368,6 +8428,8 @@ public sealed record ArgumentListS8 : ArgumentList8
                     throw new ArgumentOutOfRangeException(nameof(method));
                 if (parameters[7].ParameterType != type.ItemTypes[7])
                     throw new ArgumentOutOfRangeException(nameof(method));
+                if (!PreferDynamicInvokers && StaticInvokerFactory.TryCreate(method1) is { } staticInvoker)
+                    return staticInvoker;
 
                 var declaringType = method1.DeclaringType!;
                 var itemType = (Type?)null;
@@ -8454,6 +8516,8 @@ public sealed record ArgumentListS8 : ArgumentList8
                     throw new ArgumentOutOfRangeException(nameof(method));
                 if (parameters[7].ParameterType != type.ItemTypes[7])
                     throw new ArgumentOutOfRangeException(nameof(method));
+                if (!PreferDynamicInvokers && StaticInvokerFactory.TryCreate(method1) is { } staticInvoker)
+                    return staticInvoker;
 
                 var pSource = Expression.Parameter(typeof(object), "source");
                 var pList = Expression.Parameter(typeof(ArgumentList), "list");
@@ -9168,6 +9232,8 @@ public sealed record ArgumentListG9<T0, T1, T2, T3> : ArgumentList9
                     throw new ArgumentOutOfRangeException(nameof(method));
                 if (parameters[8].ParameterType != type.ItemTypes[8])
                     throw new ArgumentOutOfRangeException(nameof(method));
+                if (!PreferDynamicInvokers && StaticInvokerFactory.TryCreate(method1) is { } staticInvoker)
+                    return staticInvoker;
 
                 var declaringType = method1.DeclaringType!;
                 var itemType = (Type?)null;
@@ -9252,6 +9318,8 @@ public sealed record ArgumentListG9<T0, T1, T2, T3> : ArgumentList9
                     throw new ArgumentOutOfRangeException(nameof(method));
                 if (parameters[8].ParameterType != type.ItemTypes[8])
                     throw new ArgumentOutOfRangeException(nameof(method));
+                if (!PreferDynamicInvokers && StaticInvokerFactory.TryCreate(method1) is { } staticInvoker)
+                    return staticInvoker;
 
                 var pSource = Expression.Parameter(typeof(object), "source");
                 var pList = Expression.Parameter(typeof(ArgumentList), "list");
@@ -9997,6 +10065,8 @@ public sealed record ArgumentListS9 : ArgumentList9
                     throw new ArgumentOutOfRangeException(nameof(method));
                 if (parameters[8].ParameterType != type.ItemTypes[8])
                     throw new ArgumentOutOfRangeException(nameof(method));
+                if (!PreferDynamicInvokers && StaticInvokerFactory.TryCreate(method1) is { } staticInvoker)
+                    return staticInvoker;
 
                 var declaringType = method1.DeclaringType!;
                 var itemType = (Type?)null;
@@ -10089,6 +10159,8 @@ public sealed record ArgumentListS9 : ArgumentList9
                     throw new ArgumentOutOfRangeException(nameof(method));
                 if (parameters[8].ParameterType != type.ItemTypes[8])
                     throw new ArgumentOutOfRangeException(nameof(method));
+                if (!PreferDynamicInvokers && StaticInvokerFactory.TryCreate(method1) is { } staticInvoker)
+                    return staticInvoker;
 
                 var pSource = Expression.Parameter(typeof(object), "source");
                 var pList = Expression.Parameter(typeof(ArgumentList), "list");
@@ -10862,6 +10934,8 @@ public sealed record ArgumentListG10<T0, T1, T2, T3> : ArgumentList10
                     throw new ArgumentOutOfRangeException(nameof(method));
                 if (parameters[9].ParameterType != type.ItemTypes[9])
                     throw new ArgumentOutOfRangeException(nameof(method));
+                if (!PreferDynamicInvokers && StaticInvokerFactory.TryCreate(method1) is { } staticInvoker)
+                    return staticInvoker;
 
                 var declaringType = method1.DeclaringType!;
                 var itemType = (Type?)null;
@@ -10952,6 +11026,8 @@ public sealed record ArgumentListG10<T0, T1, T2, T3> : ArgumentList10
                     throw new ArgumentOutOfRangeException(nameof(method));
                 if (parameters[9].ParameterType != type.ItemTypes[9])
                     throw new ArgumentOutOfRangeException(nameof(method));
+                if (!PreferDynamicInvokers && StaticInvokerFactory.TryCreate(method1) is { } staticInvoker)
+                    return staticInvoker;
 
                 var pSource = Expression.Parameter(typeof(object), "source");
                 var pList = Expression.Parameter(typeof(ArgumentList), "list");
@@ -11756,6 +11832,8 @@ public sealed record ArgumentListS10 : ArgumentList10
                     throw new ArgumentOutOfRangeException(nameof(method));
                 if (parameters[9].ParameterType != type.ItemTypes[9])
                     throw new ArgumentOutOfRangeException(nameof(method));
+                if (!PreferDynamicInvokers && StaticInvokerFactory.TryCreate(method1) is { } staticInvoker)
+                    return staticInvoker;
 
                 var declaringType = method1.DeclaringType!;
                 var itemType = (Type?)null;
@@ -11854,6 +11932,8 @@ public sealed record ArgumentListS10 : ArgumentList10
                     throw new ArgumentOutOfRangeException(nameof(method));
                 if (parameters[9].ParameterType != type.ItemTypes[9])
                     throw new ArgumentOutOfRangeException(nameof(method));
+                if (!PreferDynamicInvokers && StaticInvokerFactory.TryCreate(method1) is { } staticInvoker)
+                    return staticInvoker;
 
                 var pSource = Expression.Parameter(typeof(object), "source");
                 var pList = Expression.Parameter(typeof(ArgumentList), "list");
