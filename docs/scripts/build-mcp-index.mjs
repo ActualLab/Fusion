@@ -25,6 +25,10 @@ const excludedDirectories = new Set([
   "to-be-used",
 ]);
 
+function isPost(relativePath) {
+  return relativePath.startsWith("posts/") && relativePath !== "posts/index.md";
+}
+
 function routeFor(relativePath) {
   const withoutExtension = relativePath.replace(/\.md$/i, "").replaceAll("\\", "/");
   if (withoutExtension === "index")
@@ -134,7 +138,12 @@ let intro = "";
 for (const file of files) {
   const relativePath = path.relative(docsDir, file).replaceAll("\\", "/");
   const markdown = await readFile(file, "utf8");
-  sections.push(...parsePage(renderer, relativePath, markdown));
+  const pageSections = parsePage(renderer, relativePath, markdown);
+  // Posts are indexed by title only
+  if (isPost(relativePath))
+    sections.push(...pageSections.filter(s => s.level === 1).map(s => ({ ...s, body: "", children: [], expanded: `# ${s.markdownTitle}` })));
+  else
+    sections.push(...pageSections);
   if (relativePath === "mcp-intro.md")
     intro = markdown.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/, "").trim();
 }

@@ -217,6 +217,18 @@ gtag('config', 'G-PX4G7HX4CM');`],
     logo: "/img/Logo128.jpg",
     search: {
       provider: "local",
+      options: {
+        // Posts are searchable by title only
+        _render(src, env, md) {
+          const html = md.render(src, env);
+          const path = env.relativePath.replaceAll("\\", "/");
+          if (!path.startsWith("posts/") || path === "posts/index.md")
+            return html;
+          // VitePress drops a section with no content, so the title needs a non-empty body
+          const title = html.match(/<h1[\s\S]*?<\/h1>/)?.[0];
+          return title ? `${title}\n` : "";
+        },
+      },
     },
     nav: [
       { text: "Samples", link: "https://github.com/ActualLab/Fusion.Samples" },
