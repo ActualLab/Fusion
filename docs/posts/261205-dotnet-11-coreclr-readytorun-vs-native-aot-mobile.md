@@ -444,7 +444,8 @@ If you want to do the same with your app:
 - set `CallCountingDelayMs` to cover your startup;
 - trace a cold start to see what's still JIT-compiled;
 - if you use Fusion, upgrade to version 16.2.28 or later: its client can be configured to run
-  without any dynamic code (`RuntimeCodegen.Mode`), so it runs perfectly on Native AOT.
+  without any dynamic code (see [RuntimeCodegen Modes](../PartAOT.md#runtimecodegen-modes)), so it
+  runs perfectly on Native AOT.
 
 [Improving CoreCLR + R2R Startup of a Blazor Hybrid App on MAUI](./261206-coreclr-readytorun-startup-blazor-hybrid-maui.md) describes each of these
 steps, and what else we did to make Voxt start faster.
