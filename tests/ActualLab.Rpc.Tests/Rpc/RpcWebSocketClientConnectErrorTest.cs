@@ -32,10 +32,14 @@ public class RpcWebSocketClientConnectErrorTest(ITestOutputHelper @out) : TestBa
         TaskScheduler.UnobservedTaskException += handler;
         try {
             // act
-            var connectCount = await RunPeer(connectError);
-            Out.WriteLine($"ConnectAsync calls: {connectCount}");
-            // Every abandoned connect has faulted by now
-            await Task.Delay(ConnectDuration + TimeSpan.FromMilliseconds(200));
+            var counters = new ConnectCounters();
+            await RunPeer(connectError, counters);
+            Out.WriteLine($"ConnectAsync calls: {counters.Started}");
+            // Each abandoned connect must have failed before the GC runs, or the test proves nothing
+            await TestExt.When(() => {
+                counters.Failed.Should().Be(counters.Started, "every connect must fail after its timeout");
+                return Task.CompletedTask;
+            }, TimeSpan.FromSeconds(5));
             LeaveUnobserved(controlError);
             for (var i = 0; i < 100 && Volatile.Read(ref isControlErrorReported) == 0; i++) {
                 await Task.Delay(20);
@@ -46,7 +50,7 @@ public class RpcWebSocketClientConnectErrorTest(ITestOutputHelper @out) : TestBa
             GC.WaitForPendingFinalizers();
 
             // assert
-            connectCount.Should().BeGreaterThan(0, "the peer must have tried to connect");
+            counters.Started.Should().BeGreaterThan(0, "the peer must have tried to connect");
             Volatile.Read(ref isControlErrorReported).Should().Be(1,
                 "an unobserved faulted task must be reported once it's collected");
             Volatile.Read(ref isConnectErrorReported).Should().Be(0,
@@ -61,9 +65,8 @@ public class RpcWebSocketClientConnectErrorTest(ITestOutputHelper @out) : TestBa
 
     // Kept out of the test method so the peer and its tasks are unreachable when the GC runs
     [MethodImpl(MethodImplOptions.NoInlining)]
-    private static async Task<int> RunPeer(Exception connectError)
+    private static async Task RunPeer(Exception connectError, ConnectCounters counters)
     {
-        var connectCount = 0;
         var services = new ServiceCollection();
         services.AddLogging(b => b.SetMinimumLevel(LogLevel.Warning));
         var rpc = services.AddRpc();
@@ -71,8 +74,8 @@ public class RpcWebSocketClientConnectErrorTest(ITestOutputHelper @out) : TestBa
             HostUrlResolver = _ => "ws://localhost:1",
             ConnectionUriResolver = _ => new Uri("ws://localhost:1/rpc/ws"),
             WebSocketOwnerFactory = peer => {
-                Interlocked.Increment(ref connectCount);
-                return new LateFailingWebSocketOwner(peer.Hub.Services, connectError);
+                Interlocked.Increment(ref counters.StartedCount);
+                return new LateFailingWebSocketOwner(peer.Hub.Services, connectError, counters);
             },
         });
         services.AddSingleton(_ => new RpcLimits(useDebugDefaults: false) { ConnectTimeout = ConnectTimeout });
@@ -81,7 +84,6 @@ public class RpcWebSocketClientConnectErrorTest(ITestOutputHelper @out) : TestBa
         var peer = serviceProvider.RpcHub().GetClientPeer(RpcRef.Default);
         await Task.Delay(TimeSpan.FromSeconds(1.5));
         await peer.DisposeAsync();
-        return Volatile.Read(ref connectCount);
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
@@ -90,13 +92,24 @@ public class RpcWebSocketClientConnectErrorTest(ITestOutputHelper @out) : TestBa
 
     // Nested types
 
+    private sealed class ConnectCounters
+    {
+        public int StartedCount;
+        public int FailedCount;
+
+        public int Started => Volatile.Read(ref StartedCount);
+        public int Failed => Volatile.Read(ref FailedCount);
+    }
+
     // Ignores cancellation the way a DNS lookup or a TCP connect to an unreachable host does
-    private sealed class LateFailingWebSocketOwner(IServiceProvider services, Exception connectError)
+    private sealed class LateFailingWebSocketOwner(
+        IServiceProvider services, Exception connectError, ConnectCounters counters)
         : WebSocketOwner("test", new ClientWebSocket(), services)
     {
         public override async Task ConnectAsync(Uri uri, CancellationToken cancellationToken = default)
         {
             await Task.Delay(ConnectDuration, CancellationToken.None).ConfigureAwait(false);
+            Interlocked.Increment(ref counters.FailedCount);
             throw connectError;
         }
     }

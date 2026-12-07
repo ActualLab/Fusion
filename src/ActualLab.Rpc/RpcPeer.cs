@@ -340,20 +340,22 @@ public abstract class RpcPeer : WorkerBase, IHasId<Guid>
                     var handshakeToken = handshakeCts.Token;
                     RpcHandshake handshake;
                     RpcHandshake ownHandshake;
+                    Task<(RpcHandshake, RpcHandshake)>? handshakeTask = null;
                     try {
                         DebugLog?.LogDebug("'{Route}': Sending handshake", Route);
-                        (handshake, ownHandshake) = await Task.Run(
-                                async () => {
-                                    var ownHandshake1 = CreateHandshake(++handshakeIndex);
-                                    Hub.SystemCallSender.Handshake(this, transport, ownHandshake1);
-                                    var hasMore = await reader.MoveNextAsync().ConfigureAwait(false);
-                                    if (!hasMore)
-                                        throw new ChannelClosedException(); // Mimicking channel behavior here
+                        handshakeTask = Task.Run(
+                            async () => {
+                                var ownHandshake1 = CreateHandshake(++handshakeIndex);
+                                Hub.SystemCallSender.Handshake(this, transport, ownHandshake1);
+                                var hasMore = await reader.MoveNextAsync().ConfigureAwait(false);
+                                if (!hasMore)
+                                    throw new ChannelClosedException(); // Mimicking channel behavior here
 
-                                    var message = reader.Current;
-                                    var remoteHandshake = ProcessHandshake(message, handshakeToken);
-                                    return (remoteHandshake, ownHandshake1);
-                                }, handshakeToken)
+                                var message = reader.Current;
+                                var remoteHandshake = ProcessHandshake(message, handshakeToken);
+                                return (remoteHandshake, ownHandshake1);
+                            }, handshakeToken);
+                        (handshake, ownHandshake) = await handshakeTask
                             .WaitAsync(handshakeToken)
                             .ConfigureAwait(false);
                         if (handshake.ProtocolVersion is < RpcHandshake.MinimumProtocolVersion
@@ -368,6 +370,9 @@ public abstract class RpcPeer : WorkerBase, IHasId<Guid>
                             RpcHandshake.ValidateApiVersionSet(handshake.RemoteApiVersionSet);
                     }
                     catch (Exception e) {
+                        // A handshake abandoned on timeout may still fail later (e.g. the reader gets closed),
+                        // and nothing else awaits it, so its error would surface as unobserved
+                        _ = handshakeTask?.SuppressExceptions();
                         Log.LogWarning(e, "'{Route}': Failed to send handshake", Route);
                         isHandshakeError = true;
                         readerTokenSource.CancelAndDisposeSilently();
