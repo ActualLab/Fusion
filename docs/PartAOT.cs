@@ -58,8 +58,8 @@ public static class RuntimeCodegenModes
         #endregion
 
         #region PartAOT_OnCreateDelegate
-        // Reports every delegate ActualLab builds at runtime, i.e. every place
-        // where a precompiled alternative would have avoided codegen
+        // Reports every constructor delegate and property or field accessor delegate
+        // ActualLab builds at runtime; ArgumentList invokers aren't reported
         RuntimeCodegen.OnCreateDelegate = (member, types)
             => Console.WriteLine($"Codegen: {member.DeclaringType}.{member.Name}");
         #endregion
@@ -275,8 +275,8 @@ public static class ArgumentListSupport
         #region PartAOT_ArgumentListSupport
         // These types are auto-generated and need preservation
         var l0 = ArgumentList.New();                    // ArgumentList0
-        var l2 = ArgumentList.New(1, "s");              // ArgumentList2<int, string>
-        var l10 = ArgumentList.New(0, 1, 2, 3, 4, 5, 6, 7, 8, 9);  // ArgumentList10<...>
+        var l2 = ArgumentList.New(1, "s");              // ArgumentListS2 or ArgumentListG2<int, string>
+        var l10 = ArgumentList.New(0, 1, 2, 3, 4, 5, 6, 7, 8, 9);  // ArgumentListS10 or ArgumentListG10<...>
         #endregion
     }
 }

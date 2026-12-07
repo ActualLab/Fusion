@@ -54,30 +54,33 @@ RuntimeCodegen.Mode = RuntimeCodegenMode.InterpretedExpressions;
 
 ### Invokers on client OSes
 
-On client OSes (WebAssembly, Android and iOS), Fusion prefers static invokers even in the
-`DynamicMethods` mode. A static invoker is precompiled generic code (`StaticFuncInvokerFactory<...>`,
+On client OSes (WebAssembly, Android and iOS; Mac Catalyst counts as iOS), Fusion prefers static
+invokers even in the `DynamicMethods` mode. A static invoker is precompiled generic code (`StaticFuncInvokerFactory<...>`,
 `StaticActionInvokerFactory<...>`) that calls a method through a typed delegate. It's a bit slower than
 an emitted one, but it needs no JIT, which matters for startup time. Fusion falls back to a
 `DynamicMethod` or an expression tree only for methods a static invoker can't call: static methods,
-methods of value types, and methods with by-ref or by-ref-like parameters. The same is true in the
-`InterpretedExpressions` mode on any OS.
+methods of value types, methods with by-ref or by-ref-like parameters, and, on Native AOT, methods
+whose invoker instantiation wasn't compiled (a proxy's `KeepCode()` roots the ones it needs). The
+same is true in the other two modes on any OS.
 
-On servers, `ArgumentList.PreferDynamicInvokers` is `true`, so they get the faster emitted invokers.
-You can set it to `false` to get static invokers there too; the change affects only the invokers
-created after it. Similarly, the generic `ArgumentListG*<...>` types are used only in the
-`DynamicMethods` mode on servers (`ArgumentList.UseGenerics`); for Native AOT apps, turn them off
-completely with the [`ArgumentList.AllowGenerics` switch](#feature-switches).
+On every other OS, i.e. on servers and in Windows, macOS and Linux desktop apps,
+`ArgumentList.PreferDynamicInvokers` is `true` in the `DynamicMethods` mode, so they get the faster
+emitted invokers. You can set it to `false` to get static invokers there too; the change affects
+only the invokers created after it. Similarly, the generic `ArgumentListG*<...>` types are used only
+in the `DynamicMethods` mode on these OSes (`ArgumentList.UseGenerics`); for Native AOT apps, turn
+them off completely with the [`ArgumentList.AllowGenerics` switch](#feature-switches).
 
 ### Finding the remaining codegen
 
-`RuntimeCodegen.OnCreateDelegate` is called every time ActualLab builds a delegate at runtime, i.e.
-at every place where precompiled code would have avoided the codegen. Use it to see what's left on
-the startup path:
+`RuntimeCodegen.OnCreateDelegate` is called every time ActualLab builds a constructor delegate or a
+property or field accessor delegate at runtime (`ActivatorExt`, `MemberInfoExt`), i.e. at every
+place where a precompiled or registered delegate would have avoided the codegen. It doesn't report
+`ArgumentList` invokers. Use it to see what's left on the startup path:
 
 <!-- snippet: PartAOT_OnCreateDelegate -->
 ```cs
-// Reports every delegate ActualLab builds at runtime, i.e. every place
-// where a precompiled alternative would have avoided codegen
+// Reports every constructor delegate and property or field accessor delegate
+// ActualLab builds at runtime; ArgumentList invokers aren't reported
 RuntimeCodegen.OnCreateDelegate = (member, types)
     => Console.WriteLine($"Codegen: {member.DeclaringType}.{member.Name}");
 ```
@@ -88,8 +91,8 @@ RuntimeCodegen.OnCreateDelegate = (member, types)
 
 ### Base CodeKeeper Class
 
-`CodeKeeper` is a static utility that prevents trimming of required code. It uses the dual-mechanism
-approach: `[DynamicallyAccessedMembers(All)]` preserves metadata, while `typeof(T).GetMembers()` in
+`CodeKeeper` is a static utility that prevents trimming of required code. It uses two
+mechanisms: `[DynamicallyAccessedMembers(All)]` preserves metadata, while `typeof(T).GetMembers()` in
 a dead branch forces ILC to generate native code (critical for struct generics).
 
 <!-- snippet: PartAOT_CodeKeeperBase -->
@@ -300,7 +303,7 @@ The `ActualLab.Generators` proxy source generator emits a static `KeepCode()` me
 proxy. It calls `ProxyCodeKeeper.KeepProxy<TBase, TProxy>()`, `ProxyCodeKeeper.KeepAsyncMethod<TResult, T0, ...>()`,
 etc., which makes ILC trace through the entire extension chain and preserve all required types.
 Each assembly also gets a single `ActualLabProxyRoots` module initializer that calls `KeepCode()` of every
-non-generic proxy inside one `if (CodeKeeper.AlwaysFalse) { ... }` block:
+non-generic proxy behind a single `CodeKeeper.AlwaysFalse` check:
 
 ```cs
 internal static class ActualLabProxyRoots
@@ -349,7 +352,7 @@ inspecting its types; such an assembly gets no generated proxies.
 ### Serialization Roots
 
 Serializers create the formatter of a closed generic type like `Option<int>`, `List<Moment>` or
-`PageRef<long>` with `MakeGenericType`. NativeAOT can do that only for instantiations it compiled,
+`PageRef<long>` with `MakeGenericType`. Native AOT can do that only for instantiations it compiled,
 and it compiles none of them for value-type arguments on its own. So `ActualLab.Generators` can
 also emit, once per assembly, the code that covers every closed generic type the assembly uses:
 
@@ -366,7 +369,7 @@ For each `RpcStream<T>` among these, `T[]` is covered too: the stream sends its 
 For MessagePack, it's `ActualLabMessagePackFormatterFactory`: a formatter factory that creates the
 formatters of these types with plain constructor calls, registered in MessagePack's
 `SourceGeneratedFormatterFactory` from a `[ModuleInitializer]` (MessagePack v4 itself refuses to
-close a generic formatter under NativeAOT). It covers ActualLab's generic types (`Option<T>`,
+close a generic formatter under Native AOT). It covers ActualLab's generic types (`Option<T>`,
 `ApiArray<T>`, `PropertyBag<TSchema>`, ...) and MessagePack's own array, `List<T>`,
 `Dictionary<TKey, TValue>` and `Nullable<T>`. For an assembly whose contracts use
 `ApiArray<UserDto>` and `Option<long>`, it looks like this:
@@ -424,7 +427,7 @@ keeps its formatter's wire layout in every process:
 - under the JIT, a use no roots registered is served by closing the formatter with `MakeGenericType`;
 - where that fails, it throws `MessagePackSerializationException` rather than letting another
   formatter write a different layout. `PrecompiledMessagePackFormatterFactory.AotInstance` never
-  closes formatters at run time: build a chain on it in a test to see what NativeAOT will lack.
+  closes formatters at run time: build a chain on it in a test to see what Native AOT will lack.
 
 An app that serves ActualLab's generic types from a factory of its own, e.g. by closing their
 formatters with `MakeGenericType`, can put MessagePack's `SourceGeneratedFormatterFactory.AotInstance`
@@ -462,7 +465,7 @@ need, since the generator doesn't cover them.
 
 ### System.Text.Json
 
-Apps that disable reflection-based System.Text.Json, which NativeAOT and trimmed apps do by default,
+Apps that disable reflection-based System.Text.Json, which Native AOT and trimmed apps do by default,
 need source-generated metadata for every type the `json5` RPC formats, and `SystemJsonSerializer`
 in general, serialize. On .NET 8+, `SystemJsonSerializer.TypeInfoResolver` collects it: ActualLab's
 libraries add their contexts there, which cover primitives and their own types, and an app adds its
@@ -551,12 +554,16 @@ app never uses to reduce the published binary size.
 | `MessagePackByteSerializer.IsEnabled` | `true` | `CodeKeeper.KeepSerializable<T>()` stops preserving MessagePack serialization code |
 
 **For Native AOT apps, it's highly recommended to set `ArgumentList.AllowGenerics` to `false`.**
-The generic `ArgumentListG*<...>` types are used only in the `DynamicMethods` mode on servers (see
+The generic `ArgumentListG*<...>` types are used only in the `DynamicMethods` mode (see
 [Invokers on client OSes](#invokers-on-client-oses)), so a Native AOT app never creates them. But
 ILC can't know that at build time, so without the switch it compiles every `ArgumentListG*<...>`
 instantiation the app's service methods may need, along with the code that creates and reads them.
-With the switch off and `Trim="true"`, all of that is removed: that's what reduces the amount of
-code in the binary, and it leaves fewer generic instantiations to root.
+With the switch off and `Trim="true"`, ILC removes the code that creates them (`ArgumentList.New`)
+and the branch of every static invoker that reads them. A generated proxy still has an
+`args is ArgumentListG*<...>` check per method, which the switch doesn't remove. But nothing
+allocates these types anymore, so ILC compiles none of their virtual methods (`Get<T>`, `Set<T>`,
+`Read`, `Write`, `GetInvoker`, ...), and that is nearly all of their code. That's what reduces the
+amount of code in the binary, and it leaves fewer generic instantiations to root.
 
 The serializer switch matters for RPC: `KeepSerializable<T>()` preserves MessagePack serialization
 code for every registered type, since the default RPC formats (`msgpack*`) use it. If your app uses
@@ -576,7 +583,8 @@ To disable a switch, add a trimmed `RuntimeHostConfigurationOption` to your `.cs
 ```
 
 `Trim="true"` makes the value a compile-time constant for the trimmer, so the disabled branches are
-removed from the output. You can also flip a switch at runtime (without the trimming benefit) via
+removed from the output. This requires .NET 9+: the switches are declared with
+`[FeatureSwitchDefinition]`, which older trimmers ignore. You can also flip a switch at runtime (without the trimming benefit) via
 `AppContext.SetSwitch(...)` before any ActualLab code runs.
 
 
@@ -588,8 +596,8 @@ removed from the output. You can also flip a switch at runtime (without the trim
 ```cs
 // These types are auto-generated and need preservation
 var l0 = ArgumentList.New();                    // ArgumentList0
-var l2 = ArgumentList.New(1, "s");              // ArgumentList2<int, string>
-var l10 = ArgumentList.New(0, 1, 2, 3, 4, 5, 6, 7, 8, 9);  // ArgumentList10<...>
+var l2 = ArgumentList.New(1, "s");              // ArgumentListS2 or ArgumentListG2<int, string>
+var l10 = ArgumentList.New(0, 1, 2, 3, 4, 5, 6, 7, 8, 9);  // ArgumentListS10 or ArgumentListG10<...>
 ```
 <!-- endSnippet -->
 
@@ -598,7 +606,7 @@ The `ArgumentListCodeKeeper` (invoked through `ProxyCodeKeeper`) preserves these
 ```cs
 public void KeepArgumentListArgument<T>()
 {
-    // Keeps ArgumentListN types that include T as a type argument
+    // Keeps Get<T> and Set<T> of every ArgumentListS* type
 }
 ```
 
@@ -640,7 +648,7 @@ public void KeepArgumentListArgument<T>()
 
 ## Related Topics
 
-- [NativeAotQuirks](https://github.com/ActualLab/NativeAotQuirks) - Test project documenting NativeAOT
+- [NativeAotQuirks](https://github.com/ActualLab/NativeAotQuirks) - Test project documenting Native AOT
   code generation, trimming, and type retention quirks. The `CodeKeeper` approach is based on findings
   from this project.
 - [Serialization](./PartS.md) - Type annotations for serialization

@@ -61,7 +61,7 @@ the factor after the Native AOT number shows how many times better (↑) or wors
 |---|---|---|
 | Android emulator | <span style="white-space: nowrap;">1286 ms <span style="background: rgb(34,197,94); color: #fff; padding: 2px 6px; border-radius: 3px;">=1.0</span></span> | <span style="white-space: nowrap;">1404 ms <span style="background: rgb(50,187,92); color: #fff; padding: 2px 6px; border-radius: 3px;">↓1.09×</span></span> |
 | Galaxy S26 Ultra | <span style="white-space: nowrap;">651 ms <span style="background: rgb(34,197,94); color: #fff; padding: 2px 6px; border-radius: 3px;">=1.0</span></span> | <span style="white-space: nowrap;">626 ms <span style="background: rgb(34,197,94); color: #fff; padding: 2px 6px; border-radius: 3px;">↑1.04×</span></span> |
-| iPhone 13 Pro | <span style="white-space: nowrap;">765 ms <span style="background: rgb(34,197,94); color: #fff; padding: 2px 6px; border-radius: 3px;">=1.0</span></span> | <span style="white-space: nowrap;">857 ms <span style="background: rgb(55,184,91); color: #fff; padding: 2px 6px; border-radius: 3px;">↓1.1×</span></span> |
+| iPhone 13 Pro | <span style="white-space: nowrap;">765 ms <span style="background: rgb(34,197,94); color: #fff; padding: 2px 6px; border-radius: 3px;">=1.0</span></span> | <span style="white-space: nowrap;">857 ms <span style="background: rgb(55,184,91); color: #fff; padding: 2px 6px; border-radius: 3px;">↓1.12×</span></span> |
 
 These are cold starts. The emulator difference is within the noise. We didn't measure Native AOT
 startup on Windows and macOS. Newer numbers, measured after more startup work, are right below.
@@ -92,7 +92,7 @@ method the startup profile misses runs in the interpreter (see [iOS](#ios-full-r
 | Android, main native image (x64) | <span style="white-space: nowrap;">**24.2 MB** <span style="background: rgb(34,197,94); color: #fff; padding: 2px 6px; border-radius: 3px;">=1.0</span></span> | <span style="white-space: nowrap;">248.9 MB <span style="background: rgb(136,39,39); color: #fff; padding: 2px 6px; border-radius: 3px;">↓10×</span></span> |
 | iOS, app bundle | <span style="white-space: nowrap;">**365 MB** <span style="background: rgb(34,197,94); color: #fff; padding: 2px 6px; border-radius: 3px;">=1.0</span></span> | <span style="white-space: nowrap;">542 MB <span style="background: rgb(108,151,85); color: #fff; padding: 2px 6px; border-radius: 3px;">↓1.5×</span></span> |
 | iOS, main native image | <span style="white-space: nowrap;">**136 MB** <span style="background: rgb(34,197,94); color: #fff; padding: 2px 6px; border-radius: 3px;">=1.0</span></span> | <span style="white-space: nowrap;">266 MB <span style="background: rgb(159,118,78); color: #fff; padding: 2px 6px; border-radius: 3px;">↓2.0×</span></span> |
-| Windows, main native image | <span style="white-space: nowrap;">**15.5 MB** <span style="background: rgb(34,197,94); color: #fff; padding: 2px 6px; border-radius: 3px;">=1.0</span></span> | <span style="white-space: nowrap;">244 MiB <span style="background: rgb(104,30,30); color: #fff; padding: 2px 6px; border-radius: 3px;">↓16×</span></span> |
+| Windows, main native image | <span style="white-space: nowrap;">**15.5 MB** <span style="background: rgb(34,197,94); color: #fff; padding: 2px 6px; border-radius: 3px;">=1.0</span></span> | <span style="white-space: nowrap;">256 MB <span style="background: rgb(104,30,30); color: #fff; padding: 2px 6px; border-radius: 3px;">↓17×</span></span> |
 
 The main native image is the composite R2R image for CoreCLR and the executable for Native AOT. The
 CoreCLR app also ships IL assemblies next to it, so the APK and the bundle are the fair comparison;
@@ -105,7 +105,7 @@ Full R2R typically makes the app package 1.3–2.3× larger than partial R2R, an
 
 | Size | Partial R2R | Full R2R |
 |---|---|---|
-| Android, APK | <span style="white-space: nowrap;">**56.0 MB** <span style="background: rgb(34,197,94); color: #fff; padding: 2px 6px; border-radius: 3px;">=1.0</span></span> | <span style="white-space: nowrap;">82.9 MB <span style="background: rgb(107,151,85); color: #fff; padding: 2px 6px; border-radius: 3px;">↓1.5×</span></span> |
+| Android, APK | <span style="white-space: nowrap;">**54.7 MB** <span style="background: rgb(34,197,94); color: #fff; padding: 2px 6px; border-radius: 3px;">=1.0</span></span> | <span style="white-space: nowrap;">82.9 MB <span style="background: rgb(107,151,85); color: #fff; padding: 2px 6px; border-radius: 3px;">↓1.5×</span></span> |
 | iOS, app bundle | <span style="white-space: nowrap;">**276 MB** <span style="background: rgb(34,197,94); color: #fff; padding: 2px 6px; border-radius: 3px;">=1.0</span></span> | <span style="white-space: nowrap;">365 MB <span style="background: rgb(86,164,87); color: #fff; padding: 2px 6px; border-radius: 3px;">↓1.3×</span></span> |
 | macOS, zipped app | <span style="white-space: nowrap;">**72.7 MB** <span style="background: rgb(34,197,94); color: #fff; padding: 2px 6px; border-radius: 3px;">=1.0</span></span> | <span style="white-space: nowrap;">164.6 MB <span style="background: rgb(186,101,75); color: #fff; padding: 2px 6px; border-radius: 3px;">↓2.3×</span></span> |
 | Windows, main native image | <span style="white-space: nowrap;">**15.5 MB** <span style="background: rgb(34,197,94); color: #fff; padding: 2px 6px; border-radius: 3px;">=1.0</span></span> | <span style="white-space: nowrap;">234 MB <span style="background: rgb(104,30,30); color: #fff; padding: 2px 6px; border-radius: 3px;">↓15×</span></span> |
@@ -115,7 +115,7 @@ Full R2R typically makes the app package 1.3–2.3× larger than partial R2R, an
 | Build | CoreCLR + partial R2R | Native AOT |
 |---|---|---|
 | Android arm64, build time | <span style="white-space: nowrap;">**2.3 min** <span style="background: rgb(34,197,94); color: #fff; padding: 2px 6px; border-radius: 3px;">=1.0</span></span> | <span style="white-space: nowrap;">9.6 min <span style="background: rgb(211,60,60); color: #fff; padding: 2px 6px; border-radius: 3px;">↓4.2×</span></span> |
-| Android arm64, compiler's peak memory | <span style="white-space: nowrap;">**1.6 GB** <span style="background: rgb(34,197,94); color: #fff; padding: 2px 6px; border-radius: 3px;">=1.0</span></span> | <span style="white-space: nowrap;">23.5 GB <span style="background: rgb(108,31,31); color: #fff; padding: 2px 6px; border-radius: 3px;">↓14×</span></span> |
+| Android arm64, compiler's peak memory | <span style="white-space: nowrap;">**1.6 GB** <span style="background: rgb(34,197,94); color: #fff; padding: 2px 6px; border-radius: 3px;">=1.0</span></span> | <span style="white-space: nowrap;">23.5 GB <span style="background: rgb(108,31,31); color: #fff; padding: 2px 6px; border-radius: 3px;">↓14.7×</span></span> |
 | Windows, publish time | <span style="white-space: nowrap;">**~1 min** <span style="background: rgb(34,197,94); color: #fff; padding: 2px 6px; border-radius: 3px;">=1.0</span></span> | <span style="white-space: nowrap;">8–9 min <span style="background: rgb(152,43,43); color: #fff; padding: 2px 6px; border-radius: 3px;">↓8.5×</span></span> |
 
 The compiler is crossgen2 for CoreCLR and ILC for Native AOT. The Android builds ran on a Ryzen 9
@@ -133,8 +133,9 @@ cost of a gap:
   JIT-compiled on first use, and R2R can't precompile it, because it doesn't exist at build time. The
   app starts slower, but works.
 - **On Native AOT, a gap is a runtime error.** Native AOT can't generate code at all, so a
-  `DynamicMethod` or `Reflection.Emit` throws, and so does `MakeGenericType` for a closed generic type
-  it didn't compile. Every closed generic type the app may need has to be rooted statically.
+  `DynamicMethod` or `Reflection.Emit` throws, and so does `MakeGenericType` for a generic
+  instantiation over value types that it didn't compile. Every such instantiation the app may need
+  has to be rooted statically.
 
 So CoreCLR needs this work only for the code that runs at startup and on hot paths, and Native AOT
 needs it everywhere, along with the roots described in [Static roots](#static-roots).
@@ -222,7 +223,7 @@ separate series of runs, so the times differ a bit from the [Startup](#startup) 
 | Patched | yes | ~480 | <span style="white-space: nowrap;">0.54 s <span style="background: rgb(34,197,94); color: #fff; padding: 2px 6px; border-radius: 3px;">↑1.02×</span></span> |
 | Patched | no | ~1,050 | <span style="white-space: nowrap;">0.57 s <span style="background: rgb(41,192,93); color: #fff; padding: 2px 6px; border-radius: 3px;">↓1.04×</span></span> |
 
-So even on a flagship phone, startup nearly triples without the R2R code. A phone that
+So even on a flagship phone, startup takes 2.2–2.6× longer without the R2R code. A phone that
 actually lacks LSE has slow cores, and it's much worse there: one report in the issue shows a 21–23 s
 cold start on a Snapdragon 665 phone, against 2.1–2.5 s on a Pixel 8 Pro.
 
@@ -298,7 +299,7 @@ AOT-compatible: it creates components and sets their parameters by reflection, a
 serializes arguments with System.Text.Json's reflection-based path. So the app has to find every
 converter that JS interop needs, and everything else Blazor uses at runtime, and make sure Native AOT
 compiles it. Each gap shows up as a runtime failure, and finding them one at a time by hand is slow.
-Today, Claude or ChatGPT can hunt them down systematically, and most of the work behind
+Today, Claude or ChatGPT can find them systematically, and most of the work behind
 `App.AotHelper` was done this way: it covers far more cases than the ones below.
 
 Here are some of the missing roots the Native AOT build hit on the way to showing the chat list. We
@@ -334,8 +335,9 @@ specific to it:
    `JavaCast` at the call site.
 3. Android's Native AOT build runs ILC without ILLink, so the app's main assembly isn't rooted
    automatically, and we root it with `RootMode=All`. The same explicit root breaks the regular ILLink
-   build with IL1032 ([dotnet/android#10758](https://github.com/dotnet/android/issues/10758)), so it's
-   set for Native AOT only.
+   build with IL1032, because the Android SDK rewrites root assemblies in its `_FixRootAssembly`
+   target (see [dotnet/android#10758](https://github.com/dotnet/android/issues/10758)), so it's set
+   for Native AOT only.
 4. Until recently, ILC failed on the android-arm64 runtime pack with "Failed to load type
    ``System.ArraySegment`1`` from System.Runtime", a type-forwarding gap
    ([dotnet/sdk#54013](https://github.com/dotnet/sdk/issues/54013)). It compiles now.
@@ -377,8 +379,8 @@ We don't ship the Windows Native AOT build, and it took a while to make it work:
 ## Why I expected this all along
 
 For me, Native AOT has always been an odd choice for a mobile app of any real size, and I've said so
-before. Native AOT is the successor of .NET Native, the AOT toolchain for UWP apps: the
-same ILC compiler, which reached .NET Core through the [CoreRT](https://github.com/dotnet/corert)
+before. Native AOT descends from .NET Native, the AOT toolchain for UWP apps: its ILC
+compiler came to .NET Core through the [CoreRT](https://github.com/dotnet/corert)
 project and shipped as Native AOT in .NET 7. In 2024, I asked the .NET team about it in
 [dotnet/runtime#101466](https://github.com/dotnet/runtime/issues/101466): I didn't see "a single
 reason to prefer full AOT (think .NET Native) vs profile-guided AOT for nearly any non-toy mobile app
@@ -400,16 +402,17 @@ Here's why full AOT doesn't fit a mobile app:
 - **JIT-compiling a few hundred methods is cheap.** On the Galaxy S26 Ultra, a startup that
   JIT-compiled about 1,000 methods took 512 ms, and one that JIT-compiled 57 took 506 ms: the
   difference is within noise. Meanwhile, the partial composite R2R image Voxt ships on Android
-  has 35.8K methods (18.6 MB), and a full one has 362.6K (111.4 MB). The Native AOT build compiles
-  ~720K methods, 98 MB of machine code. So full AOT means precompiling hundreds of thousands of methods to avoid JIT-compiling a few
-  hundred, and then downloading, storing and loading all of that code on every phone.
+  (arm64) has ~65K methods (28.6 MB), and the last full one we built had 362.6K (111.4 MB). The
+  Native AOT build compiles ~720K methods, 98 MB of machine code. So full AOT means precompiling
+  hundreds of thousands of methods to avoid JIT-compiling a few hundred, and then downloading,
+  storing and loading all of that code on every phone.
 
 Generics make full AOT harder in .NET than in Java. Java erases generic type arguments, so one
 compiled method serves every instantiation. .NET keeps them: reference types share code, but every
 instantiation over a value type is separate native code. A full AOT compiler has to find every such
 instantiation statically, and it can't see the ones an app creates at runtime with `MakeGenericType`.
 
-That isn't a Fusion problem: every fast serializer on .NET works this way. MessagePack, MemoryPack
+That isn't a Fusion problem: most fast serializers on .NET work this way. MessagePack, MemoryPack
 and System.Text.Json all build typed formatters or converters for the types they meet with
 `MakeGenericType`, because typed code over value types is what makes them fast. Fusion's RPC uses
 the same technique for argument lists and method invokers. Under Native AOT, each of these
@@ -417,9 +420,9 @@ instantiations has to be rooted ahead of time, and that's what our [static roots
 You can avoid all of this by using slower code, e.g. Newtonsoft.Json over a plain HTTP stack, but then
 startup is slow for a different reason: not because of the JIT, but because the code itself is slow.
 
-On .NET 11, the numbers are in. With a good startup profile, CoreCLR + R2R starts as fast as
+On .NET 11, the measurements confirm this. With a good startup profile, CoreCLR + R2R starts as fast as
 Native AOT, and faster after [more startup work](./261206-coreclr-readytorun-startup-blazor-hybrid-maui.md), while the app is 2.5×
-smaller and builds 4× faster. The expectations are met.
+smaller and builds 4× faster.
 
 ## Conclusions
 

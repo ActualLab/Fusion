@@ -1,5 +1,5 @@
 ---
-description: Fusion 16.2 moves to MessagePack for C# v4, and the RPC benchmarks now pin the server to the V-Cache CCD. ActualLab.Rpc does 10.2M calls/s and 143M stream items/s on one machine, 6.1M calls/s on a 4-core server in Docker, and MessagePack v4 alone adds up to 17% on calls with structured messages.
+description: Fusion 16.2 moves to MessagePack for C# v4, and the RPC benchmarks now pin the server to the V-Cache CCD. ActualLab.Rpc does 10.2M calls/s and 143M stream items/s on one machine, 6.1M calls/s on a 4-core server in Docker, and MessagePack v4 alone adds up to 18% on calls with structured messages.
 ---
 
 # MessagePack v4 in Fusion 16.2: RPC Benchmark Update
@@ -90,12 +90,12 @@ Fusion 16.2.1 (MessagePack v4) in the same setup, alternating the two versions:
 | Calls/s | Sum | GetUser | SayHello |
 |---|---|---|---|
 | Fusion 16.1.30 (MessagePack v3) | <span style="white-space: nowrap;">6.09M <span style="background: rgb(34,197,94); color: #fff; padding: 2px 6px; border-radius: 3px;">=1.0</span></span> | <span style="white-space: nowrap;">4.96M <span style="background: rgb(34,197,94); color: #fff; padding: 2px 6px; border-radius: 3px;">=1.0</span></span> | <span style="white-space: nowrap;">3.19M <span style="background: rgb(34,197,94); color: #fff; padding: 2px 6px; border-radius: 3px;">=1.0</span></span> |
-| Fusion 16.2.1 (MessagePack v4) | <span style="white-space: nowrap;">6.12M <span style="background: rgb(34,197,94); color: #fff; padding: 2px 6px; border-radius: 3px;">↑1.00×</span></span> | <span style="white-space: nowrap;">5.16M <span style="background: rgb(34,197,94); color: #fff; padding: 2px 6px; border-radius: 3px;">↑1.04×</span></span> | <span style="white-space: nowrap;">**3.72M** <span style="background: rgb(34,197,94); color: #fff; padding: 2px 6px; border-radius: 3px;">↑1.17×</span></span> |
+| Fusion 16.2.1 (MessagePack v4) | <span style="white-space: nowrap;">6.12M <span style="background: rgb(34,197,94); color: #fff; padding: 2px 6px; border-radius: 3px;">↑1.00×</span></span> | <span style="white-space: nowrap;">5.16M <span style="background: rgb(34,197,94); color: #fff; padding: 2px 6px; border-radius: 3px;">↑1.04×</span></span> | <span style="white-space: nowrap;">**3.75M** <span style="background: rgb(34,197,94); color: #fff; padding: 2px 6px; border-radius: 3px;">↑1.18×</span></span> |
 
 **The gain grows with the structure of the messages.** `Sum` sends two integers and gets one back, so its
 cost is almost all transport. `GetUser` returns a `User` with five fields. `SayHello` sends and
 returns an object with nested objects and strings, identical to the one in grpc_bench's `complex_proto`
-test, and gains 17%.
+test, and gains 18%.
 Real application contracts are often richer than `SayHello`'s, so the gain there can be larger.
 
 The stream tests show no measurable difference: a stream item is a `long` and a `byte[]`, so there is
@@ -109,8 +109,8 @@ Docker on Windows runs containers in a WSL2 virtual machine, and `--cpuset-cpus`
 virtual CPUs, which Windows moves across the host's cores. Each virtual CPU runs on its own thread of
 the `vmmemWSL` process, though, and these threads can be pinned with an elevated `SetThreadAffinityMask`.
 To find which thread runs which virtual CPU, load one virtual CPU at a time with
-`docker run --cpuset-cpus <n>` and watch which thread's CPU time grows. On this machine, virtual CPU `n`
-ran on the thread with ID `36608 + 8n`; the IDs change when the VM restarts, and the pinning is lost.
+`docker run --cpuset-cpus <n>` and watch which thread's CPU time grows. The thread IDs change when the
+VM restarts, and the pinning is lost with them.
 
 ### Loopback Large MTU
 
@@ -133,9 +133,9 @@ processors). On this machine, CPUs 0-15 are the V-Cache CCD:
 
 ```powershell
 .\Set-LoopbackMode.ps1 enable   # elevated PowerShell
-start /affinity FFFF Samples.RpcBenchmark.exe server http://127.0.0.1:22444/
-Samples.RpcBenchmark.exe client -b calls -l rpc -w 12800 -cc 200 -n 3 http://127.0.0.1:22444/
-Samples.RpcBenchmark.exe client -b streams -l rpc -w 256 -cc 4 -n 3 http://127.0.0.1:22444/
+cmd /c start /affinity FFFF Samples.RpcBenchmark.exe server http://127.0.0.1:22444/
+.\Samples.RpcBenchmark.exe client -b calls -l rpc -w 12800 -cc 200 -n 3 http://127.0.0.1:22444/
+.\Samples.RpcBenchmark.exe client -b streams -l rpc -w 256 -cc 4 -n 3 http://127.0.0.1:22444/
 ```
 
 In Docker, after pinning the virtual CPU threads as described above:

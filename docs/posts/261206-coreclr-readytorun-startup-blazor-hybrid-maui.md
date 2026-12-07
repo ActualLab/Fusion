@@ -12,7 +12,8 @@ description: Everything we did to improve the mobile cold start of Voxt, a Blazo
 [Voxt](https://voxt.ai) is a .NET MAUI Blazor Hybrid app, so its first screen is rendered in a
 WebView. In [.NET 11: CoreCLR + ReadyToRun Beats Native AOT on Mobile](./261205-dotnet-11-coreclr-readytorun-vs-native-aot-mobile.md), we compared the two
 runtimes on it. This post describes everything we did to make it start fast on CoreCLR + R2R. Removing the JIT work
-from startup helps on both Android and iOS. The other changes were measured on Android, and most of
+from startup helps on Android; on iOS, where there's no JIT, the same changes cut the time spent in
+the interpreter. The other changes were measured on Android, and most of
 them apply only there: on iOS, the ones that also apply (script preloads and a smaller JavaScript
 bundle) made no measurable difference in the app's WKWebView.
 
@@ -215,7 +216,7 @@ public static IResult NewError(Type resultType, Exception error)
 ```
 
 The lambda inside `NewErrorFactory<T>` is ordinary code, so R2R precompiles it for the instantiations
-the startup profile lists. Fusion has 35 of these factories. Since Fusion 16.1.4, compute method
+the startup profile lists. Fusion has 36 of these factories. Since Fusion 16.1.4, compute method
 functions, RPC calls, MessagePack and MemoryPack serializers, `CommandContext` and `Completion` are
 created through them, so creating one is a delegate call rather than a generated constructor.
 
@@ -242,8 +243,9 @@ var invoker = ((StaticInvokerFactory)Activator.CreateInstance(factoryType)!)
     .Create(method.CreateDelegate(delegateType));
 ```
 
-Clients and Native AOT use these since Fusion 16.2.28. Servers keep `DynamicMethod`s, which are
-1.1–1.6× faster per call.
+Since Fusion 16.2.28, Native AOT apps and clients on WebAssembly, Android and iOS use these. Servers
+and desktop apps keep `DynamicMethod`s, which are 1.1–1.6× faster per call, unless you set
+`ArgumentList.PreferDynamicInvokers` to `false`.
 
 #### Reflection before delegates
 
@@ -271,7 +273,7 @@ Startup time didn't change measurably, and neither did its variance.
 ### Uncompressed assembly store
 
 .NET for Android packs the app's assemblies into an assembly store and compresses each one with zstd
-at level 22. At startup, the host decompresses every assembly in full. That includes the ~29 MB
+at level 22. At startup, the host decompresses every assembly in full. That includes the 28.6 MB
 composite R2R image, which CoreCLR then copies twice more. Storing the assemblies uncompressed saved
 42 ms. zstd at level 1 recovered only 16 of them.
 
@@ -361,8 +363,9 @@ it.
 - **Web assets stored uncompressed in the APK**: no difference, and the APK grows by 5.3 MB. Deflate
   is cheap to decompress, unlike zstd at level 22.
 - **Minifying `bundle.js`** (4.5 MB unminified vs 2.57 MB minified): no measurable difference.
-  V8 parses most functions lazily, so the cost follows the code that actually runs at startup, and
-  minification doesn't change that. With the amount of JavaScript we have, the gain is too small to
+  V8 fully parses and compiles a function only when it's first called, and only pre-parses the
+  rest, so most of the cost follows the code that actually runs at startup, and minification
+  doesn't change that. With the amount of JavaScript we have, the gain is too small to
   see, but minification is still worth doing in general.
 - **A V8 code cache for `bundle.js`.** Parsing the bundle takes ~52 ms and evaluating it ~50 ms, so a
   code cache looked promising. This is what we found:
