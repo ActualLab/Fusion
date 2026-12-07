@@ -11,6 +11,25 @@ It isn't included into the NuGet package version.
 To track updates in real time, see ["Fusion/🎉Releases" on Voxt.ai](https://voxt.ai/chat/s-1KCdcYy9z2-uJVPKZsbEo).
 
 
+## 16.2.45+ee2af59fc | npm: 16.2.45
+
+Release date: 2026-12-07
+
+An RPC fix for clients that go offline: they no longer report every failed reconnect attempt
+as an unhandled error. Thanks to Dmitrii Filippov for the fix.
+The npm packages are the same as 16.2.28 except for the version.
+
+### Fixed
+- An offline RPC client no longer raises `TaskScheduler.UnobservedTaskException` on every reconnect
+  attempt ([#210](https://github.com/ActualLab/Fusion/pull/210) by Dmitrii Filippov).
+  `RpcWebSocketClient.ConnectRemote` stops waiting for a connect once `RpcLimits.ConnectTimeout` fires,
+  but DNS lookups and TCP connects to an unreachable host ignore cancellation, so the abandoned connect
+  failed later with a `WebSocketException` that nothing observed. Crash reporters such as Sentry
+  recorded each one as an unhandled error: thousands a week from a few dozen offline users of one app.
+  The abandoned connect is now observed, and so are a handshake abandoned on `RpcLimits.HandshakeTimeout`
+  and a WebSocket close abandoned on `CloseTimeout`, which could fail the same way.
+
+
 ## 16.2.28+655509a6d | npm: 16.2.28
 
 Release date: 2026-12-05
