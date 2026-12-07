@@ -60,6 +60,8 @@ for (const rel of htmlFiles) {
 // Pages that moved: the old clean URL keeps working.
 pageRules.push("/Posts  /posts/  301");
 pageRules.push("/MigrationTo15  /Migration/To-v15  301");
+pageRules.push("/posts/261205-nativeaot-vs-r2r  /posts/261205-dotnet-11-coreclr-readytorun-vs-native-aot-mobile  301");
+pageRules.push("/posts/261206-coreclr-startup  /posts/261206-coreclr-readytorun-startup-blazor-hybrid-maui  301");
 pageRules.sort();
 
 // SPA fallbacks: a bare-deck -> trailing-slash 301 plus a splat rewrite that

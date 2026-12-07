@@ -1,8 +1,8 @@
 ---
-description: Everything we did to improve Voxt's mobile cold start on CoreCLR + ReadyToRun. First, removing JIT work from startup, which made CoreCLR as fast as NativeAOT. Then an uncompressed assembly store, no startup no-GC region, the system splash screen, script preloads and a smaller JavaScript bundle. Also why a client-side cache matters more than any of these, and what didn't help.
+description: Everything we did to improve the mobile cold start of Voxt, a Blazor Hybrid app on MAUI, on CoreCLR + ReadyToRun. First, removing JIT work from startup, which made CoreCLR as fast as Native AOT. Then an uncompressed assembly store, no startup no-GC region, the system splash screen, script preloads and a smaller JavaScript bundle. Also why a client-side cache matters more than any of these, and what didn't help.
 ---
 
-# Improving CoreCLR + R2R Startup on Mobile
+# Improving CoreCLR + R2R Startup of a Blazor Hybrid App on MAUI
 
 **Published:** 2026-12-06 by Alex Yakunin
 
@@ -10,16 +10,35 @@ description: Everything we did to improve Voxt's mobile cold start on CoreCLR + 
 > builds and measurements described here and wrote parts of this post.
 
 [Voxt](https://voxt.ai) is a .NET MAUI Blazor Hybrid app, so its first screen is rendered in a
-WebView. In [.NET 11: CoreCLR + ReadyToRun Absolutely Beats NativeAOT on Mobile](./261205-nativeaot-vs-r2r.md), we compared the two
+WebView. In [.NET 11: CoreCLR + ReadyToRun Beats Native AOT on Mobile](./261205-dotnet-11-coreclr-readytorun-vs-native-aot-mobile.md), we compared the two
 runtimes on it. This post describes everything we did to make it start fast on CoreCLR + R2R. Removing the JIT work
 from startup helps on both Android and iOS. The other changes were measured on Android, and most of
 them apply only there: on iOS, the ones that also apply (script preloads and a smaller JavaScript
 bundle) made no measurable difference in the app's WKWebView.
 
+Blazor Hybrid means the UI is HTML rendered by the platform's WebView: the Chromium-based Android
+System WebView on Android, and WKWebView on iOS. Blazor components run in .NET, in the app's
+process, and send DOM changes to the WebView, which renders them. So a cold start includes starting
+the WebView, loading the page and its scripts, and rendering the first frame, and the app can't
+change much of that.
+
+On Android, part of this work also lands on the app's main thread. JavaScript runs in WebView's
+separate renderer process, but WebView's browser side (its initialization, navigation, and the
+messages between JavaScript and .NET) runs on the app's main thread, the same thread that starts
+.NET and runs Blazor's dispatcher. On iOS, WKWebView loads the page, runs JavaScript and renders in
+separate WebKit processes, and the app's main thread only makes API calls and receives messages.
+
+On a Galaxy S26 Ultra, Chromium's own initialization takes 30–35 ms of the main thread, and it waits
+behind the activity launch, so the first WebView is created about 230 ms after the process starts.
+The renderer then spends ~100 ms parsing and evaluating our JavaScript bundle (measured when it was
+4.5 MB), and drawing the first WebView frame is the longest single block on the main thread during
+launch. We don't have an exact split, but by our estimate the WebView accounts for a third or more of
+the 480 ms it now takes to show the first screen.
+
 The short version:
 
 1. **First, remove the JIT work from startup.** Initially, CoreCLR + R2R was 15% slower than
-   NativeAOT, almost entirely because of the JIT. A startup profile, no code generated at runtime and
+   Native AOT, almost entirely because of the JIT. A startup profile, no code generated at runtime and
    no tier-1 rejit during startup closed that gap.
 2. **Past that point, the JIT doesn't matter.** Cutting the number of methods JIT-compiled at startup
    further, from ~290 to ~50, made no measurable difference.
@@ -27,7 +46,7 @@ The short version:
    no-GC region, which our app overflows, so it ends with a GC. This saved 84 ms.
 4. **The rest came from the Android and web side**: how the app holds the splash screen, and how its
    scripts are loaded. On a Galaxy S26 Ultra, the time to the first screen went from 650 to 480 ms,
-   and CoreCLR + R2R now starts 10% faster than NativeAOT.
+   and CoreCLR + R2R now starts 10% faster than Native AOT.
 5. **None of this would matter if the first screen waited for the network.** Voxt renders it from
    Fusion's client-side cache, before the server has answered a single call.
 
@@ -38,7 +57,8 @@ startup. All times are medians over cold starts of a Release build on a Galaxy S
 start to the first rendered screen, which is when the app removes the splash screen. The first four changes
 were measured one after another, each against the build before it. The bundle changes were measured
 later, against a baseline build run interleaved with them, so their rows aren't part of the same
-chain:
+chain. WebView preloading was done months earlier, so it's already in the 650 ms baseline, and we
+don't have a clean measurement of it; its row is an estimate:
 
 | Change | Saved |
 |---|---|
@@ -48,6 +68,7 @@ chain:
 | [The system splash screen holds the splash](#the-system-splash-screen-holds-the-splash) | 41 ms |
 | [maplibre-gl loaded on demand](#a-smaller-javascript-bundle) | 13 ms |
 | [Other large libraries loaded on demand](#a-smaller-javascript-bundle) | ~4 ms (estimated) |
+| [WebView preloading](#preloading-the-webview), done earlier | 10–30 ms (estimated) |
 
 | Galaxy S26 Ultra | Before | After |
 |---|---|---|
@@ -102,7 +123,7 @@ optimizations below change the startup time much less than the network does.
 
 ## Removing JIT work from startup
 
-Initially, CoreCLR + R2R was about 15% slower than NativeAOT on the Android emulator, and almost all
+Initially, CoreCLR + R2R was about 15% slower than Native AOT on the Android emulator, and almost all
 of that difference was JIT: a trace showed 3,846 methods JIT-compiled during startup. After the
 changes below, it compiled 433, and the difference was gone.
 
@@ -221,7 +242,7 @@ var invoker = ((StaticInvokerFactory)Activator.CreateInstance(factoryType)!)
     .Create(method.CreateDelegate(delegateType));
 ```
 
-Clients and NativeAOT use these since Fusion 16.2.28. Servers keep `DynamicMethod`s, which are
+Clients and Native AOT use these since Fusion 16.2.28. Servers keep `DynamicMethod`s, which are
 1.1–1.6× faster per call.
 
 #### Reflection before delegates
@@ -276,6 +297,23 @@ which took 30–45 ms on the main thread. Turning the region off saved 42 ms:
 The underscore means it's an internal property of the SDK, so check that it still exists after an SDK
 upgrade.
 
+### Preloading the WebView
+
+The first WebView an app constructs loads Chromium, the WebView implementation, and by default this
+happens on the main thread, right when MAUI creates the `BlazorWebView`. We start it much earlier
+on a background thread: at the end of `CreateMauiApp`, the app calls
+`WebSettings.GetDefaultUserAgent` on a pool thread, which loads Chromium, while the DI container is
+built in parallel. The page attaches the WebView only when both are ready, and until then the system
+splash screen stays up.
+
+Never wait for the preload on the main thread: Chromium posts part of its initialization back to the
+main thread, so blocking there deadlocks. Before this change, constructing the WebView cold on the
+main thread, plus waiting there for the container, caused ANRs on slow phones.
+
+On the Galaxy S26 Ultra, this moves 10–30 ms off the main thread. On slow phones, where loading
+Chromium takes longer and where the ANRs came from, the gain should be much larger, but we don't
+have a clean A/B there.
+
 ### Script preloads
 
 The WebView requested the startup scripts one after another: `websplash.js`, then `blazor.webview.js`,
@@ -314,12 +352,18 @@ it.
   the page cache and is copied in full anyway.
 - **A smaller startup profile.** A profile with 27,000 methods starts as fast as one with 64,000, even
   though it leaves ~1,000 methods to the JIT instead of ~60. It only makes the APK 2.5–3.4 MB smaller.
-- **Removing Sentry from startup**: no difference.
-- **Starting Chromium earlier.** The WebView provider already loads in the background, and its
-  main-thread initialization is queued behind the activity launch. There's at most ~10 ms to gain.
+- **Removing Sentry from startup**: no difference, because the app already initializes Sentry much
+  later in the process. If startup time matters to you, do the same: Sentry's initialization is
+  slow, and when we initialized it early, it added a lot to our startup time.
+- **Starting Chromium even earlier** than the [preload](#preloading-the-webview) does, e.g. with
+  `WebViewCompat.startUpWebView`. Chromium's main-thread initialization is queued behind the
+  activity launch anyway, so there's at most ~10 ms to gain.
 - **Web assets stored uncompressed in the APK**: no difference, and the APK grows by 5.3 MB. Deflate
   is cheap to decompress, unlike zstd at level 22.
-- **Minifying `bundle.js`**: no difference.
+- **Minifying `bundle.js`** (4.5 MB unminified vs 2.57 MB minified): no measurable difference.
+  V8 parses most functions lazily, so the cost follows the code that actually runs at startup, and
+  minification doesn't change that. With the amount of JavaScript we have, the gain is too small to
+  see, but minification is still worth doing in general.
 - **A V8 code cache for `bundle.js`.** Parsing the bundle takes ~52 ms and evaluating it ~50 ms, so a
   code cache looked promising. This is what we found:
   - **Through `ShouldInterceptRequest`, it's impossible.** Chromium builds an intercepted response
@@ -335,25 +379,25 @@ it.
     one, and a classic one served from loopback alike.
   - **WebKit (iOS, macOS)** has no persistent bytecode cache at all.
 
-## CoreCLR vs NativeAOT, after all of this
+## CoreCLR vs Native AOT, after all of this
 
 Some of these changes help only CoreCLR: the uncompressed assembly store and the refreshed startup
 profiles. The splash screen, the script preloads and the smaller bundle help both runtimes. Both builds
 below are from the same commit:
 
-| Galaxy S26 Ultra | CoreCLR + R2R | NativeAOT |
+| Galaxy S26 Ultra | CoreCLR + R2R | Native AOT |
 |---|---|---|
 | Time to first screen | <span style="white-space: nowrap;">**480 ms** <span style="background: rgb(34,197,94); color: #fff; padding: 2px 6px; border-radius: 3px;">=1.0</span></span> | <span style="white-space: nowrap;">534 ms <span style="background: rgb(54,184,91); color: #fff; padding: 2px 6px; border-radius: 3px;">↓1.1×</span></span> |
 | APK | <span style="white-space: nowrap;">**61.7 MB** <span style="background: rgb(34,197,94); color: #fff; padding: 2px 6px; border-radius: 3px;">=1.0</span></span> | <span style="white-space: nowrap;">133.4 MB <span style="background: rgb(178,106,76); color: #fff; padding: 2px 6px; border-radius: 3px;">↓2.2×</span></span> |
 
-The ranges don't overlap: CoreCLR starts in 456–502 ms, NativeAOT in 506–586 ms. The whole difference
-appears during .NET startup: the app is created at 316 ms on CoreCLR and at 384 ms on NativeAOT, 68 ms
-later. NativeAOT makes up 14 ms of that by the time the first screen is rendered.
+The ranges don't overlap: CoreCLR starts in 456–502 ms, Native AOT in 506–586 ms. The whole difference
+appears during .NET startup: the app is created at 316 ms on CoreCLR and at 384 ms on Native AOT, 68 ms
+later. Native AOT makes up 14 ms of that by the time the first screen is rendered.
 
 ## iOS
 
 On the iPhone, we still ship full composite R2R. For the reason, see
-[iOS: full R2R, not partial](./261205-nativeaot-vs-r2r.md#ios-full-r2r-not-partial). The script preloads
+[iOS: full R2R, not partial](./261205-dotnet-11-coreclr-readytorun-vs-native-aot-mobile.md#ios-full-r2r-not-partial). The script preloads
 and the smaller bundle made no measurable difference there: the app reaches its chat list in 760 ms at
 best and 780 ms typically, against 765–780 ms at best before these changes. The other changes in
 [What else helped](#what-else-helped) are specific to Android. The `.mibc` reader fix matters most for the iOS build: iOS has no
