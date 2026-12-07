@@ -6,36 +6,80 @@ infrastructure that prevents the trimmer from removing required code.
 
 ## Overview
 
-Fusion uses runtime code generation for:
-- Proxy classes (for compute services, RPC services, commanders)
-- Generic `ArgumentList` implementations
-- Method invocation infrastructure
+Fusion's proxies are generated at build time by the source generator, so they need no runtime code
+generation. What may still generate code at runtime is:
+- the invokers that call a method with the arguments stored in an `ArgumentList`;
+- the delegates that create objects or read and write their members, e.g. in serializers and
+  Blazor components.
 
-When publishing with AOT or trimming, the .NET linker may remove code that appears unused at compile time
-but is needed at runtime. The `CodeKeeper` infrastructure solves this by using dead-branch references
-that the trimmer can see but the runtime never executes.
+How this code is produced depends on the [RuntimeCodegen mode](#runtimecodegen-modes), and on
+Native AOT, any type this code uses has to be preserved. When publishing with AOT or trimming, the
+.NET linker may remove code that appears unused at compile time but is needed at runtime. The
+`CodeKeeper` infrastructure solves this by using dead-branch references that the trimmer can see
+but the runtime never executes.
 
 
 ## RuntimeCodegen Modes
 
-Fusion supports multiple code generation strategies:
+`RuntimeCodegen.Mode` decides how ActualLab builds the delegates it needs at runtime:
 
-| Mode | Description |
-|------|-------------|
-| `DynamicMethods` | Runtime IL generation (default for JIT) |
-| `InterpretedExpressions` | Expression tree interpretation (AOT-compatible) |
+| Mode | What ActualLab uses |
+|------|---------------------|
+| `DynamicMethods` | `DynamicMethod`s, i.e. IL emitted at runtime. The fastest option, but each one is JIT-compiled |
+| `InterpretedExpressions` | No dynamic code: precompiled code where it exists, reflection on .NET 8+, and interpreted expression trees as the last resort |
 | `CompiledExpressions` | Compiled expression trees |
 
-The mode is selected based on the runtime environment:
+By default, `Mode` is `RuntimeCodegen.NativeMode`: `DynamicMethods` if the runtime supports dynamic
+code, and `InterpretedExpressions` otherwise, e.g. on Native AOT:
 
 <!-- snippet: PartAOT_CheckMode -->
 ```cs
-// Check the current mode
+// DynamicMethods if the runtime supports dynamic code, otherwise InterpretedExpressions
+Console.WriteLine($"RuntimeCodegen.NativeMode: {RuntimeCodegen.NativeMode}");
+// The mode Fusion uses; it's NativeMode unless you change it
 Console.WriteLine($"RuntimeCodegen.Mode: {RuntimeCodegen.Mode}");
+```
+<!-- endSnippet -->
 
-// In Native AOT:
-// - NativeMode will be InterpretedExpressions
-// - DynamicMethods is not available
+You can switch to `InterpretedExpressions` on a runtime that has a JIT too, e.g. to make a CoreCLR app
+start without generating any code at runtime:
+
+<!-- snippet: PartAOT_SetMode -->
+```cs
+// Run without dynamic code even where the runtime supports it.
+// Set it before any ActualLab code runs: some types read it only once.
+RuntimeCodegen.Mode = RuntimeCodegenMode.InterpretedExpressions;
+```
+<!-- endSnippet -->
+
+### Invokers on client OSes
+
+On client OSes (WebAssembly, Android and iOS), Fusion prefers static invokers even in the
+`DynamicMethods` mode. A static invoker is precompiled generic code (`StaticFuncInvokerFactory<...>`,
+`StaticActionInvokerFactory<...>`) that calls a method through a typed delegate. It's a bit slower than
+an emitted one, but it needs no JIT, which matters for startup time. Fusion falls back to a
+`DynamicMethod` or an expression tree only for methods a static invoker can't call: static methods,
+methods of value types, and methods with by-ref or by-ref-like parameters. The same is true in the
+`InterpretedExpressions` mode on any OS.
+
+On servers, `ArgumentList.PreferDynamicInvokers` is `true`, so they get the faster emitted invokers.
+You can set it to `false` to get static invokers there too; the change affects only the invokers
+created after it. Similarly, the generic `ArgumentListG*<...>` types are used only in the
+`DynamicMethods` mode on servers (`ArgumentList.UseGenerics`); for Native AOT apps, turn them off
+completely with the [`ArgumentList.AllowGenerics` switch](#feature-switches).
+
+### Finding the remaining codegen
+
+`RuntimeCodegen.OnCreateDelegate` is called every time ActualLab builds a delegate at runtime, i.e.
+at every place where precompiled code would have avoided the codegen. Use it to see what's left on
+the startup path:
+
+<!-- snippet: PartAOT_OnCreateDelegate -->
+```cs
+// Reports every delegate ActualLab builds at runtime, i.e. every place
+// where a precompiled alternative would have avoided codegen
+RuntimeCodegen.OnCreateDelegate = (member, types)
+    => Console.WriteLine($"Codegen: {member.DeclaringType}.{member.Name}");
 ```
 <!-- endSnippet -->
 
@@ -506,6 +550,14 @@ app never uses to reduce the published binary size.
 | `ArgumentList.AllowGenerics` | `true` | `ArgumentList` stops using generic `ArgumentListG*<...>` implementations, so they can be trimmed away |
 | `MessagePackByteSerializer.IsEnabled` | `true` | `CodeKeeper.KeepSerializable<T>()` stops preserving MessagePack serialization code |
 
+**For Native AOT apps, it's highly recommended to set `ArgumentList.AllowGenerics` to `false`.**
+The generic `ArgumentListG*<...>` types are used only in the `DynamicMethods` mode on servers (see
+[Invokers on client OSes](#invokers-on-client-oses)), so a Native AOT app never creates them. But
+ILC can't know that at build time, so without the switch it compiles every `ArgumentListG*<...>`
+instantiation the app's service methods may need, along with the code that creates and reads them.
+With the switch off and `Trim="true"`, all of that is removed: that's what reduces the amount of
+code in the binary, and it leaves fewer generic instantiations to root.
+
 The serializer switch matters for RPC: `KeepSerializable<T>()` preserves MessagePack serialization
 code for every registered type, since the default RPC formats (`msgpack*`) use it. If your app uses
 only other formats (e.g. only `mempack*` from `ActualLab.Serialization.MemoryPack`), disable it to
@@ -517,7 +569,7 @@ To disable a switch, add a trimmed `RuntimeHostConfigurationOption` to your `.cs
 ```xml
 <ItemGroup>
     <RuntimeHostConfigurationOption
-        Include="MessagePackByteSerializer.IsEnabled"
+        Include="ArgumentList.AllowGenerics"
         Value="false"
         Trim="true" />
 </ItemGroup>
@@ -553,10 +605,9 @@ public void KeepArgumentListArgument<T>()
 
 ## Limitations
 
-1. **Dynamic proxy generation**: Native AOT doesn't support `System.Reflection.Emit` at runtime.
-   Proxies must be either:
-   - Pre-generated at build time (source generators)
-   - Using interpreted expressions mode
+1. **No `System.Reflection.Emit`**: Native AOT can't emit code at runtime, so proxies must be
+   generated at build time by the source generator, and ActualLab runs in the
+   `InterpretedExpressions` mode there.
 
 2. **Expression tree limitations**: Some complex expressions may not work in interpreted mode.
    Test your application in AOT mode during development.

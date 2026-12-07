@@ -45,12 +45,23 @@ public static class RuntimeCodegenModes
     public static void Example()
     {
         #region PartAOT_CheckMode
-        // Check the current mode
+        // DynamicMethods if the runtime supports dynamic code, otherwise InterpretedExpressions
+        Console.WriteLine($"RuntimeCodegen.NativeMode: {RuntimeCodegen.NativeMode}");
+        // The mode Fusion uses; it's NativeMode unless you change it
         Console.WriteLine($"RuntimeCodegen.Mode: {RuntimeCodegen.Mode}");
+        #endregion
 
-        // In Native AOT:
-        // - NativeMode will be InterpretedExpressions
-        // - DynamicMethods is not available
+        #region PartAOT_SetMode
+        // Run without dynamic code even where the runtime supports it.
+        // Set it before any ActualLab code runs: some types read it only once.
+        RuntimeCodegen.Mode = RuntimeCodegenMode.InterpretedExpressions;
+        #endregion
+
+        #region PartAOT_OnCreateDelegate
+        // Reports every delegate ActualLab builds at runtime, i.e. every place
+        // where a precompiled alternative would have avoided codegen
+        RuntimeCodegen.OnCreateDelegate = (member, types)
+            => Console.WriteLine($"Codegen: {member.DeclaringType}.{member.Name}");
         #endregion
     }
 }
