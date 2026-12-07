@@ -436,14 +436,15 @@ matters on iOS, where there's no JIT either.
 
 If you want to do the same with your app:
 
-- use Fusion 16.2.28 or later, which generates almost no code at runtime on the client;
 - record a startup profile on each platform, merge them, and pass the union to crossgen2 with
   `PublishReadyToRunPgoFiles`; re-record it when the code changes;
 - turn on composite R2R and pass `--partial` to crossgen2 on every platform that has a JIT (MAUI
   already does this on Android);
 - on .NET 11.0.0, publish with the [patched crossgen2](#bugs-we-had-to-patch) until the fixes ship;
 - set `CallCountingDelayMs` to cover your startup;
-- trace a cold start to see what's still JIT-compiled.
+- trace a cold start to see what's still JIT-compiled;
+- if you use Fusion, upgrade to version 16.2.28 or later: its client can be configured to run
+  without any dynamic code (`RuntimeCodegen.Mode`), so it runs perfectly on Native AOT.
 
 [Improving CoreCLR + R2R Startup of a Blazor Hybrid App on MAUI](./261206-coreclr-readytorun-startup-blazor-hybrid-maui.md) describes each of these
 steps, and what else we did to make Voxt start faster.
