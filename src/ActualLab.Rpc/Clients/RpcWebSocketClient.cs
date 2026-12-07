@@ -42,20 +42,21 @@ public class RpcWebSocketClient(IServiceProvider services) : RpcClient(services)
             .ContinueWith(_ => connectTokenSource.CancelAndDisposeSilently(), TaskScheduler.Default);
         WebSocketOwner webSocketOwner;
         WebSocketOwner? pendingWebSocketOwner = null;
+        Task<WebSocketOwner>? connectTask = null;
         var mustDisposePendingOwner = true;
         try {
             // Hold a reference outside Task.Run so we can dispose the WebSocketOwner from
             // the outer scope if the inner ConnectAsync hangs past connectToken cancellation.
             // On some platforms (notably Browser/WASM), ConnectAsync may not honor cancellation,
             // leaving the inner task orphaned with a ClientWebSocket stuck in CONNECTING state.
-            webSocketOwner = await Task
-                .Run(async () => {
-                    var o = Options.WebSocketOwnerFactory.Invoke(clientPeer);
-                    // ReSharper disable once AccessToModifiedClosure
-                    Volatile.Write(ref pendingWebSocketOwner, o);
-                    await o.ConnectAsync(uri!, connectToken).ConfigureAwait(false);
-                    return o;
-                }, connectToken)
+            connectTask = Task.Run(async () => {
+                var o = Options.WebSocketOwnerFactory.Invoke(clientPeer);
+                // ReSharper disable once AccessToModifiedClosure
+                Volatile.Write(ref pendingWebSocketOwner, o);
+                await o.ConnectAsync(uri!, connectToken).ConfigureAwait(false);
+                return o;
+            }, connectToken);
+            webSocketOwner = await connectTask
                 .WaitAsync(connectToken) // MAUI sometimes stucks in the sync part of ConnectAsync
                 .ConfigureAwait(false);
 
@@ -76,6 +77,10 @@ public class RpcWebSocketClient(IServiceProvider services) : RpcClient(services)
         }
         finally {
             connectTokenSource.CancelAndDisposeSilently();
+            // An abandoned connect often fails later - DNS lookups and TCP connects to an unreachable host
+            // ignore cancellation - and nothing else awaits it, so its error would surface as unobserved
+            if (mustDisposePendingOwner)
+                _ = connectTask?.SuppressExceptions();
             if (mustDisposePendingOwner && Volatile.Read(ref pendingWebSocketOwner) is { } orphanedOwner) {
                 // The inner Task.Run is either still hung in ConnectAsync (and won't reach us) or has produced
                 // an owner we won't return. Disposing the WebSocketOwner releases the underlying WebSocket,

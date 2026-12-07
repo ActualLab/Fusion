@@ -206,7 +206,10 @@ public sealed class RpcWebSocketTransport : RpcFrameBasedTransport
             return;
 
         try {
-            await WebSocket.CloseAsync(WebSocketCloseStatus.MessageTooBig, "Message too large.", default)
+            // A close abandoned on timeout fails once the socket is aborted, and nothing else awaits it
+            var closeTask = WebSocket.CloseAsync(WebSocketCloseStatus.MessageTooBig, "Message too large.", default);
+            _ = closeTask.SuppressExceptions();
+            await closeTask
                 .WaitAsync(Settings.CloseTimeout, CancellationToken.None)
                 .SilentAwait(false);
         }
@@ -232,7 +235,10 @@ public sealed class RpcWebSocketTransport : RpcFrameBasedTransport
             return;
 
         try {
-            await WebSocket.CloseAsync(status, message, default)
+            // A close abandoned on timeout fails once the socket is aborted, and nothing else awaits it
+            var closeTask = WebSocket.CloseAsync(status, message, default);
+            _ = closeTask.SuppressExceptions();
+            await closeTask
                 .WaitAsync(Settings.CloseTimeout, CancellationToken.None)
                 .SilentAwait(false);
         }
