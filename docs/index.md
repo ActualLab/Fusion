@@ -40,7 +40,7 @@ features:
     details: "Fusion <span style='color:var(--hl-feat);'>caches every compute method call</span> and <span style='color:var(--hl-feat);'>tracks what depends on what</span>. When a cached value is marked changed, the <span style='color:var(--hl-feat);'>invalidation cascades</span> through the dependency graph, evicting every <span style='color:var(--hl-feat);'>local and <span style='text-decoration:underline;'>remote</span> dependent.</span>"
   - icon: 🚀
     title: Unbeatable Speed
-    details: "<span style='color:var(--hl-feat);'>~20 ns for cache hits</span>, while a Redis lookup takes milliseconds. On a miss, blazingly fast RPC brings the remote computation result <span style='color:var(--hl-feat);'>faster than anything else</span> (2–11x faster than gRPC and SignalR)."
+    details: "<span style='color:var(--hl-feat);'>~20 ns for cache hits</span>, while a Redis lookup takes milliseconds. On a miss, blazingly fast RPC brings the remote computation result <span style='color:var(--hl-feat);'>faster than anything else</span> (4–8x faster than gRPC)."
     link: /Performance#results
     linkText: See benchmarks
   - icon: ✈️
@@ -243,15 +243,15 @@ Benchmarks on AMD Ryzen 9 9950X3D. See <a href="/Performance">full benchmark det
 
 ### ActualLab.Rpc vs Alternatives
 
-| Framework | RPC Calls/sec | Streaming Items/sec |
-|-----------|---------------|---------------------|
-| **ActualLab.Rpc** | **9.97M** | **104.98M** |
-| SignalR | 4.84M | 22.36M |
-| gRPC | 0.84M | 39.51M |
-| **Speedup** | <span style="background: rgb(34,197,94); color: #fff; padding: 2px 6px; border-radius: 3px;">↑2.1..11.8×</span> | <span style="background: rgb(34,197,94); color: #fff; padding: 2px 6px; border-radius: 3px;">↑2.7..4.7×</span> |
+| Framework | Calls/sec per Core | Stream Items/sec per Core |
+|-----------|--------------------|---------------------------|
+| **ActualLab.Rpc** | **1.53M** | **15.60M** |
+| gRPC | 0.19M | 4.08M |
+| **Speedup** | <span style="background: rgb(34,197,94); color: #fff; padding: 2px 6px; border-radius: 3px;">↑8.1×</span> | <span style="background: rgb(34,197,94); color: #fff; padding: 2px 6px; border-radius: 3px;">↑3.8×</span> |
 
 <p style="font-size: 0.85em; color: #666;">
-11.8x faster than gRPC for calls. 4.7x faster than SignalR for streaming.
+Per-core throughput, measured with the server limited to 4 cores in Docker on an AMD Ryzen 9 9950X3D.
+See <a href="/posts/261204-messagepack-v4">MessagePack v4 in Fusion 16.2: RPC Benchmark Update</a>.
 </p>
 
 ## How It Works: The MSBuild/Make Analogy
