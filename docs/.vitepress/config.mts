@@ -8,6 +8,31 @@ const siteDescription =
   "ActualLab.Fusion is an end-to-end reactivity framework for .NET and TypeScript — " +
   "real-time UI updates, distributed caching, the fastest RPC, MIT-licensed.";
 
+// Reads the pixel size from a JPEG or PNG header, so og:image:width/height match
+// a page's own preview image; returns undefined for anything else.
+function readImageSize(file: string): { width: number; height: number } | undefined {
+  let b: Buffer;
+  try {
+    b = fs.readFileSync(file);
+  } catch {
+    return undefined;
+  }
+  if (b.length >= 24 && b.readUInt32BE(0) === 0x89504e47)
+    return { width: b.readUInt32BE(16), height: b.readUInt32BE(20) };
+  if (b.length < 4 || b[0] !== 0xff || b[1] !== 0xd8)
+    return undefined;
+  let i = 2;
+  while (i + 9 < b.length) {
+    if (b[i] !== 0xff) { i++; continue; }
+    const marker = b[i + 1];
+    const isSof = marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc;
+    if (isSof)
+      return { width: b.readUInt16BE(i + 7), height: b.readUInt16BE(i + 5) };
+    i += 2 + b.readUInt16BE(i + 2);
+  }
+  return undefined;
+}
+
 // Pulls the first real paragraph out of a Markdown source file, trimmed to a
 // meta-description-sized snippet — so every page gets a unique description
 // instead of all 100+ pages sharing the site-wide one.
@@ -111,7 +136,7 @@ gtag('config', 'G-PX4G7HX4CM');`],
         pageData.description = derived;
     }
   },
-  transformHead({ pageData, title, description }) {
+  transformHead({ pageData, title, description, siteConfig }) {
     // Self-referencing canonical link on the extensionless URL, matching
     // cleanUrls + the sitemap. index.md -> /, Foo.md -> /Foo, a/b.md -> /a/b.
     const pagePath = pageData.relativePath
@@ -124,6 +149,12 @@ gtag('config', 'G-PX4G7HX4CM');`],
     const image = pageImage
       ? (/^https?:\/\//.test(pageImage) ? pageImage : `${hostname}${pageImage.startsWith("/") ? "" : "/"}${pageImage}`)
       : `${hostname}/og-image.jpg`;
+    const imageSize = !pageImage
+      ? { width: 1200, height: 630 }
+      : /^https?:\/\//.test(pageImage)
+        ? undefined
+        : readImageSize(path.join(siteConfig.srcDir, "public", pageImage))
+          ?? readImageSize(path.join(siteConfig.srcDir, pageImage));
     const head: HeadConfig[] = [
       ["link", { rel: "canonical", href: url }],
       ["meta", { property: "og:type", content: "website" }],
@@ -132,8 +163,12 @@ gtag('config', 'G-PX4G7HX4CM');`],
       ["meta", { property: "og:description", content: desc }],
       ["meta", { property: "og:url", content: url }],
       ["meta", { property: "og:image", content: image }],
-      ["meta", { property: "og:image:width", content: "1200" }],
-      ["meta", { property: "og:image:height", content: "630" }],
+      ...(imageSize
+        ? [
+            ["meta", { property: "og:image:width", content: String(imageSize.width) }],
+            ["meta", { property: "og:image:height", content: String(imageSize.height) }],
+          ] satisfies HeadConfig[]
+        : []),
       ["meta", { property: "og:locale", content: "en_US" }],
       ["meta", { name: "twitter:card", content: "summary_large_image" }],
       ["meta", { name: "twitter:title", content: title }],
