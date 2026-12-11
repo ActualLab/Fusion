@@ -126,6 +126,12 @@ jobs:
     permissions:
       packages: write
     steps:
+      # Only for .nvmrc; it must go before download-artifact, since checkout clears the workspace
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .nvmrc
+          sparse-checkout-cone-mode: false
+
       - uses: actions/download-artifact@v4
         with:
           name: packages
