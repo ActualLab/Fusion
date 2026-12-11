@@ -62,7 +62,7 @@ describe('RpcRemoteExecutionMode', () => {
         serverHub.addService(ReconnectServiceDef, { add: addImpl });
         serverHub.addService(DefaultServiceDef, { add: addImpl });
 
-        const clientPeer = new RpcClientPeer(clientHub, 'ws://test');
+        const clientPeer = new RpcClientPeer(clientHub, 'ws://test', false);
         clientHub.addPeer(clientPeer);
 
         conn = new RpcTestConnection(clientHub, serverHub, clientPeer);

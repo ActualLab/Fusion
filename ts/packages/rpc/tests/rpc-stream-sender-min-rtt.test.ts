@@ -21,7 +21,7 @@ describe('RpcStreamSender min-RTT', () => {
     beforeEach(() => {
         clientHub = new RpcHub('client-hub');
         const [cc] = createMessageChannelPair();
-        clientPeer = new RpcClientPeer(clientHub, 'ws://test');
+        clientPeer = new RpcClientPeer(clientHub, 'ws://test', false);
         clientPeer.connectWith(cc);
         clientHub.addPeer(clientPeer);
     });

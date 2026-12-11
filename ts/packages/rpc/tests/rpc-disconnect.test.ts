@@ -47,7 +47,7 @@ describe('$sys.Disconnect handling', () => {
 
         const [cc, sc] = createMessageChannelPair();
 
-        clientPeer = new RpcClientPeer(clientHub, 'ws://test');
+        clientPeer = new RpcClientPeer(clientHub, 'ws://test', false);
         clientPeer.connectWith(cc);
         clientHub.addPeer(clientPeer);
 

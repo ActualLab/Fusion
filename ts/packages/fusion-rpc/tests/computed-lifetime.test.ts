@@ -67,7 +67,7 @@ describe.skipIf(gc === undefined)('Compute call ↔ Computed lifetime (I1, I10)'
         });
 
         const [clientConn, serverConn] = createMessageChannelPair();
-        clientPeer = new RpcClientPeer(clientHub, 'ws://test');
+        clientPeer = new RpcClientPeer(clientHub, 'ws://test', false);
         clientPeer.connectWith(clientConn);
         clientHub.addPeer(clientPeer);
         serverHub.acceptRpcConnection(serverConn);

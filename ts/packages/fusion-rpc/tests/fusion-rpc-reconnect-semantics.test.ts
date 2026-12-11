@@ -95,7 +95,7 @@ describe('Compute calls across a reconnect', () => {
         server = createServer();
         clientHub = new FusionHub('client');
         [clientConn, serverConn] = createMessageChannelPair();
-        clientPeer = new RpcClientPeer(clientHub, 'ws://test');
+        clientPeer = new RpcClientPeer(clientHub, 'ws://test', false);
         clientPeer.connectWith(clientConn);
         clientHub.addPeer(clientPeer);
         serverPeer = server.hub.acceptRpcConnection(serverConn);

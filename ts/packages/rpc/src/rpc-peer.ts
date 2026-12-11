@@ -385,10 +385,8 @@ export abstract class RpcPeer {
         // ANY other state — a server peer re-`accept()`ed mid-session goes
         // Connected → Connecting → Handshaking, and leaving it set there would
         // open `wireConnection` on a connection whose handshake hasn't happened.
-        // Failed-handshake transitions (Connecting → Disconnected) leave it alone —
-        // it was already false in production, and tests that set it directly via
-        // `connectWith` keep it true while the run loop spins through retry
-        // iterations without ever reaching `Connected`.
+        // Failed-handshake transitions (Connecting → Disconnected) leave it alone:
+        // it is already false there.
         if (value === RpcConnectionState.Connected) {
             this._isConnected = true;
             this._disconnectedAt = 0;
@@ -980,6 +978,7 @@ export class RpcClientPeer extends RpcPeer {
         this.hub.systemCallSender.handshake(
             conn, this.wireFormat, this.id, this.hub.hubId,
             this.nextOwnHandshakeIndex());
+        this._connectionState = RpcConnectionState.Connected;
         this._isConnected = true;
         this.connectionStateChanged.trigger(RpcConnectionState.Connected);
         // Like the run loop's: a reconcile in flight ends when this connection does

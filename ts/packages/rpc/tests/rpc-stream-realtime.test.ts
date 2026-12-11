@@ -80,7 +80,7 @@ describe('RpcStreamSender isRealTime', () => {
         clientHub = new RpcHub('client-hub');
 
         const [cc, sc] = createMessageChannelPair();
-        const clientPeer = new RpcClientPeer(clientHub, 'ws://test');
+        const clientPeer = new RpcClientPeer(clientHub, 'ws://test', false);
         clientPeer.connectWith(cc);
         clientHub.addPeer(clientPeer);
 
@@ -140,7 +140,7 @@ function createRealTimeTestSetup(): RealTimeTestSetup {
     const clientConn = new RpcWebSocketConnection(clientWs, wireFormat.isBinary, wireFormat, clientHub.registry);
     const serverConn = new RpcWebSocketConnection(serverWs, wireFormat.isBinary, wireFormat, serverHub.registry);
 
-    const clientPeer = new RpcClientPeer(clientHub, 'ws://test', 'json5np');
+    const clientPeer = new RpcClientPeer(clientHub, 'ws://test?f=json5np', false);
     clientPeer.connectWith(clientConn);
     clientHub.addPeer(clientPeer);
 

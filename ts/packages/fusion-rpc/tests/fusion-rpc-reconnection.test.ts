@@ -91,7 +91,7 @@ describe('Fusion RPC Reconnection', () => {
     it('should NOT invalidate compute calls that have their result on disconnect', async () => {
         const [clientConn, serverConn] = createMessageChannelPair();
 
-        const clientPeer = new RpcClientPeer(clientHub, 'ws://test');
+        const clientPeer = new RpcClientPeer(clientHub, 'ws://test', false);
         clientPeer.connectWith(clientConn);
         clientHub.addPeer(clientPeer);
         serverHubA.acceptRpcConnection(serverConn);
@@ -121,7 +121,7 @@ describe('Fusion RPC Reconnection', () => {
     it('should invalidate compute calls that have their result on reconnect to a different peer', async () => {
         const [clientConn1, serverConn1] = createMessageChannelPair();
 
-        const clientPeer = new RpcClientPeer(clientHub, 'ws://test');
+        const clientPeer = new RpcClientPeer(clientHub, 'ws://test', false);
         clientPeer.connectWith(clientConn1);
         clientHub.addPeer(clientPeer);
         serverHubA.acceptRpcConnection(serverConn1);
@@ -158,7 +158,7 @@ describe('Fusion RPC Reconnection', () => {
     it('should invalidate compute calls that have their result on peer stop', async () => {
         const [clientConn, serverConn] = createMessageChannelPair();
 
-        const clientPeer = new RpcClientPeer(clientHub, 'ws://test');
+        const clientPeer = new RpcClientPeer(clientHub, 'ws://test', false);
         clientPeer.connectWith(clientConn);
         clientHub.addPeer(clientPeer);
         serverHubA.acceptRpcConnection(serverConn);
@@ -189,7 +189,7 @@ describe('Fusion RPC Reconnection', () => {
         // Connect to server A
         const [clientConnA, serverConnA] = createMessageChannelPair();
 
-        const clientPeer = new RpcClientPeer(clientHub, 'ws://test');
+        const clientPeer = new RpcClientPeer(clientHub, 'ws://test', false);
         clientPeer.connectWith(clientConnA);
         clientHub.addPeer(clientPeer);
         serverHubA.acceptRpcConnection(serverConnA);
@@ -240,7 +240,7 @@ describe('Fusion RPC Reconnection', () => {
     it('should re-call after reconnect and get fresh data', async () => {
         // Connect
         const [clientConn1, serverConn1] = createMessageChannelPair();
-        const clientPeer = new RpcClientPeer(clientHub, 'ws://test');
+        const clientPeer = new RpcClientPeer(clientHub, 'ws://test', false);
         clientPeer.connectWith(clientConn1);
         clientHub.addPeer(clientPeer);
         serverHubA.acceptRpcConnection(serverConn1);
@@ -283,7 +283,7 @@ describe('Fusion RPC Reconnection', () => {
     it('should handle server-side mutation after reconnect', async () => {
         // Connect
         const [clientConn1, serverConn1] = createMessageChannelPair();
-        const clientPeer = new RpcClientPeer(clientHub, 'ws://test');
+        const clientPeer = new RpcClientPeer(clientHub, 'ws://test', false);
         clientPeer.connectWith(clientConn1);
         clientHub.addPeer(clientPeer);
         serverHubA.acceptRpcConnection(serverConn1);
@@ -321,7 +321,7 @@ describe('Fusion RPC Reconnection', () => {
     it('should handle compute calls with invalidation after reconnect', async () => {
         // Connect
         const [clientConn1, serverConn1] = createMessageChannelPair();
-        const clientPeer = new RpcClientPeer(clientHub, 'ws://test');
+        const clientPeer = new RpcClientPeer(clientHub, 'ws://test', false);
         clientPeer.connectWith(clientConn1);
         clientHub.addPeer(clientPeer);
         serverHubA.acceptRpcConnection(serverConn1);
@@ -366,7 +366,7 @@ describe('Fusion RPC Reconnection', () => {
     it('should NOT invalidate captured compute on disconnect alone', async () => {
         const [clientConn, serverConn] = createMessageChannelPair();
 
-        const clientPeer = new RpcClientPeer(clientHub, 'ws://test');
+        const clientPeer = new RpcClientPeer(clientHub, 'ws://test', false);
         clientPeer.connectWith(clientConn);
         clientHub.addPeer(clientPeer);
         serverHubA.acceptRpcConnection(serverConn);
@@ -392,7 +392,7 @@ describe('Fusion RPC Reconnection', () => {
     it('should invalidate captured compute on reconnect', async () => {
         const [clientConn1, serverConn1] = createMessageChannelPair();
 
-        const clientPeer = new RpcClientPeer(clientHub, 'ws://test');
+        const clientPeer = new RpcClientPeer(clientHub, 'ws://test', false);
         clientPeer.connectWith(clientConn1);
         clientHub.addPeer(clientPeer);
         serverHubA.acceptRpcConnection(serverConn1);
@@ -426,7 +426,7 @@ describe('Fusion RPC Reconnection', () => {
     it('should invalidate captured compute on peer stop', async () => {
         const [clientConn, serverConn] = createMessageChannelPair();
 
-        const clientPeer = new RpcClientPeer(clientHub, 'ws://test');
+        const clientPeer = new RpcClientPeer(clientHub, 'ws://test', false);
         clientPeer.connectWith(clientConn);
         clientHub.addPeer(clientPeer);
         serverHubA.acceptRpcConnection(serverConn);

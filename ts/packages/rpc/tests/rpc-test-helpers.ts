@@ -23,7 +23,7 @@ export function createTestHubPair(wireFormatKey: string): TestHubPair {
     const clientConn = new RpcWebSocketConnection(clientWs, wireFormat.isBinary, wireFormat, clientHub.registry);
     const serverConn = new RpcWebSocketConnection(serverWs, wireFormat.isBinary, wireFormat, serverHub.registry);
 
-    const clientPeer = new RpcClientPeer(clientHub, 'ws://test', wireFormatKey);
+    const clientPeer = new RpcClientPeer(clientHub, `ws://test?f=${wireFormatKey}`, false);
     clientPeer.connectWith(clientConn);
     clientHub.addPeer(clientPeer);
 

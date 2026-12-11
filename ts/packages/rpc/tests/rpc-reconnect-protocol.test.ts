@@ -73,7 +73,7 @@ describe.each(FORMATS)('RPC $sys.Reconnect protocol [%s]', (wireFormatKey) => {
             },
         });
 
-        const clientPeer = new RpcClientPeer(clientHub, 'ws://test', wireFormatKey);
+        const clientPeer = new RpcClientPeer(clientHub, `ws://test?f=${wireFormatKey}`, false);
         clientHub.addPeer(clientPeer);
 
         conn = new RpcTestConnection(clientHub, serverHub, clientPeer, wireFormatKey);

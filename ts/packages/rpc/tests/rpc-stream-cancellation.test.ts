@@ -24,7 +24,7 @@ describe('RpcStreamSender abort signal', () => {
 
         const [cc, sc] = createMessageChannelPair();
 
-        clientPeer = new RpcClientPeer(clientHub, 'ws://test');
+        clientPeer = new RpcClientPeer(clientHub, 'ws://test', false);
         clientPeer.connectWith(cc);
         clientHub.addPeer(clientPeer);
 
@@ -156,7 +156,7 @@ describe('RpcStream source factory with AbortSignal', () => {
 
         const [cc, sc] = createMessageChannelPair();
 
-        clientPeer = new RpcClientPeer(clientHub, 'ws://test');
+        clientPeer = new RpcClientPeer(clientHub, 'ws://test', false);
         clientPeer.connectWith(cc);
         clientHub.addPeer(clientPeer);
 
@@ -287,7 +287,7 @@ describe('RpcStream disconnect propagation for local streams', () => {
 
         const [cc, sc] = createMessageChannelPair();
 
-        clientPeer = new RpcClientPeer(clientHub, 'ws://test');
+        clientPeer = new RpcClientPeer(clientHub, 'ws://test', false);
         clientPeer.connectWith(cc);
         clientHub.addPeer(clientPeer);
 

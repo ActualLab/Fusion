@@ -114,7 +114,7 @@ describe('Fusion-over-RPC glue fixes', () => {
     // I3
     it('ignores wire arguments past the declared arity of a compute method', async () => {
         const [clientConn, serverConn] = createMessageChannelPair();
-        const clientPeer = new RpcClientPeer(clientHub, 'ws://test');
+        const clientPeer = new RpcClientPeer(clientHub, 'ws://test', false);
         clientPeer.connectWith(clientConn);
         clientHub.addPeer(clientPeer);
         server.hub.acceptRpcConnection(serverConn);
@@ -136,7 +136,7 @@ describe('Fusion-over-RPC glue fixes', () => {
     // F6
     it('reports compute calls that have their result in $sys.Reconnect and keeps them on a same-peer reconnect', async () => {
         const [clientConn1, serverConn1] = createMessageChannelPair();
-        const clientPeer = new RpcClientPeer(clientHub, 'ws://test');
+        const clientPeer = new RpcClientPeer(clientHub, 'ws://test', false);
         clientPeer.connectWith(clientConn1);
         clientHub.addPeer(clientPeer);
         const serverPeer: RpcServerPeer = server.hub.acceptRpcConnection(serverConn1);
@@ -181,7 +181,7 @@ describe('Fusion-over-RPC glue fixes', () => {
     // F8
     it('returns the same client proxy per (peer, service) and shares one RPC call across consumers', async () => {
         const [clientConn, serverConn] = createMessageChannelPair();
-        const clientPeer = new RpcClientPeer(clientHub, 'ws://test');
+        const clientPeer = new RpcClientPeer(clientHub, 'ws://test', false);
         clientPeer.connectWith(clientConn);
         clientHub.addPeer(clientPeer);
         server.hub.acceptRpcConnection(serverConn);
@@ -211,7 +211,7 @@ describe('Fusion-over-RPC glue fixes', () => {
     // one. Mirrors ts-dotnet-perf.ts splitting ITypeScriptTestComputeService
     // into a call-methods def and a stream def.
     it('extends the shared proxy when a later def adds methods under the same service name', () => {
-        const clientPeer = new RpcClientPeer(clientHub, 'ws://test');
+        const clientPeer = new RpcClientPeer(clientHub, 'ws://test', false);
         clientHub.addPeer(clientPeer);
 
         const callsDef = defineComputeService('SplitService', {
@@ -233,7 +233,7 @@ describe('Fusion-over-RPC glue fixes', () => {
     });
 
     it('throws on a conflicting re-registration of a method under the same service name', () => {
-        const clientPeer = new RpcClientPeer(clientHub, 'ws://test');
+        const clientPeer = new RpcClientPeer(clientHub, 'ws://test', false);
         clientHub.addPeer(clientPeer);
 
         const computeDef = defineComputeService('ConflictService', { Value: { args: [0] } });
@@ -244,7 +244,7 @@ describe('Fusion-over-RPC glue fixes', () => {
     });
 
     it('leaves the shared proxy unchanged when a partially conflicting def is rejected', () => {
-        const clientPeer = new RpcClientPeer(clientHub, 'ws://test');
+        const clientPeer = new RpcClientPeer(clientHub, 'ws://test', false);
         clientHub.addPeer(clientPeer);
 
         const baseDef = defineComputeService('PartialService', { Value: { args: [0] } });
@@ -267,8 +267,8 @@ describe('Fusion-over-RPC glue fixes', () => {
     it('mints distinct proxies for different peers', async () => {
         const [clientConnA, serverConnA] = createMessageChannelPair();
         const [clientConnB, serverConnB] = createMessageChannelPair();
-        const peerA = new RpcClientPeer(clientHub, 'ws://a');
-        const peerB = new RpcClientPeer(clientHub, 'ws://b');
+        const peerA = new RpcClientPeer(clientHub, 'ws://a', false);
+        const peerB = new RpcClientPeer(clientHub, 'ws://b', false);
         peerA.connectWith(clientConnA);
         peerB.connectWith(clientConnB);
         clientHub.addPeer(peerA);

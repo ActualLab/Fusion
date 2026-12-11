@@ -41,7 +41,7 @@ describe('A cancellation result of a compute call', () => {
 
     function connect(): { clientPeer: RpcClientPeer; serverPeer: RpcServerPeer } {
         const [clientConn, serverConn] = createMessageChannelPair();
-        const clientPeer = new RpcClientPeer(clientHub, 'ws://test');
+        const clientPeer = new RpcClientPeer(clientHub, 'ws://test', false);
         clientPeer.connectWith(clientConn);
         clientHub.addPeer(clientPeer);
         const serverPeer = serverHub.acceptRpcConnection(serverConn);

@@ -45,7 +45,7 @@ describe('RPC Reconnection', () => {
             greet: (name: unknown) => `Hello, ${String(name)}!`,
         });
 
-        const clientPeer = new RpcClientPeer(clientHub, 'ws://test');
+        const clientPeer = new RpcClientPeer(clientHub, 'ws://test', false);
         clientHub.addPeer(clientPeer);
 
         conn = new RpcTestConnection(clientHub, serverHub, clientPeer);
@@ -255,7 +255,7 @@ describe('RPC Reconnection', () => {
         });
 
         const [conn1, conn2] = createMessageChannelPair();
-        const client = new RpcClientPeer(hub1, 'ws://test');
+        const client = new RpcClientPeer(hub1, 'ws://test', false);
         client.connectWith(conn1);
 
         const server = hub2.getServerPeer('server://test');

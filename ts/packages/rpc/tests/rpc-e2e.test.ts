@@ -175,7 +175,7 @@ describe.each(FORMATS)('RPC End-to-End [%s]', (wireFormatKey) => {
     });
 
     it('should handle noWait call on disconnected peer silently', () => {
-        const disconnectedPeer = new RpcClientPeer(pair.clientHub, 'ws://test-disconnected');
+        const disconnectedPeer = new RpcClientPeer(pair.clientHub, 'ws://test-disconnected', false);
         // Not connected — should not throw
         expect(() =>
             disconnectedPeer.callNoWait('CalcService.add:3', [1, 2])

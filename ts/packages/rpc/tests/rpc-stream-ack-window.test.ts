@@ -36,7 +36,7 @@ describe('RpcStream ack-window enforcement (I6)', () => {
         serverHub = new RpcHub('server-hub');
         clientHub = new RpcHub('client-hub');
         const [cc, sc] = createMessageChannelPair();
-        clientPeer = new RpcClientPeer(clientHub, 'ws://test');
+        clientPeer = new RpcClientPeer(clientHub, 'ws://test', false);
         clientPeer.connectWith(cc);
         clientHub.addPeer(clientPeer);
         serverPeer = serverHub.getServerPeer('server://test');

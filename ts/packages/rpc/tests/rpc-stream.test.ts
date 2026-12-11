@@ -533,7 +533,7 @@ describe('RpcStream allowReconnect', () => {
     it('should disconnect instead of reconnect when allowReconnect is false', () => {
         const hub = new RpcHub('test-hub');
         const [cc] = createMessageChannelPair();
-        const peer = new RpcClientPeer(hub, 'ws://test');
+        const peer = new RpcClientPeer(hub, 'ws://test', false);
         peer.connectWith(cc);
         hub.addPeer(peer);
 
@@ -570,7 +570,7 @@ describe('RpcStream allowReconnect', () => {
     it('should reconnect normally when allowReconnect is true', () => {
         const hub = new RpcHub('test-hub');
         const [cc] = createMessageChannelPair();
-        const peer = new RpcClientPeer(hub, 'ws://test');
+        const peer = new RpcClientPeer(hub, 'ws://test', false);
         peer.connectWith(cc);
         hub.addPeer(peer);
 
@@ -616,7 +616,7 @@ describe('RpcStream allowReconnect', () => {
         const clientHub = new RpcHub('client-hub');
 
         const [cc, sc] = createMessageChannelPair();
-        const clientPeer = new RpcClientPeer(clientHub, 'ws://test');
+        const clientPeer = new RpcClientPeer(clientHub, 'ws://test', false);
         clientPeer.connectWith(cc);
         clientHub.addPeer(clientPeer);
 
@@ -668,7 +668,7 @@ describe('RpcStream allowReconnect', () => {
         const clientHub = new RpcHub('client-hub');
 
         const [cc, sc] = createMessageChannelPair();
-        const clientPeer = new RpcClientPeer(clientHub, 'ws://test');
+        const clientPeer = new RpcClientPeer(clientHub, 'ws://test', false);
         clientPeer.connectWith(cc);
         clientHub.addPeer(clientPeer);
 
@@ -864,7 +864,7 @@ describe('RpcStreamSender direct', () => {
 
         const [cc, sc] = createMessageChannelPair();
 
-        clientPeer = new RpcClientPeer(clientHub, 'ws://test');
+        clientPeer = new RpcClientPeer(clientHub, 'ws://test', false);
         clientPeer.connectWith(cc);
         clientHub.addPeer(clientPeer);
 
@@ -986,7 +986,7 @@ describe('RpcStream local mode', () => {
         const ref = { hostId: 'h', localId: 1, ackPeriod: 30, ackAdvance: 61, allowReconnect: true, isRealTime: false };
         const hub = new RpcHub('test-hub');
         const [cc] = createMessageChannelPair();
-        const peer = new RpcClientPeer(hub, 'ws://test');
+        const peer = new RpcClientPeer(hub, 'ws://test', false);
         peer.connectWith(cc);
         hub.addPeer(peer);
         const stream = new RpcStream<number>(ref, peer);
@@ -1049,7 +1049,7 @@ describe('RpcStreamRef wire format', () => {
     it('RpcStreamSender.toRef emits ackAdvance at field 3 (text format)', () => {
         const hub = new RpcHub('test-hub');
         const [cc] = createMessageChannelPair();
-        const peer = new RpcClientPeer(hub, 'ws://test');
+        const peer = new RpcClientPeer(hub, 'ws://test', false);
         peer.connectWith(cc);
         hub.addPeer(peer);
         try {
@@ -1071,7 +1071,7 @@ describe('RpcStreamSender bufferSize validation', () => {
     beforeEach(() => {
         hub = new RpcHub('test-hub');
         const [cc] = createMessageChannelPair();
-        peer = new RpcClientPeer(hub, 'ws://test');
+        peer = new RpcClientPeer(hub, 'ws://test', false);
         peer.connectWith(cc);
         hub.addPeer(peer);
     });

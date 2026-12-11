@@ -31,7 +31,7 @@ describe('RPC peer-change cleanup', () => {
         serverHub = new RpcHub('server-hub');
         clientHub = new RpcHub('client-hub');
 
-        const clientPeer = new RpcClientPeer(clientHub, 'ws://test');
+        const clientPeer = new RpcClientPeer(clientHub, 'ws://test', false);
         clientHub.addPeer(clientPeer);
 
         conn = new RpcTestConnection(clientHub, serverHub, clientPeer);

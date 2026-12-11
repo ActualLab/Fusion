@@ -70,7 +70,7 @@ describe('pre-handshake wire writes', () => {
             origSend(data);
         };
 
-        const clientPeer = new RpcClientPeer(clientHub, 'ws://capture', 'json5np');
+        const clientPeer = new RpcClientPeer(clientHub, 'ws://capture?f=json5np', false);
         clientPeer.connectWith(clientConn);
         clientHub.addPeer(clientPeer);
         serverHub.getServerPeer('server://capture').accept(serverConn);
