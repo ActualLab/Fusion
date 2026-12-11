@@ -87,6 +87,8 @@ public class DbOperationScope<TDbContext> : DbOperationScope
 
     private const int MaxEventFlushRetryCount = 3;
 
+    private bool _isDisposed;
+
     protected DbHub<TDbContext> DbHub { get; }
     protected HostId HostId { get; }
     protected IDbShardRegistry<TDbContext> ShardRegistry
@@ -156,6 +158,12 @@ public class DbOperationScope<TDbContext> : DbOperationScope
     public override async ValueTask DisposeAsync()
     {
         using var releaser = await AsyncLock.Lock().ConfigureAwait(false);
+        // A repeated dispose of the master context would return it to its pool once again,
+        // tearing down the instance the pool has already handed out or is about to
+        if (_isDisposed)
+            return;
+
+        _isDisposed = true;
         try {
             if (IsUsed && !IsCommitted.HasValue)
                 await Rollback().ConfigureAwait(false);
