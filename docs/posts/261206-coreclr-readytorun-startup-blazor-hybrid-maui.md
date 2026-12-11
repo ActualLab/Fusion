@@ -83,9 +83,12 @@ Voxt, but it isn't for most apps.
 Voxt's client talks to its server through ActualLab.Rpc, and the data it shows comes from Fusion
 compute methods. Fusion keeps the results of remote compute method calls in a persistent client-side
 cache, which Voxt stores on the device with [Kvasar](https://github.com/ActualLab/Kvasar), our
-embedded, encrypted key-value store. So on start, the UI renders right away from cached values. The
-client then asks the server to confirm them, and if one of them has changed, the server invalidates
-it, and the UI updates.
+embedded, encrypted key-value store. This enables
+[speculative execution](../PartAC.md#_2-speculative-execution-with-persistent-cache): a remote compute
+method call that has a cached result returns it right away, so the UI code runs and renders the first
+screen speculatively, before the server confirms any of these values. The client then asks the server
+to confirm them, and if one of them has changed, Fusion invalidates it, and the UI re-renders with the
+new value.
 
 This is what a cold start on the Galaxy S26 Ultra looks like. The times are from .NET start, which is
 ~100 ms after process start:
@@ -102,9 +105,13 @@ This is what a cold start on the Galaxy S26 Ultra looks like. The times are from
 - **The values come from 33 remote compute methods**, e.g. `IChats.GetNews`, `IContacts.GetSummary`,
   `IAuthors.GetMine`, `IUserSettings.Get`, `IChats.Get` and `IUsers.Get`, plus the local compute
   methods built on them.
-- **About 1.1 s after the first screen, the client sends 349 calls** to confirm the cached values. The
-  server answers all of them within ~120 ms. The minimum round-trip time from the phone to our server
-  is 79 ms.
+- **About 1.1 s after the first screen, the client sends 349 calls** to confirm the cached values. This
+  delay is intentional: Voxt sets Fusion's `RemoteComputedCache.HitToCallDelayer` so that every call
+  resolved from the cache waits until 1.5 s after the app starts before it's sent to the server. Calls
+  that miss the cache go out right away. So during startup the client doesn't spend CPU time on
+  sending these calls and processing their results, and that time goes to rendering the first screen.
+  The server answers all of them within ~120 ms. The minimum round-trip time from the phone to our
+  server is 79 ms.
 
 Now consider an app that gets the same data over HTTP, gRPC or GraphQL, without a client-side cache.
 It can start rendering only after the connection is up (0.33 s here) and the data has come back:
@@ -115,9 +122,9 @@ It can start rendering only after the connection is up (0.33 s here) and the dat
 - **In practice, requests depend on each other.** The app gets the chat list first, then the chats,
   authors and contacts it refers to, and each level adds a round trip and server time.
 - **Caching HTTP responses doesn't fix this.** A cached response doesn't tell the app when it becomes
-  stale, so the app either shows data that may be wrong or waits for the server anyway. Rendering
-  from a cache before the server answers requires the server to invalidate what it changes, and
-  that's what Fusion does.
+  stale, so the app either shows data that may be wrong or waits for the server anyway. Speculative
+  rendering from a cache works only if the server invalidates what it changes, and that's what
+  Fusion does.
 
 So without a client-side cache with invalidation, the first screen waits for the network, and the
 optimizations below change the startup time much less than the network does.
