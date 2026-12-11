@@ -1,6 +1,9 @@
 {
   "name": "slides-fusion-intro-2",
   "private": true,
+  "engines": {
+    "node": ">=24.15.0"
+  },
   "scripts": {
     "dev": "slidev --open --port 3040",
     "build": "slidev build --base ./ --out ../../public/slides/fusion-intro",

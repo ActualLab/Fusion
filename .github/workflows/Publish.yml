@@ -49,7 +49,7 @@ jobs:
         uses: actions/setup-node@v4
         with:
           # npm trusted publishing requires npm 11.5.1+
-          node-version: '24'
+          node-version-file: .nvmrc
 
       - name: Restore .NET tools
         run: dotnet tool restore
@@ -134,7 +134,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '24'
+          node-version-file: .nvmrc
 
       - name: Push NuGet packages
         env:

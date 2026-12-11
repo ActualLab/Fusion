@@ -21,7 +21,7 @@ RUN dotnet tool restore \
     && dotnet mdsnippets docs
 
 # 2) Build the VitePress site + docs MCP index (mcp-index.json). Node only.
-FROM node:22-bookworm AS site
+FROM node:24-bookworm AS site
 WORKDIR /repo/docs
 COPY docs/package.json docs/package-lock.json ./
 RUN npm ci
@@ -29,7 +29,7 @@ COPY --from=snippets /repo/docs/ /repo/docs/
 RUN npm run docs:build
 
 # 3) Runtime: static docs host + MCP server + ripgrep over the Fusion source.
-FROM node:22-bookworm-slim AS runtime
+FROM node:24-bookworm-slim AS runtime
 RUN apt-get update \
     && apt-get install -y --no-install-recommends ripgrep util-linux \
     && rm -rf /var/lib/apt/lists/*

@@ -10,7 +10,7 @@
     "smoke": "node scripts/smoke.mjs"
   },
   "engines": {
-    "node": ">=20"
+    "node": ">=24.15.0"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.29.0",
