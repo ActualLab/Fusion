@@ -1,5 +1,5 @@
 ---
-allowed-tools: Read, Edit, Bash, Glob, Grep, WebFetch, AskUserQuestion, Skill, mcp__voxt-robokitty__list_messages, mcp__voxt-robokitty__post_message
+allowed-tools: Read, Edit, Bash, Glob, Grep, WebFetch, AskUserQuestion, Skill, mcp__voxt__list_messages, mcp__voxt__post_message
 description: Publish NuGet (.NET) and npm (TS) packages via the Publish GitHub workflow, update the changelog, then announce the release
 argument-hint: "[-post-only] [-test|-smoke-test|-no-test] [-changelog|-no-changelog] [-post|-no-post]"
 ---
@@ -195,7 +195,7 @@ creating it from your machine: a tag created locally may point at a different co
 ### Step 7: Announce the release (skip with `-no-post`)
 
 Announce in Fusion's "🎉Releases" chat on Voxt — chat id
-`s-1KCdcYy9z2-uJVPKZsbEo` — using `mcp__voxt-robokitty__post_message`.
+`s-1KCdcYy9z2-uJVPKZsbEo` — using `mcp__voxt__post_message`.
 
 **1. Link the GitHub release.** The announcement's "More details:" link is the release
 page, `https://github.com/ActualLab/Fusion/releases/tag/v<version>` — it exists as soon as
@@ -203,7 +203,7 @@ Step 6 is done, so there's no need to wait for the docs site to rebuild with the
 Check it resolves (`gh release view`) before posting.
 
 **2. Match the channel's voice.** Read back up to **100 messages**
-(`mcp__voxt-robokitty__list_messages` on the same chat id; it lists from the start of the
+(`mcp__voxt__list_messages` on the same chat id; it lists from the start of the
 chat, so pass `afterId` = the chat's last id minus 100 to get the latest ones) and study the past
 release announcements — the ones from **Alex Yakunin** and **RoboKitty**, which
 are the model to imitate. A short tail isn't enough: releases are spaced out, so
