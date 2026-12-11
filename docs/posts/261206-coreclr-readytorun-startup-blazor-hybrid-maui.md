@@ -1,10 +1,13 @@
 ---
 description: Everything we did to improve the mobile cold start of Voxt, a Blazor Hybrid app on MAUI, on CoreCLR + ReadyToRun. First, removing JIT work from startup, which made CoreCLR as fast as Native AOT. Then an uncompressed assembly store, no startup no-GC region, the system splash screen, script preloads and a smaller JavaScript bundle. Also why a client-side cache matters more than any of these, and what didn't help.
+image: /img/og/261206-coreclr-readytorun-startup-blazor-hybrid-maui.jpg
 ---
 
 # Improving CoreCLR + R2R Startup of a Blazor Hybrid App on MAUI
 
 **Published:** 2026-12-06 by Alex Yakunin
+
+<img src="/img/og/261206-coreclr-readytorun-startup-blazor-hybrid-maui.jpg" alt="Startup changes and their savings in Voxt, a Blazor Hybrid app on MAUI: time to first screen went from 650 ms to 480 ms" style="width: 100%; max-width: 900px; border-radius: 8px;" />
 
 [Voxt](https://voxt.ai) is a .NET MAUI Blazor Hybrid app, so its first screen is rendered in a
 WebView. In [.NET 11: CoreCLR + ReadyToRun Beats Native AOT on Mobile](./261205-dotnet-11-coreclr-readytorun-vs-native-aot-mobile.md), we compared the two
