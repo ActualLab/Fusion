@@ -48,6 +48,7 @@ public sealed class RpcCommandHandler(IServiceProvider services) : ICommandHandl
         async Task HandleWithRerouting() {
             var baseExecutionState = context.ExecutionState;
             var preFinalExecutionState = baseExecutionState.PreFinalState;
+            var itemsBackup = context.Items.Snapshot;
             var rerouteCount = 0;
             while (true) {
                 var args = ArgumentList.New(command, cancellationToken);
@@ -89,9 +90,17 @@ public sealed class RpcCommandHandler(IServiceProvider services) : ICommandHandl
                 }
                 catch (RpcRerouteException e) {
                     Services.ThrowIfDisposedOrDisposing();
+                    // Re-executing a committed operation would apply its effects twice
+                    if (context.TryGetOperation()?.Scope is { IsCommitted: true })
+                        throw;
+
                     ++rerouteCount;
                     RpcInstruments.RegisterReroute(rpcMethodDef, routingMode);
                     context.ResetResult();
+                    // The next attempt must start a new operation: the failed one's scope is closed,
+                    // and the scope providers would dispose it once again
+                    context.ChangeOperation(null);
+                    context.Items.Snapshot = itemsBackup;
                     Log.LogWarning(e, "Rerouting command #{RerouteCount}: {Command}",
                         rerouteCount, context.UntypedCommand);
                     await rpcHub.InternalServices.OutboundCallOptions.ReroutingDelayer
