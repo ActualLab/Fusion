@@ -49,6 +49,13 @@ public static class Errors
     public static Exception CommandMustImplementICommandOfTResult(Type commandType)
         => new InvalidOperationException($"Command type '{commandType}' must implement {typeof(ICommand<>)}.");
 
+    public static Exception NestedCommandCannotRunRemotely(Type commandType, Exception? innerException = null)
+        => new InvalidOperationException(
+            $"Nested command '{commandType}' is routed to another host, but a nested command runs " +
+            "as a part of its outer command's operation, so it can only run locally. " +
+            $"Call it with isOutermost: true, or make the outer command an {nameof(IDelegatingCommand)}.",
+            innerException);
+
     public static Exception LocalCommandHasNoHandler()
         => new InvalidOperationException("LocalCommand.Handler is null.");
 

@@ -59,8 +59,10 @@ public class ShardValueService(IServiceProvider services) : IShardValueService
         if (command.ExtraCount > 0) {
             var nextKey = $"next_{command.Key}";
             var nextShardKey = command.ShardKey + 1;
+            // The next shard may be owned by another node, so the next command runs as an outermost one
             await Commander.Call(
                 new ShardValueService_Set(nextShardKey, nextKey, value, command.ExtraCount - 1),
+                isOutermost: true,
                 cancellationToken).ConfigureAwait(false);
 
             var nextValue = await GetValue(nextShardKey, nextKey, cancellationToken).ConfigureAwait(false);

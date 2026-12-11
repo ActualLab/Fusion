@@ -3,6 +3,7 @@ using ActualLab.Interception;
 using ActualLab.Rpc;
 using ActualLab.Rpc.Diagnostics;
 using ActualLab.Rpc.Infrastructure;
+using CommanderErrors = ActualLab.CommandR.Internal.Errors;
 using Errors = ActualLab.Rpc.Internal.Errors;
 
 namespace ActualLab.CommandR.Rpc;
@@ -56,6 +57,8 @@ public sealed class RpcCommandHandler(IServiceProvider services) : ICommandHandl
                 var route = peer.Route;
                 try {
                     if (peer.ConnectionKind is not RpcPeerConnectionKind.Local) {
+                        if (!context.IsOutermost)
+                            throw CommanderErrors.NestedCommandCannotRunRemotely(command.GetType());
                         if (!rpcMethodDef.RemoteExecutionMode.HasFlag(RpcRemoteExecutionMode.AwaitForConnection)
                             && !peer.ConnectionState.Value.IsConnected())
                             throw Errors.OutboundCallFailedNoConnection();
@@ -90,6 +93,9 @@ public sealed class RpcCommandHandler(IServiceProvider services) : ICommandHandl
                 }
                 catch (RpcRerouteException e) {
                     Services.ThrowIfDisposedOrDisposing();
+                    // A nested command runs in its outer command's operation, which can't follow it elsewhere
+                    if (!context.IsOutermost)
+                        throw CommanderErrors.NestedCommandCannotRunRemotely(command.GetType(), e);
                     // Re-executing a committed operation would apply its effects twice
                     if (context.TryGetOperation()?.Scope is { IsCommitted: true })
                         throw;
