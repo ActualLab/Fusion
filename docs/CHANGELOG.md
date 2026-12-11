@@ -11,6 +11,32 @@ It isn't included into the NuGet package version.
 To track updates in real time, see ["Fusion/🎉Releases" on Voxt.ai](https://voxt.ai/chat/s-1KCdcYy9z2-uJVPKZsbEo).
 
 
+## 16.2.52+b5345fb2b | npm: 16.2.52
+
+Release date: 2026-12-11
+
+A CommandR fix for meshes and sharded backends: a rerouted command now runs in a new operation.
+Thanks to Dmitrii Filippov for the fix. Read "Breaking Changes" first if a command handler of yours
+calls another command that can run on a different host.
+
+### Breaking Changes
+- A nested command can't run on another host. It runs as a part of its outer command's operation,
+  so `RpcCommandHandler` now throws `InvalidOperationException` when a nested command is routed
+  to a remote peer, or rerouted after a shard move. Such commands used to run on the other node
+  silently, outside the outer operation and its transaction. Call them with
+  `Commander.Call(command, isOutermost: true, ...)`, or make the outer command an `IDelegatingCommand`.
+
+### Fixed
+- A rerouted command runs in a new operation
+  ([#218](https://github.com/ActualLab/Fusion/pull/218) by Dmitrii Filippov).
+  When a shard moved mid-execution, the reroute retried the command in the same `CommandContext`,
+  so the retry reused the failed attempt's closed `DbOperationScope`: it failed with
+  "Operation scope is already closed", and the pooled `DbContext` got disposed twice, so later
+  reads failed with `ObjectDisposedException` long after the move.
+  `DbOperationScope.DisposeAsync` is idempotent now, and a command that has already committed
+  its operation isn't re-executed by a reroute.
+
+
 ## 16.2.45+ee2af59fc | npm: 16.2.45
 
 Release date: 2026-12-07
