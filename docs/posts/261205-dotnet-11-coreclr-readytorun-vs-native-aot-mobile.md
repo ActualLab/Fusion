@@ -6,9 +6,6 @@ description: We measured Native AOT against CoreCLR + ReadyToRun on Voxt, a MAUI
 
 **Published:** 2026-12-05 by Alex Yakunin
 
-> **Disclosure:** I am the author of Fusion, and Voxt (ActualChat) is our app. Claude did most of the
-> builds and measurements described here and wrote parts of this post.
-
 [Voxt](https://voxt.ai) is a chat app built on [Fusion](https://github.com/ActualLab/Fusion): a .NET MAUI Blazor Hybrid client for Android,
 iOS, Windows and macOS, and a server. In .NET 11, MAUI apps on Android, iOS and Mac Catalyst run on
 CoreCLR by default (Mono is still available as an opt-in), and on Android, Release builds are

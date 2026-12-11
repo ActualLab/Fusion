@@ -6,9 +6,6 @@ description: Everything we did to improve the mobile cold start of Voxt, a Blazo
 
 **Published:** 2026-12-06 by Alex Yakunin
 
-> **Disclosure:** I am the author of Fusion, and Voxt (ActualChat) is our app. Claude did most of the
-> builds and measurements described here and wrote parts of this post.
-
 [Voxt](https://voxt.ai) is a .NET MAUI Blazor Hybrid app, so its first screen is rendered in a
 WebView. In [.NET 11: CoreCLR + ReadyToRun Beats Native AOT on Mobile](./261205-dotnet-11-coreclr-readytorun-vs-native-aot-mobile.md), we compared the two
 runtimes on it. This post describes everything we did to make it start fast on CoreCLR + R2R. Removing the JIT work
