@@ -11,6 +11,13 @@ It isn't included into the NuGet package version.
 To track updates in real time, see ["Fusion/🎉Releases" on Voxt.ai](https://voxt.ai/chat/s-1KCdcYy9z2-uJVPKZsbEo).
 
 
+## 16.2.58+7601bbb60 | npm: 16.2.58
+
+Release date: 2026-12-12
+
+No functional changes: this release has the same code as 16.2.52, so 16.2.52's notes below still apply.
+It also publishes the packages to GitHub Packages, which failed for 16.2.52.
+
 ## 16.2.52+b5345fb2b | npm: 16.2.52
 
 Release date: 2026-12-11
