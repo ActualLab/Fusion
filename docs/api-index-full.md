@@ -1303,7 +1303,7 @@ Abstract visitor for reading items from an `ArgumentList`.
 
 Abstract visitor for writing items into an `ArgumentList`.
 
-###### `Interceptor`, `InterceptorExt`
+###### `Interceptor`
 
 Base class for method interceptors that handle proxy method calls and dispatch them to typed or untyped handlers.
 
@@ -1915,7 +1915,7 @@ This type is used to serialize null values for polymorphic arguments. You should
 
 Serializes batches of RPC messages into frame buffers and parses messages back out of them.
 
-###### `ByteArgumentListSerializerV4`
+###### `ByteArgumentListSerializer`
 
 V4 binary `ArgumentListSerializer` that supports polymorphic argument serialization.
 
@@ -1931,13 +1931,13 @@ Compact variant of `RpcByteMessageSerializerV4` that transmits method references
 
 Compact variant of `RpcByteMessageSerializerV5` that transmits method references as hash codes only.
 
-###### `TextArgumentListSerializerV4`
+###### `TextArgumentListSerializer`
 
 V4 text-based `ArgumentListSerializer` that uses a unit-separator delimiter between arguments.
 
-###### `TextArgumentListSerializerV4NP`
+###### `TextArgumentListSerializerNP`
 
-A non-polymorphic variant of `TextArgumentListSerializerV4` that rejects polymorphic serialization.
+A non-polymorphic variant of `TextArgumentListSerializer` that rejects polymorphic serialization.
 
 ###### `RpcTextMessageSerializerV3`
 
