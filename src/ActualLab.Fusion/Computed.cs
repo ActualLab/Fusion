@@ -538,7 +538,7 @@ public abstract partial class Computed : IComputed, IGenericTimeoutHandler
             case ConsistencyState.Computing:
                 throw Errors.WrongComputedState(ConsistencyState);
             case ConsistencyState.Invalidated:
-                dependant.Invalidate(immediately: false, new InvalidationSource(dependant));
+                dependant.Invalidate(immediately: false, new InvalidationSource(this));
                 return false;
             }
 
