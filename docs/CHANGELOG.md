@@ -11,6 +11,16 @@ It isn't included into the NuGet package version.
 To track updates in real time, see ["Fusion/🎉Releases" on Voxt.ai](https://voxt.ai/chat/s-1KCdcYy9z2-uJVPKZsbEo).
 
 
+## 16.2.60+907c7ded0 | npm: 16.2.60
+
+Release date: 2026-12-13
+
+### Fixed
+- Fusion: a computed invalidated through an already-invalidated dependency no longer records
+  itself as the source of its own invalidation. Under `InvalidationTrackingMode.WholeChain`,
+  the self-referencing source made `GetInvalidationOrigin()` and `InvalidationSource.Origin`
+  spin forever on the resulting cycle — including inside `FusionMonitor`.
+
 ## 16.2.58+7601bbb60 | npm: 16.2.58
 
 Release date: 2026-12-12
