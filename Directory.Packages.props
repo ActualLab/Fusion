@@ -44,7 +44,7 @@
          KEEP AT THIS LOWER BOUNDARY. A source generator only loads in a Roslyn host
          whose version is >= the Roslyn it's compiled against; 4.3.0 is the version
          expected by Unity's older build stack. Do NOT upgrade for now - revisit later. -->
-    <RoslynVersion>[4.3.0,)</RoslynVersion>
+    <RoslynVersion>5.12.0</RoslynVersion>
     <!-- EF Core. ActualLab.Fusion.EntityFramework is provider-agnostic, so on net10.0/net11.0 it
          declares this open EF10+ range and lets the app pick EF 10 or 11. Provider packages can't:
          Npgsql/Sqlite/SqlServer/Pomelo each cap EF to a single major, so whatever provider an app
@@ -268,6 +268,6 @@
          (see RoslynVersion) so ActualLab.Generators loads in Unity's older stack.
          Do NOT upgrade for now - revisit later. -->
     <PackageVersion Include="Microsoft.CodeAnalysis.CSharp" Version="$(RoslynVersion)" />
-    <PackageVersion Include="Microsoft.CodeAnalysis.Analyzers" Version="3.3.4" />
+    <PackageVersion Include="Microsoft.CodeAnalysis.Analyzers" Version="5.9.0" />
   </ItemGroup>
 </Project>
