@@ -85,7 +85,7 @@
     <EntityFrameworkCoreMySqlVersion3>[3.2.7,)</EntityFrameworkCoreMySqlVersion3>
     <!-- Serialization -->
     <NewtonsoftJsonVersion>[13.0.4,)</NewtonsoftJsonVersion>
-    <MemoryPackVersion>[1.21.4,)</MemoryPackVersion>
+    <MemoryPackVersion>1.22.0</MemoryPackVersion>
     <MessagePackVersion>[4.0.0,)</MessagePackVersion>
     <!-- The System.Text.Json version MessagePack v4 requires on the targets that don't have .NET 8+ -->
     <MessagePackSystemTextJsonVersion>[8.0.5,)</MessagePackSystemTextJsonVersion>
