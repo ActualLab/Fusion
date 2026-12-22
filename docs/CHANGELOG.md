@@ -11,6 +11,34 @@ It isn't included into the NuGet package version.
 To track updates in real time, see ["Fusion/🎉Releases" on Voxt.ai](https://voxt.ai/chat/s-1KCdcYy9z2-uJVPKZsbEo).
 
 
+## 16.2.63+d59064f79 | npm: 16.2.63
+
+Release date: 2026-12-22
+
+Secrets that commands carry no longer have to end up in the operation log and in database backups:
+the Operations Framework now masks sanitized values in the commands it stores.
+
+### Breaking Changes
+- An `ICompletion<TCommand>` handler gets a command with masked `SanitizedString<T>` members and
+  `Sanitizer.MaybeSanitize<T>(...)` getters on every host except the one that ran the command.
+  If your handlers need the actual values there, turn masking off:
+  `services.AddSingleton(_ => DbLogEntrySerializer.Default with { UseSanitization = false })`.
+- `SanitizedString<T>` is now serialized masked inside a `Sanitization.Begin()` scope; earlier
+  its serializers ignored the scope. Outside of a scope, which is where RPC and your own
+  serialization code run unless you open one, it's still serialized as the raw value.
+
+### Added
+- `DbLogEntrySerializer.UseSanitization`, `true` by default: sanitized values are masked in the command
+  stored in `_Operations`, and in the one inside an `OperationCompletion` event in `_Events`.
+  Command events stay raw, because they're executed later, and so do the arguments of recorded
+  invalidation calls. `Session` is stored raw as well. No migration is needed. See
+  [Operations Framework Serialization](./PartO-Serialization.md#sanitization).
+
+### Fixed
+- A log sink that serializes its arguments, rather than calling `ToString()` on them, no longer gets
+  the raw value of `SanitizedString<T>` from `SanitizingLogger`, provided it serializes them during
+  the log call.
+
 ## 16.2.60+907c7ded0 | npm: 16.2.60
 
 Release date: 2026-12-13
