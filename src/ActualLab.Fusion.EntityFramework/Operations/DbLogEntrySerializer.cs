@@ -1,3 +1,5 @@
+using ActualLab.Compliance;
+
 namespace ActualLab.Fusion.EntityFramework.Operations;
 
 /// <summary>
@@ -37,6 +39,10 @@ public sealed record DbLogEntrySerializer
     // written column then, and mapped regardless.
     public bool MustDeserializeLegacyEvents { get; init; } = true;
 
+    // Masks sanitized values in the commands that are stored, but never executed: DbOperation's
+    // command and the one inside OperationCompletion. Events and invalidation calls stay raw.
+    public bool UseSanitization { get; init; } = true;
+
     // For the *Data columns. Must be type-decorating: a payload is polymorphic - an ICommand, an
     // event's value - so the concrete type has to travel with it.
     public IByteSerializer ByteSerializer { get; init; } = MessagePackByteSerializer.DefaultTypeDecorating;
@@ -48,10 +54,13 @@ public sealed record DbLogEntrySerializer
     // Serialization
 
     // T is a reference type because every payload here is polymorphic - the serializers are
-    // type-decorating for exactly that reason
-    public (string? Text, byte[]? Data) Serialize<T>(T? value)
+    // type-decorating for exactly that reason.
+    // mustSanitize: the payload is only a record of what happened, so it can be masked.
+    public (string? Text, byte[]? Data) Serialize<T>(T? value, bool mustSanitize = false)
         where T : class
     {
+        // Suspend() rather than no scope: what's stored must not depend on the caller's scope
+        using var _ = mustSanitize && UseSanitization ? Sanitization.Begin() : Sanitization.Suspend();
         if (Format is DataFormat.Text)
             return (TextSerializer.Write(value, typeof(T)), null);
 

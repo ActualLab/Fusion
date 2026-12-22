@@ -43,7 +43,7 @@ See also: [Full API Index](api-index-full.md) (~1000 lines).
 ### Compliance — [PartSan.md](PartSan.md)
 - `Sanitizer` — maps a raw string to its renderable form; non-virtual `Apply` / `MaybeApply` pass `null` through, custom policies override `protected Sanitize(string)`, one cached instance per type
 - `Sanitizers` — built-in policies: `Hidden`, `LengthHint`, `PrefixAndLengthHint`, `Fingerprint`, `SessionString`, `UriQuery`, `RpcRequestQuery`
-- `SanitizedString<TSanitizer>` (struct) — string member that masks when rendered, serializes raw
+- `SanitizedString<TSanitizer>` (struct) — string member that masks when rendered or serialized inside a `Sanitization` scope, raw otherwise
 - `ISanitized` / `ISanitizedString` — tags a type whose `ToString()` honors the ambient scope
 - `Sanitization` — ambient switch; `IsActive` is **`false` by default**, `Begin()` / `Suspend()` return a `Scope` (thread-static, not `await`-flowing)
 - `SanitizingLogger`, `SanitizingLoggerFactory`, `AddSanitizingLoggerFactory()` / `Sanitizing()` — mask `ISanitized` values in the log and nowhere else
@@ -285,6 +285,7 @@ See also: [Full API Index](api-index-full.md) (~1000 lines).
 - `DbOperation` — persisted operation entity for cross-host replication
 - `DbEvent` — persisted operation event entity with delayed processing
 - `DbLogEntrySerializer` (record) — how `_Operations` and `_Events` serialize their payloads; DI-registered, with a static `Default` fallback
+- `DbLogEntrySerializer.UseSanitization` — masks sanitized values in stored commands (`true` by default)
 - `DbLogEntrySerializer.Format` — `DataFormat.Bytes` (MessagePack, the default) / `DataFormat.Text`
 - `DbLogEntryModelBuilderExt.IgnoreUnusedOperationsFrameworkColumns()` — maps away the unused payload columns
 

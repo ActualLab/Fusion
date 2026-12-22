@@ -44,12 +44,12 @@ Authenticating alice with <<sk* [16-31]>>
 sk-7f3a91b8c2e4d6f0
 ```
 
-The masking lives entirely in `ToString()`. Everything else about the type is deliberately
+The masking applies to `ToString()` and to serialization. Everything else about the type is deliberately
 transparent:
 
 | Member | Behavior |
 |--------|----------|
-| `ToString()` | The masked form while [sanitization is active](#turning-sanitization-on), the raw string otherwise |
+| `ToString()`, and serialization | The masked form while [sanitization is active](#turning-sanitization-on), the raw string otherwise |
 | `Value` | The raw string, always |
 | `implicit operator SanitizedString<T>(string?)` | Assign a `string` and it just works |
 | `explicit operator string(...)` | **Explicit** on purpose, so the raw value can't slip into an interpolation by accident |
@@ -74,11 +74,11 @@ using (Sanitization.Begin())
 
 ## Wire Compatibility
 
-**Serialization always carries the raw value.** Masking is a rendering concern, and a masked value
-on the wire would be silent data loss — the secret would be gone, not hidden.
+**Outside of a sanitization scope, serialization carries the raw value.** Nothing in RPC opens such
+a scope, so the receiving side always gets the actual value.
 
-Every format ships a converter that reads and writes the raw string, byte for byte identical to
-what a plain `string` member produces:
+Every format ships a converter that reads and writes the value as a string, byte for byte identical
+to what a plain `string` member produces:
 
 | Format | Converter |
 |--------|-----------|
@@ -131,11 +131,15 @@ MessagePackByteSerializer: True
 SystemJsonSerializer: True
 ```
 
-::: warning This protects logs, not sinks that serialize
-`SanitizedString<T>` stops a secret from reaching a log line, an exception message, or a
-`ToString()`-based diagnostic. It does **nothing** about a sink that serializes — an RPC call, a
-database column, a JSON audit trail, an outbound webhook all receive the raw value. That's by
-design; if a value must not reach a particular sink, don't send it there.
+**Inside a scope, the converters write the masked form.** That's how a structured log sink that
+serializes its arguments stays safe, and how you can store a masked copy of an object: open a
+`Sanitization.Begin()` scope around the serializer call. The masked copy can be deserialized, but
+the original value can't be restored from it.
+
+::: warning Sinks that serialize outside of a scope get the raw value
+An RPC call, a database column, a JSON audit trail, an outbound webhook all receive the raw value
+unless the code that serializes it opens a scope. The one built-in sink that does is the
+[operation log](./PartO-Serialization.md#sanitization): it masks the commands it stores.
 :::
 
 With MemoryPack (`ActualLab.Serialization.MemoryPack`), also add `[MemoryPackAllowSerialize]`
@@ -281,8 +285,8 @@ sk-7f3a91b8c2e4d6f0
 ```
 
 ::: danger Why off by default
-A masking member is usually written as `get => Sanitizer.MaybeSanitize<T>(field)` — and a
-**serializer reads that same getter**. Were masking on by default, the masked form would be what
+**Serializers honor the scope**: `SanitizedString<T>` converters do, and so does any member written
+as `get => Sanitizer.MaybeSanitize<T>(field)`. Were masking on by default, the masked form would be what
 lands on the wire and in the database: silent data loss no compiler can catch. So masking is off
 until something asks for it, and the thing that asks is [`SanitizingLogger`](#sanitizinglogger),
 which opens a `Begin()` scope around each log call — on the logging thread only.
@@ -397,7 +401,7 @@ using (Sanitization.Begin())
 
 ### Don't do this in a serialized member
 
-The reason `SanitizedString<T>` exists at all is that the obvious shortcut is a data-loss bug:
+A getter that masks **unconditionally** is a data-loss bug:
 
 <!-- snippet: PartSan_DontMaskInGetter -->
 ```cs
@@ -428,9 +432,9 @@ WriteLine(SystemJsonSerializer.Default.Write(bad));
 ```
 
 That's `{"apiKey":"<<hidden>>"}` — System.Text.Json escapes `<` and `>` by default. The mask went
-on the wire and into the database; the key is gone. `SanitizedString<T>` makes this
-impossible — its converters read `Value` and never call `ToString()`. **If a member is serialized,
-never apply a sanitizer in its getter.**
+on the wire and into the database; the key is gone. **If a member
+is serialized, never call `Sanitizer.Sanitize` in its getter** — use `SanitizedString<T>` or
+`Sanitizer.MaybeSanitize`, which mask only inside a scope.
 
 ## Writing Your Own
 

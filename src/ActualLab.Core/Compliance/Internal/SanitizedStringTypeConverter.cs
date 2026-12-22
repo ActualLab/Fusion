@@ -9,8 +9,8 @@ namespace ActualLab.Compliance.Internal;
 /// TypeConverter for <see cref="SanitizedString{TSanitizer}"/>, enabling string-based conversion.
 /// </summary>
 /// <remarks>
-/// Converting to string yields the raw value, not the masked one: this feeds serialization, and a
-/// masked value on the wire would be data loss. <see cref="object.ToString"/> is the masked path.
+/// This feeds serialization, so it follows the same rule as the serializers: the raw value,
+/// or the masked one while <see cref="Sanitization"/> is active.
 /// </remarks>
 public class SanitizedStringTypeConverter : TypeConverter
 {
@@ -21,7 +21,7 @@ public class SanitizedStringTypeConverter : TypeConverter
         ITypeDescriptorContext? context, CultureInfo? culture, object? value, Type destinationType)
     {
         if (destinationType == typeof(string))
-            return ((ISanitizedString)value!).Value;
+            return ((ISanitizedString)value!).ToString()!;
         return base.ConvertTo(context, culture, value, destinationType)!;
     }
 

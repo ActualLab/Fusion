@@ -457,7 +457,7 @@ The built-in policies, each named after what it leaves visible and each passing 
 
 ###### `SanitizedString<TSanitizer>` (struct), `ISanitizedString`
 
-A drop-in for a `string` member whose `ToString()` masks while `Sanitization.IsActive` and serializes its raw value always - converters ship for System.Text.Json and MessagePack, and with the Newtonsoft.Json, MemoryPack and Nerdbank packages. `ISanitizedString` is the non-generic face, so a serializer or log formatter can read `Value` without knowing the policy.
+A drop-in for a `string` member whose `ToString()` and serialization mask while `Sanitization.IsActive` and carry the raw value otherwise - converters ship for System.Text.Json and MessagePack, and with the Newtonsoft.Json, MemoryPack and Nerdbank packages. `ISanitizedString` is the non-generic face, so a serializer or log formatter can read `Value` without knowing the policy.
 
 ###### `SanitizingLogger`, `SanitizingLoggerFactory`, `SanitizingLoggerFactoryExt`
 
@@ -3114,7 +3114,7 @@ Processes `OperationEvent` instances stored as `DbEvent` entries, dispatching co
 
 ###### `DbLogEntrySerializer`
 
-How the `_Operations` and `_Events` tables serialize their payloads. Every payload has a text and a binary column; `Format` is a `DataFormat` and decides which one new rows use (`Bytes`, i.e. MessagePack, by default), and a read takes whichever one carries the payload. `TextSerializer` and `ByteSerializer` are set independently of `Format`. DI-registered and replaceable; the static `Default` is what a log entry serializing itself outside DI falls back to.
+How the `_Operations` and `_Events` tables serialize their payloads. Every payload has a text and a binary column; `Format` is a `DataFormat` and decides which one new rows use (`Bytes`, i.e. MessagePack, by default), and a read takes whichever one carries the payload. `TextSerializer` and `ByteSerializer` are set independently of `Format`. `UseSanitization` (`true` by default) masks sanitized values in stored commands, but not in events to execute or invalidation calls. DI-registered and replaceable; the static `Default` is what a log entry serializing itself outside DI falls back to.
 
 ###### `DbLogEntryModelBuilderExt`
 

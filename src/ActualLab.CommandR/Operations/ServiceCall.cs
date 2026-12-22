@@ -1,3 +1,4 @@
+using ActualLab.Compliance;
 using ActualLab.Interception;
 using ActualLab.Interception.Serialization;
 using MessagePack;
@@ -36,14 +37,14 @@ public sealed partial record ServiceCall
     // a second copy of them, so there is no state here that can disagree with Arguments.
     [JsonIgnore, DataMember(Order = 2), Key(2)]
     public byte[] ArgumentData
-        => ByteArgumentListSerializer.Serialize(Arguments, needsPolymorphism: true);
+        => SerializeArguments(ByteArgumentListSerializer);
 
     // STJ and Newtonsoft.JSON
     // No IgnoreDataMember here: Newtonsoft honours it too, and that is what would hide this
     // property from it. MessagePack skips it via IgnoreMember, and the MemoryPack formatter never writes it.
     [JsonInclude, IgnoreMember]
     public string ArgumentText
-        => EncodingExt.Utf8NoBom.GetString(TextArgumentListSerializer.Serialize(Arguments, needsPolymorphism: true));
+        => EncodingExt.Utf8NoBom.GetString(SerializeArguments(TextArgumentListSerializer));
 
     // A Result rather than an ArgumentList: a record for a service this host doesn't know still
     // has to travel through it - the applier drops such a record by its ServiceType, and only a
@@ -84,7 +85,7 @@ public sealed partial record ServiceCall
         return new() {
             ServiceType = NewServiceTypeRef(serviceType, method, methodName),
             MethodName = methodName,
-            Arguments = arguments
+            Arguments = arguments,
         };
     }
 
@@ -150,6 +151,13 @@ public sealed partial record ServiceCall
         return new TypeRef(type).WithoutAssemblyVersions();
     }
 
+    // The call is going to be made with these arguments, so they're never masked:
+    // a masked one would silently invalidate a different computed.
+    private byte[] SerializeArguments(ArgumentListSerializer serializer)
+    {
+        using var _ = Sanitization.Suspend();
+        return serializer.Serialize(Arguments, needsPolymorphism: true);
+    }
 
     [UnconditionalSuppressMessage("Trimming", "IL2026",
         Justification = "We assume serialization related code is fully preserved")]

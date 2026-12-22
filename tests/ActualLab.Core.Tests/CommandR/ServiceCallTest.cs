@@ -1,3 +1,4 @@
+using ActualLab.Compliance;
 using ActualLab.Interception;
 using ActualLab.Reflection;
 using ActualLab.Interception.Serialization;
@@ -212,6 +213,25 @@ public class ServiceCallTest(ITestOutputHelper @out) : TestBase(@out)
         restored.Arguments.Get<int>(1).Should().Be(2);
     }
 
+    [Theory]
+    [InlineData(SerializerKind.MemoryPack)]
+    [InlineData(SerializerKind.MessagePack)]
+    [InlineData(SerializerKind.SystemJson)]
+    [InlineData(SerializerKind.NewtonsoftJson)]
+    public void ArgumentsAreNeverMasked(SerializerKind serializerKind)
+    {
+        // arrange
+        var argument = new SanitizedString<Sanitizers.Hidden>("secret");
+        var source = NewInvocation("GetByKey", ArgumentList.New(argument, CancellationToken.None));
+
+        // act
+        using var _ = Sanitization.Begin();
+        var restored = RoundTrip(source, serializerKind);
+
+        // assert
+        restored.Arguments.Get<SanitizedString<Sanitizers.Hidden>>(0).Value.Should().Be("secret");
+    }
+
     // Nested types
 
     public interface ITestTarget
@@ -227,6 +247,10 @@ public class ServiceCallTest(ITestOutputHelper @out) : TestBase(@out)
         // Not on ITestTarget - the case a service's own compute method can be in
         protected virtual int AddInternal(int a, int b, CancellationToken cancellationToken = default)
             => a + b;
+
+        public virtual string GetByKey(
+            SanitizedString<Sanitizers.Hidden> key, CancellationToken cancellationToken = default)
+            => key.Value;
 
         // Its declared parameter type is polymorphic, unlike Add's
         public virtual string Handle(object value, CancellationToken cancellationToken = default)

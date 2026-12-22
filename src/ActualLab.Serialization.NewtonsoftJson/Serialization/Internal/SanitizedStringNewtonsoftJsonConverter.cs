@@ -5,7 +5,7 @@ namespace ActualLab.Serialization.Internal;
 
 /// <summary>
 /// Newtonsoft.Json converter for <see cref="SanitizedString{TSanitizer}"/> - reads and writes
-/// the raw value as a plain JSON string, so the wire form matches a <see cref="string"/>.
+/// it as a plain JSON string, masked while <see cref="Sanitization"/> is active.
 /// </summary>
 public class SanitizedStringNewtonsoftJsonConverter : Newtonsoft.Json.JsonConverter
 {
@@ -13,9 +13,7 @@ public class SanitizedStringNewtonsoftJsonConverter : Newtonsoft.Json.JsonConver
         => objectType.IsGenericType && objectType.GetGenericTypeDefinition() == typeof(SanitizedString<>);
 
     public override void WriteJson(JsonWriter writer, object? value, Newtonsoft.Json.JsonSerializer serializer)
-        // ToString() renders the masked form while sanitization is active, so the raw value is
-        // taken through ISanitizedString - writing a masked value to the wire would be data loss.
-        => writer.WriteValue(((ISanitizedString?)value)?.Value);
+        => writer.WriteValue(((ISanitizedString?)value)?.ToString());
 
     [UnconditionalSuppressMessage("Trimming", "IL2072", Justification = "We assume JSON converter code is preserved")]
     [UnconditionalSuppressMessage("Trimming", "IL2067", Justification = "We assume JSON converter code is preserved")]

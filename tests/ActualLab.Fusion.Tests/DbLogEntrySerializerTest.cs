@@ -1,8 +1,11 @@
+using System.Runtime.Serialization;
 using ActualLab.CommandR.Operations;
+using ActualLab.Compliance;
 using ActualLab.Fusion.EntityFramework.Operations;
 using ActualLab.Fusion.Tests.Services;
 using ActualLab.Interception;
 using ActualLab.Reflection;
+using MessagePack;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 
@@ -244,7 +247,93 @@ public class DbLogEntrySerializerTest
         operationType.FindProperty("CommandData").Should().NotBeNull();
     }
 
+    [Theory]
+    [InlineData(DataFormat.Bytes)]
+    [InlineData(DataFormat.Text)]
+    public void OperationCommandIsMaskedAndItsInvalidationCallsAreNot(DataFormat format)
+    {
+        // arrange
+        var serializer = Get(format);
+
+        // act
+        var restored = new DbOperation(NewSecretOperation(), serializer).ToModel(serializer);
+
+        // assert
+        AssertMasked(restored.Command);
+        AssertRaw(restored.InvalidationCalls.Single());
+    }
+
+    [Theory]
+    [InlineData(DataFormat.Bytes)]
+    [InlineData(DataFormat.Text)]
+    public void OperationCompletionCommandIsMaskedAndItsInvalidationCallsAreNot(DataFormat format)
+    {
+        // arrange
+        var serializer = Get(format);
+        var operation = NewSecretOperation();
+
+        // act
+        var dbEvent = new DbEvent(operation, OperationCompletion.New(operation), Moment.EpochStart, serializer: serializer);
+        var restored = (OperationCompletion)dbEvent.ToModel(serializer).Value!;
+
+        // assert
+        AssertMasked(restored.Command);
+        AssertRaw(restored.InvalidationCalls.Single());
+    }
+
+    [Theory]
+    [InlineData(DataFormat.Bytes)]
+    [InlineData(DataFormat.Text)]
+    public void CommandEventStaysRawEvenInsideASanitizationScope(DataFormat format)
+    {
+        // arrange
+        // DbEventProcessor executes such a command later, so masking it would be data loss
+        var serializer = Get(format);
+        var @event = new OperationEvent("e-1", new SecretCommand("k", "pin-1") { Note = "note-1" });
+
+        // act
+        DbEvent dbEvent;
+        using (Sanitization.Begin())
+            dbEvent = new DbEvent(@event, serializer: serializer);
+
+        // assert
+        AssertRaw(dbEvent.ToModel(serializer).Value);
+    }
+
+    [Fact]
+    public void UseSanitizationCanBeTurnedOff()
+    {
+        // arrange
+        var serializer = Bytes with { UseSanitization = false };
+
+        // act
+        var restored = new DbOperation(NewSecretOperation(), serializer).ToModel(serializer);
+
+        // assert
+        AssertRaw(restored.Command);
+    }
+
     // Nested types
+
+    [DataContract, MessagePackObject]
+    public sealed partial record SecretCommand(
+        [property: DataMember(Order = 0), Key(0)] string Key,
+        [property: DataMember(Order = 1), Key(1)] SanitizedString<Sanitizers.Hidden> Pin
+    ) : ICommand<Unit>
+    {
+        [DataMember(Order = 2), Key(2)]
+        public string Note {
+            get => Sanitizer.MaybeSanitize<Sanitizers.Hidden>(field);
+            init;
+        } = "";
+    }
+
+    public class SecretService
+    {
+        public virtual string Get(
+            SanitizedString<Sanitizers.Hidden> pin, CancellationToken cancellationToken = default)
+            => pin.Value;
+    }
 
     private sealed class LogEntryDbContext(DataFormat? format, bool mustDeserializeLegacyEvents = true)
         : DbContext
@@ -294,6 +383,13 @@ public class DbLogEntrySerializerTest
                 NewInvocation("Get", ArgumentList.New("ab", default(CancellationToken))),
                 NewInvocation("CountOfLength", ArgumentList.New(2, default(CancellationToken))));
 
+    private static Operation NewSecretOperation()
+        => new Operation("op-1", "host-1", Moment.EpochStart, new SecretCommand("k", "pin-1") { Note = "note-1" })
+            .AddInvalidationCalls(ServiceCall.New(
+                typeof(SecretService),
+                typeof(SecretService).GetMethod(nameof(SecretService.Get))!,
+                ArgumentList.New(new SanitizedString<Sanitizers.Hidden>("pin-1"), default(CancellationToken))));
+
     private static ServiceCall NewInvocation(string methodName, ArgumentList arguments)
         => new() {
             ServiceType = new TypeRef(typeof(LocalDeferredDeferredInvalidationModeService))
@@ -301,6 +397,24 @@ public class DbLogEntrySerializerTest
             MethodName = $"{methodName}:{arguments.Length}",
             Arguments = arguments,
         };
+
+    private static void AssertMasked(ICommand? command)
+    {
+        var secretCommand = command.Should().BeOfType<SecretCommand>().Subject;
+        secretCommand.Key.Should().Be("k");
+        secretCommand.Pin.Value.Should().Be(Sanitizers.HiddenValue);
+        secretCommand.Note.Should().Be(Sanitizers.HiddenValue);
+    }
+
+    private static void AssertRaw(object? command)
+    {
+        var secretCommand = command.Should().BeOfType<SecretCommand>().Subject;
+        secretCommand.Pin.Value.Should().Be("pin-1");
+        secretCommand.Note.Should().Be("note-1");
+    }
+
+    private static void AssertRaw(ServiceCall call)
+        => call.Arguments.Get<SanitizedString<Sanitizers.Hidden>>(0).Value.Should().Be("pin-1");
 
     private static void AssertRoundTripped(Operation operation)
     {

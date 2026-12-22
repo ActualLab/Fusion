@@ -71,7 +71,7 @@ public sealed class DbOperation : IDbIndexedLogEntry
         Uuid = operation.Uuid;
         HostId = operation.HostId;
         LoggedAt = operation.LoggedAt;
-        (CommandJson, CommandData) = serializer.Serialize(operation.Command);
+        (CommandJson, CommandData) = serializer.Serialize(operation.Command, mustSanitize: true);
         // Both columns stay null when there are no calls - the common case, and the reason
         // ToModel can skip deserializing anything at all for it
         (InvalidationCallsJson, InvalidationCallsData) = Serialize(serializer, operation.InvalidationCalls);

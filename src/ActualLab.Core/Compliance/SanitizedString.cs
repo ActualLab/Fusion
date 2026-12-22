@@ -8,8 +8,8 @@ namespace ActualLab.Compliance;
 /// <summary>
 /// A string that renders as <typeparamref name="TSanitizer"/> masks it while
 /// <see cref="Sanitization"/> is active, and as itself otherwise. Wire-compatible with
-/// <see cref="string"/> in every format: serialization always carries the raw value, so this
-/// protects logs and error messages, not sinks that serialize.
+/// <see cref="string"/> in every format. Serialization carries the raw value too, unless it runs while
+/// <see cref="Sanitization"/> is active.
 /// </summary>
 [StructLayout(LayoutKind.Auto)]
 [DataContract]

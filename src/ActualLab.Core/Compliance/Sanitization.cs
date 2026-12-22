@@ -4,13 +4,13 @@ namespace ActualLab.Compliance;
 // So a scope doesn't flow across an await - don't wrap awaited work in one.
 
 /// <summary>
-/// Controls whether <see cref="ISanitized"/> values render their masked form. Inactive unless a
-/// scope turns it on, which is what <see cref="SanitizingLogger"/> does around each log call.
+/// Controls whether <see cref="ISanitized"/> values render their masked form, and whether
+/// <see cref="SanitizedString{TSanitizer}"/> serializes it. Inactive unless a scope turns it on,
+/// which is what <see cref="SanitizingLogger"/> does around each log call.
 /// </summary>
 /// <remarks>
-/// Off by default on purpose: a masking member is usually written as
-/// <c>get =&gt; Sanitizer.MaybeSanitize&lt;T&gt;(field)</c>, and a serializer reads that same getter -
-/// so were masking the default, the masked form would be what reaches the wire.
+/// Off by default on purpose: serializers honor it, so were masking the default,
+/// the masked form would be what reaches the wire.
 /// </remarks>
 public static class Sanitization
 {

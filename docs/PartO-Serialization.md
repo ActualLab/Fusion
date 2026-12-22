@@ -228,6 +228,35 @@ public sealed partial record MyCommand(
 ```
 <!-- endSnippet -->
 
+### Sanitization
+
+A stored command is never executed again, so its secrets don't have to be stored. The Operations
+Framework serializes it inside a [sanitization scope](./PartSan.md#turning-sanitization-on), so
+`SanitizedString<T>` members and `Sanitizer.MaybeSanitize<T>(...)` getters are stored masked:
+
+| Payload | Stored |
+|---------|--------|
+| `DbOperation`'s command | Masked |
+| The command inside an `OperationCompletion` event ([`Distributed` mode](./PartO-IM.md#distributed)) | Masked |
+| Any other event | Raw: a command event is executed later, so it needs the actual values |
+| Invalidation call arguments | Raw: they identify the values to invalidate |
+
+Things to keep in mind:
+
+- An `ICompletion<TCommand>` handler gets the masked command on every host except the one that ran it.
+- `Session` is always stored raw, both in commands and in invalidation calls.
+- The masked command must be deserializable, so avoid constructors that reject a masked value and
+  dictionaries with `SanitizedString<T>` keys, where different keys may become equal.
+
+To store commands unmasked, set `UseSanitization` to `false`:
+
+```cs
+services.AddSingleton(_ => DbLogEntrySerializer.Default with { UseSanitization = false });
+```
+
+To do more than masking &ndash; e.g. to encrypt every payload &ndash; set `ByteSerializer` or
+`TextSerializer` (whichever one `Format` uses) to your own serializer wrapping the default one.
+
 
 ## Schema Evolution
 

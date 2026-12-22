@@ -1,8 +1,8 @@
 namespace ActualLab.Compliance.Internal;
 
 /// <summary>
-/// MemoryPack formatter for <see cref="SanitizedString{TSanitizer}"/> - writes the raw value
-/// exactly as a <see cref="string"/> would be written.
+/// MemoryPack formatter for <see cref="SanitizedString{TSanitizer}"/> - writes the value
+/// as a <see cref="string"/>, masked while <see cref="Sanitization"/> is active.
 /// </summary>
 /// <remarks>
 /// MemoryPack is the one format where wire compatibility with <see cref="string"/> can't come
@@ -14,7 +14,7 @@ public sealed class SanitizedStringMemoryPackFormatter<TSanitizer> : MemoryPackF
 {
     public override void Serialize<TBufferWriter>(
         ref MemoryPackWriter<TBufferWriter> writer, scoped ref SanitizedString<TSanitizer> value)
-        => writer.WriteString(value.Value);
+        => writer.WriteString(value.ToString());
 
     public override void Deserialize(
         ref MemoryPackReader reader, scoped ref SanitizedString<TSanitizer> value)

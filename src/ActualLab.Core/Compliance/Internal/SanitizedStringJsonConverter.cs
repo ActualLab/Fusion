@@ -25,7 +25,7 @@ public class SanitizedStringJsonConverter : JsonConverterFactory
 
     // Nested types
 
-    /// <summary>Typed converter - writes the raw value, exactly as a string would be written.</summary>
+    /// <summary>Typed converter - writes the value as a string, masked while sanitization is active.</summary>
     public sealed class Converter<TSanitizer> : JsonConverter<SanitizedString<TSanitizer>>
         where TSanitizer : Sanitizer
     {
@@ -35,7 +35,7 @@ public class SanitizedStringJsonConverter : JsonConverterFactory
 
         public override void Write(
             Utf8JsonWriter writer, SanitizedString<TSanitizer> value, JsonSerializerOptions options)
-            => writer.WriteStringValue(value.Value);
+            => writer.WriteStringValue(value.ToString());
 
         public override SanitizedString<TSanitizer> ReadAsPropertyName(
             ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
@@ -43,6 +43,6 @@ public class SanitizedStringJsonConverter : JsonConverterFactory
 
         public override void WriteAsPropertyName(
             Utf8JsonWriter writer, SanitizedString<TSanitizer> value, JsonSerializerOptions options)
-            => writer.WritePropertyName(value.Value);
+            => writer.WritePropertyName(value.ToString());
     }
 }

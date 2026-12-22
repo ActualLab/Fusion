@@ -4,8 +4,8 @@ using SerializerFoundation;
 namespace ActualLab.Compliance.Internal;
 
 /// <summary>
-/// MessagePack formatter for <see cref="SanitizedString{TSanitizer}"/> - writes the raw value
-/// exactly as a <see cref="string"/> would be written.
+/// MessagePack formatter for <see cref="SanitizedString{TSanitizer}"/> - writes the value
+/// as a <see cref="string"/>, masked while <see cref="Sanitization"/> is active.
 /// </summary>
 public sealed class SanitizedStringMessagePackFormatter<TWriteBuffer, TReadBuffer, TSanitizer>
     : IMessagePackFormatter<TWriteBuffer, TReadBuffer, SanitizedString<TSanitizer>>
@@ -25,7 +25,7 @@ public sealed class SanitizedStringMessagePackFormatter<TWriteBuffer, TReadBuffe
         => _stringFormatter = resolver.GetFormatter<TWriteBuffer, TReadBuffer, string?>();
 
     public void Serialize(ref TWriteBuffer buffer, ref SerializeState state, SanitizedString<TSanitizer> value)
-        => _stringFormatter.Serialize(ref buffer, ref state, value.Value);
+        => _stringFormatter.Serialize(ref buffer, ref state, value.ToString());
 
     public void Deserialize(ref TReadBuffer buffer, ref DeserializeState state, ref SanitizedString<TSanitizer> value)
     {

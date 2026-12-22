@@ -31,17 +31,14 @@ public partial class SanitizedStringMemberTest
     }
 
     [Fact]
-    public void MemberSerializesRawWhileSanitizationIsActive()
+    public void MemberSerializesMaskedWhileSanitizationIsActive()
     {
         var value = new WithSanitized(Secret);
         using var _ = Sanitization.Begin();
-        Sanitization.IsActive.Should().BeTrue();
 
-        // Masking is a rendering concern: ToString() hides it, serialization must not -
-        // and this is the case that matters, since a serializer can run inside a scope
         value.ToString().Should().NotContain(Secret);
         foreach (var serializer in TextSerializers())
-            serializer.Write(value).Should().Contain(Secret);
+            serializer.Write(value).Should().NotContain(Secret);
     }
 
     // Nested types

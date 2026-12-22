@@ -56,7 +56,7 @@ public sealed class DbEvent : IDbEventLogEntry
         DbLogEntrySerializer? serializer = null)
         : this(operation, versionGenerator)
     {
-        (ValueJson, ValueData) = (serializer ?? DbLogEntrySerializer.Default).Serialize(value);
+        (ValueJson, ValueData) = SerializeValue(value, serializer);
         DelayUntil = Moment.Max(operation.LoggedAt, delayUntil);
         State = LogEntryState.New;
     }
@@ -101,7 +101,14 @@ public sealed class DbEvent : IDbEventLogEntry
             Version = versionGenerator.NextVersion(Version);
         LoggedAt = model.LoggedAt;
         DelayUntil = model.DelayUntil;
-        (ValueJson, ValueData) = (serializer ?? DbLogEntrySerializer.Default).Serialize(model.Value);
+        (ValueJson, ValueData) = SerializeValue(model.Value, serializer);
         return this;
     }
+
+    // Private methods
+
+    // A command event is executed later, so it has to stay raw. OperationCompletion is the
+    // exception: the command it carries has already run.
+    private static (string? Text, byte[]? Data) SerializeValue(object? value, DbLogEntrySerializer? serializer)
+        => (serializer ?? DbLogEntrySerializer.Default).Serialize(value, mustSanitize: value is OperationCompletion);
 }

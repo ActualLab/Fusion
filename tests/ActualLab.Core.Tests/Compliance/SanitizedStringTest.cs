@@ -71,14 +71,41 @@ public class SanitizedStringTest
     }
 
     [Fact]
-    public void SerializationCarriesTheRawValueEvenWhenNotSuspended()
+    public void SerializationCarriesTheMaskedValueWhileSanitizationIsActive()
     {
-        // Masking is a rendering concern - a masked value on the wire would be silent data loss.
-        var value = new SanitizedString<Sanitizers.LengthHint>(Secret);
-        using var _ = Sanitization.Begin();
+        var value = new SanitizedString<Sanitizers.Hidden>(Secret);
+        var type = value.GetType();
+        foreach (var serializer in (IByteSerializer[])[..ByteSerializers(), NerdbankMessagePackByteSerializer.Default]) {
+            Read(serializer).Should().Be(Secret);
+            using (Sanitization.Begin()) {
+                Read(serializer).Should().Be(Sanitizers.HiddenValue);
+                using (Sanitization.Suspend())
+                    Read(serializer).Should().Be(Secret);
+            }
+            Read(serializer).Should().Be(Secret);
+        }
+        return;
 
-        foreach (var serializer in TextSerializers())
+        string Read(IByteSerializer serializer) {
+            using var buffer = serializer.Write(value, type);
+            var data = (ReadOnlyMemory<byte>)buffer.WrittenMemory.ToArray();
+            return ((SanitizedString<Sanitizers.Hidden>)serializer.Read(data, type, out _)!).Value;
+        }
+    }
+
+    [Fact]
+    public void TextSerializationMasksValuesAndDictionaryKeysWhileSanitizationIsActive()
+    {
+        var value = new SanitizedString<Sanitizers.Hidden>(Secret);
+        var dictionary = new Dictionary<SanitizedString<Sanitizers.Hidden>, int> { [value] = 1 };
+        foreach (var serializer in TextSerializers()) {
             serializer.Write(value).Should().Contain(Secret);
+            serializer.Write(dictionary).Should().Contain(Secret);
+            using var _ = Sanitization.Begin();
+            serializer.Read<string>(serializer.Write(value)).Should().Be(Sanitizers.HiddenValue);
+            serializer.Read<Dictionary<string, int>>(serializer.Write(dictionary))
+                .Keys.Should().Equal(Sanitizers.HiddenValue);
+        }
     }
 
     [Fact]
