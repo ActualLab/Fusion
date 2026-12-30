@@ -91,7 +91,8 @@ public abstract class CommandContext(ICommander commander) : IHasServices, IAsyn
 
         if (ServiceScope is IAsyncDisposable ad)
             await ad.DisposeAsync().ConfigureAwait(false);
-        ServiceScope.Dispose();
+        else
+            ServiceScope.Dispose();
     }
 
     // Instance methods

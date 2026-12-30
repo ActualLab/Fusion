@@ -543,6 +543,39 @@ public class ComputedSynchronizerTest : FusionTestBase
     }
 
     [Fact]
+    public async Task WhenSynchronized_OfRegularComputed_RespectsCancellation_PreCancelled()
+    {
+        // arrange
+        await ResetClientServices();
+        await using var serving = await WebHost.Serve();
+        await Delay(0.25);
+        var cache = ClientServices.GetRequiredService<IRemoteComputedCache>();
+        await cache.WhenInitialized;
+
+        var clientServices2 = CreateServices(true);
+        await using var _ = clientServices2 as IAsyncDisposable;
+
+        var kv = WebServices.GetRequiredService<IKeyValueService<string>>();
+        var kv1 = ClientServices.GetRequiredService<IKeyValueService<string>>();
+        var reader2 = clientServices2.GetRequiredService<KeyValueReader>();
+
+        await kv.Set("1", "a");
+        await kv1.Get("1"); // Populate cache
+
+        using var closedScope = _getCallGate.Close();
+        var computed = await Computed.Capture(() => reader2.Get("1"));
+        var precise = ComputedSynchronizer.Precise.Instance;
+        computed.IsSynchronized(precise).Should().BeFalse();
+        using var cts = new CancellationTokenSource();
+        cts.Cancel();
+
+        // act + assert
+        // The wait for the dependency is cancelled right away, which doesn't make it synchronized
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => computed.WhenSynchronized(precise, cts.Token).WaitAsync(TimeSpan.FromSeconds(10)));
+    }
+
+    [Fact]
     public async Task WhenSynchronized_CompletesNormally_WhenAlreadySynchronized()
     {
         // arrange

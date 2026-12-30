@@ -288,7 +288,7 @@ public abstract class ComputedState : State, IComputedState, IGenericTimeoutHand
 /// <summary>
 /// A strongly-typed <see cref="ComputedState"/> producing values of type <typeparamref name="T"/>.
 /// </summary>
-public abstract class ComputedState<T> : ComputedState, IState<T>
+public abstract class ComputedState<T> : ComputedState, IComputedState<T>
 {
     /// <summary>
     /// Configuration options for <see cref="ComputedState{T}"/>.

@@ -297,7 +297,8 @@ public class MutableState<T> : MutableState, IMutableState<T>, IMutableResult<T>
     public bool IsInitial(out T value, out Exception? error)
     {
         var snapshot = Snapshot;
-        value = Unsafe.As<Computed<T>>(snapshot.LastNonErrorComputed).Value;
+        // It's an error if the state was created with an error and hasn't got a value since then
+        value = Unsafe.As<Computed<T>>(snapshot.LastNonErrorComputed).ValueOrDefault!;
         error = snapshot.Computed.Error;
         return snapshot.IsInitial;
     }

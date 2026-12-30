@@ -12,7 +12,10 @@ public readonly record struct CommandExecutionState(
     public bool IsFinal => NextHandlerIndex >= Handlers.Length;
     public CommandHandler NextHandler => Handlers[NextHandlerIndex];
     public CommandExecutionState NextState => this with { NextHandlerIndex = NextHandlerIndex + 1 };
-    public CommandExecutionState PreFinalState => this with { NextHandlerIndex = Handlers.Length - 1 };
+
+    public CommandExecutionState PreFinalState => this with {
+        NextHandlerIndex = Handlers.FinalHandlerIndex is >= 0 and var index ? index : Handlers.Length,
+    };
 
     public override string ToString()
         => $"{GetType().GetName()}({NextHandlerIndex}/{Handlers.Length})";

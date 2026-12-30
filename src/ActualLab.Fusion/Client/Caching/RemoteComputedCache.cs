@@ -103,8 +103,10 @@ public abstract partial class RemoteComputedCache : RpcServiceBase, IRemoteCompu
             return null;
 
         try {
-            if (!WhenInitialized.IsCompleted)
+            if (!WhenInitialized.IsCompleted) {
                 await WhenInitializedUnlessVersionKey(key).WaitAsync(cancellationToken).SilentAwait(false);
+                cancellationToken.ThrowIfCancellationRequested();
+            }
 
             var entry = await Get(key, cancellationToken).ConfigureAwait(false);
             if (entry is null) {

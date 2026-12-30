@@ -32,7 +32,7 @@ public sealed class TransientOperationScope : IOperationScope
             return operation.Scope as TransientOperationScope
                 ?? throw Errors.WrongOperationScopeType(typeof(TransientOperationScope), operation.Scope?.GetType());
 
-        if (Invalidation.IsActive)
+        if (Invalidation.IsActiveOrCapturing)
             throw Errors.NewOperationScopeIsRequestedFromInvalidationCode();
 
         return new TransientOperationScope(context.OutermostContext);

@@ -204,6 +204,10 @@ CommandR reports command execution latency independently of trace sampling:
 | `command.execution.duration` | Histogram | ms | Command handler pipeline duration |
 
 Attributes are `command.name`, `command.kind`, `command.scope`, and `outcome`.
+`outcome` is `success`, `error`, `cancel`, or `reroute`. `cancel` means the caller
+cancelled the command; an `OperationCanceledException` thrown for another reason
+is an `error`. `reroute` is an attempt that ended because the command has to run
+on another host.
 
 
 ## Tracing

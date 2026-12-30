@@ -56,7 +56,7 @@ public sealed class UIActionTracker(
                 if (e is InvalidOperationException)
                     return; // Already stopped
 
-                Log.LogError("UI action registration failed: {Action}", action);
+                Log.LogError(e, "UI action registration failed: {Action}", action);
                 throw;
             }
         }

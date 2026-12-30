@@ -127,7 +127,7 @@ public abstract class ComputedSynchronizer
             cts = cancellationToken.CreateLinkedTokenSource();
             foreach (var target in targets) {
                 var whenSynchronized = WhenSynchronized(target, cts.Token);
-                if (!whenSynchronized.IsCompleted)
+                if (!whenSynchronized.IsCompletedSuccessfully)
                     taskBuffer.Add(whenSynchronized);
             }
             var whenAllSynchronized = taskBuffer.Count switch {
@@ -240,7 +240,7 @@ public abstract class ComputedSynchronizer
             => MaxUpdateCountOnSynchronize = 1;
 
         public override bool IsSynchronized(IRemoteComputed computed)
-            => computed.WhenSynchronized.IsCompleted;
+            => computed.WhenSynchronized.IsCompletedSuccessfully;
 
         public override Task WhenSynchronized(IRemoteComputed computed, CancellationToken cancellationToken)
             => computed.WhenSynchronized.WaitAsync(cancellationToken);
@@ -271,7 +271,7 @@ public abstract class ComputedSynchronizer
 
         public override bool IsSynchronized(IRemoteComputed computed)
         {
-            if (computed.WhenSynchronized.IsCompleted)
+            if (computed.WhenSynchronized.IsCompletedSuccessfully)
                 return true;
             if (AssumeSynchronized)
                 return true;

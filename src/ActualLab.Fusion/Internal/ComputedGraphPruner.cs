@@ -29,7 +29,7 @@ public sealed class ComputedGraphPruner : WorkerBase
 
     public ComputedGraphPruner(ILogger<ComputedGraphPruner>? log = null)
     {
-        Log = log ?? Log ?? StaticLog.For(GetType());
+        Log = log ?? Settings.Log ?? StaticLog.For(GetType());
         if (Settings.AutoActivate)
             this.Start();
     }

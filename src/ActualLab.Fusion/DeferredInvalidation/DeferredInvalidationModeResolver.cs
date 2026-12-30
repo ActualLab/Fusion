@@ -31,9 +31,12 @@ public class DeferredInvalidationModeResolver(ServiceTypeResolver serviceTypeRes
             .GetRequiredService<CommandHandlerResolver>()
             .GetCommandHandlerChain(command)
             .FinalHandler;
-        return finalHandler is IMethodCommandHandler handler
-            ? Resolve(handler)
-            : throw Errors.DeferredInvalidationModeIsUndeclared(command.GetType());
+        return finalHandler switch {
+            IMethodCommandHandler methodHandler => Resolve(methodHandler),
+            // The handler's command type can be a base of command's type
+            IInterfaceCommandHandler interfaceHandler => Resolve(interfaceHandler, finalHandler.CommandType),
+            _ => throw Errors.DeferredInvalidationModeIsUndeclared(command.GetType()),
+        };
     }
 
     public virtual DeferredInvalidationMode Resolve(IMethodCommandHandler handler)
@@ -44,5 +47,21 @@ public class DeferredInvalidationModeResolver(ServiceTypeResolver serviceTypeRes
         var attribute = DeferredInvalidationModeAttribute.Get(handler.Method, implementationType);
         return attribute?.Mode
             ?? throw Errors.DeferredInvalidationModeIsUndeclared(handler.Method.DeclaringType);
+    }
+
+    [UnconditionalSuppressMessage("Trimming", "IL2075",
+        Justification = "We assume all command handling code is preserved")]
+    [UnconditionalSuppressMessage("Trimming", "IL3050",
+        Justification = "We assume all command handling code is preserved")]
+    public virtual DeferredInvalidationMode Resolve(IInterfaceCommandHandler handler, Type commandType)
+    {
+        var method = typeof(ICommandHandler<>)
+            .MakeGenericType(commandType)
+            .GetMethod(nameof(ICommandHandler<ICommand>.OnCommand))!;
+        var implementationType = ServiceTypeResolver.TryResolveImplementationType(handler.ServiceType)
+            ?? handler.ServiceType;
+        var attribute = DeferredInvalidationModeAttribute.Get(method, implementationType);
+        return attribute?.Mode
+            ?? throw Errors.DeferredInvalidationModeIsUndeclared(implementationType);
     }
 }

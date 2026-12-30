@@ -10,7 +10,7 @@ public class RpcDisabledException : InvalidOperationException
 {
     private const string DefaultMessage =
         "All RPC calls are disabled inside the Invalidation.Begin() blocks. " +
-        "You can use Computed.BeginIsolatioln() to temporarily disable the invalidation.";
+        "You can use Computed.BeginIsolation() to temporarily disable the invalidation.";
 
     public RpcDisabledException() : base(DefaultMessage) { }
     public RpcDisabledException(string? message) : base(message ?? DefaultMessage) { }

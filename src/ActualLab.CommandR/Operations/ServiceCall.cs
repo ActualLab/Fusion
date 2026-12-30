@@ -145,9 +145,14 @@ public sealed partial record ServiceCall
         Justification = "We assume service code is preserved")]
     private static TypeRef NewServiceTypeRef(Type serviceType, MethodInfo method, string methodName)
     {
-        var type = MethodInfoExt.TryGetByRpcStyleName(serviceType, methodName) is not null
+        var declaringType = method.DeclaringType!.NonProxyType();
+        var foundMethod = MethodInfoExt.TryGetByRpcStyleName(serviceType, methodName);
+        // Older versions can't find an inherited method by its interface type, so such a pair is recorded
+        // only when there is no better option, i.e. when the method comes from an interface (client) proxy.
+        var isInherited = serviceType.IsInterface && foundMethod?.DeclaringType != serviceType;
+        var type = foundMethod is not null && (!isInherited || declaringType.IsInterface)
             ? serviceType
-            : method.DeclaringType!.NonProxyType();
+            : declaringType;
         return new TypeRef(type).WithoutAssemblyVersions();
     }
 

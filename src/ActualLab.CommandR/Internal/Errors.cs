@@ -69,6 +69,13 @@ public static class Errors
     public static Exception TransientScopeOperationCannotHaveEvents()
         => new NotSupportedException("An operation from transient scope cannot have events.");
 
+    public static Exception OperationEventHasNoLoggedAt()
+        => new InvalidOperationException(
+            $"{nameof(OperationEvent)}.{nameof(OperationEvent.SetDelayBy)} " +
+            $"requires {nameof(OperationEvent.LoggedAt)}, " +
+            $"which is set by {nameof(Operation)}.{nameof(Operation.AddEvent)}. " +
+            $"Call it on the event returned by {nameof(Operation.AddEvent)}.");
+
     // ServiceCall
 
     public static Exception ServiceCallCannotBeApplied(string call, string reason)

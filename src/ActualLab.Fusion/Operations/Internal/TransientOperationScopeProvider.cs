@@ -75,11 +75,11 @@ public class TransientOperationScopeProvider(IServiceProvider services) : IComma
                     Log.LogError(error, "Transient operation failed: {Command}", command);
                 }
             }
-            else if (error is null) {
+            else if (error is null && deferredInvalidationContext.BlockCount != 0) {
                 // No operation scope at all: "commit" here just means "the handler didn't throw",
                 // and nothing can carry the invalidation anywhere - so Local works here, and neither
                 // Replicated nor Distributed can
-                if (deferredInvalidationContext is { BlockCount: not 0, Mode: { } mode }
+                if (deferredInvalidationContext.Mode is { } mode
                     && mode is DeferredInvalidationMode.Replicated or DeferredInvalidationMode.Distributed)
 #pragma warning disable MA0072 // Safe to throw here, coz we checked that error is null earlier
                     throw Fusion.Internal.Errors.DeferredInvalidationRequiresStoredOperation(mode, null);
@@ -151,6 +151,7 @@ public class TransientOperationScopeProvider(IServiceProvider services) : IComma
         // and a peer that's reconnecting would hold the caller for its connect timeout. The event
         // row is what makes this safe to fire and forget - it stays New until the routing actually
         // lands, so nothing is lost if this host dies or the routing fails.
+        using var _1 = ExecutionContextExt.TrySuppressFlow(); // It outlives the command
         _ = Task.Run(() => RouteAndCompleteDeferredInvalidations(operation, scope));
     }
 }

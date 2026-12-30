@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using ActualLab.Compliance;
 
 namespace ActualLab.CommandR.Diagnostics;
 
@@ -19,6 +20,7 @@ public static class CommandActivityExt
             return;
 
         try {
+            using var _ = Sanitization.Begin();
             var payload = command.ToString();
             if (payload is not null)
                 activity.AddEvent(new ActivityEvent("command", tags: new ActivityTagsCollection {

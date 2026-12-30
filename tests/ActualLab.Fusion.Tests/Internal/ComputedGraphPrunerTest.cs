@@ -1,4 +1,5 @@
 using ActualLab.Fusion.Internal;
+using ActualLab.Testing.Logging;
 
 namespace ActualLab.Fusion.Tests.Internal;
 
@@ -52,6 +53,28 @@ public class ComputedGraphPrunerTest(ITestOutputHelper @out) : SimpleFusionTestB
 
         // assert
         computed.IsInvalidated().Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task PrunerShouldUseTheLogFromItsSettings()
+    {
+        // arrange
+        using var _ = UseImmediateSettings();
+        var loggerProvider = new CapturingLoggerProvider();
+        var oldLog = ComputedGraphPruner.Settings.Log;
+        ComputedGraphPruner.Settings.Log = loggerProvider.CreateLogger("test");
+        try {
+            var pruner = new ComputedGraphPruner();
+
+            // act
+            await pruner.PruneOnce(CancellationToken.None);
+
+            // assert
+            loggerProvider.Content.Should().NotBeEmpty();
+        }
+        finally {
+            ComputedGraphPruner.Settings.Log = oldLog;
+        }
     }
 
     // Private methods

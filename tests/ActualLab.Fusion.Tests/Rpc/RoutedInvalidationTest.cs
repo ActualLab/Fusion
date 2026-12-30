@@ -1,6 +1,7 @@
 using ActualLab.Fusion.Tests.Services;
 using ActualLab.Rpc;
 using ActualLab.Rpc.Infrastructure;
+using ActualLab.Rpc.Middlewares;
 using ActualLab.Rpc.Testing;
 using ActualLab.Testing.Collections;
 
@@ -80,6 +81,22 @@ public class RoutedInvalidationTest(ITestOutputHelper @out) : SimpleFusionTestBa
         computed.IsConsistent().Should().BeTrue();
     }
 
+    [Fact]
+    public async Task AsynchronousFailureShouldReachTheCaller()
+    {
+        // arrange
+        await using var services = CreateServices(s => {
+            s.AddFusion().AddServerAndClient<ICounterService, CounterService>();
+            s.AddRpc().AddMiddleware(_ => new FailingMiddleware());
+        });
+        var client = services.RpcHub().GetClient<ICounterService>();
+        var peer = await GetPeer(services, isBackend: true);
+
+        // act + assert
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => RouteInvalidation(peer, client));
+        error.Message.Should().Contain(nameof(FailingMiddleware));
+    }
+
     // Private methods
 
     // What OperationCompletionHandler.ApplyRouted does, pinned to one peer
@@ -107,5 +124,25 @@ public class RoutedInvalidationTest(ITestOutputHelper @out) : SimpleFusionTestBa
         computed.Value.Should().Be(1);
         computed.IsConsistent().Should().BeTrue();
         return (services.RpcHub().GetClient<ICounterService>(), computed);
+    }
+
+    // Nested types
+
+    private sealed record FailingMiddleware : IRpcMiddleware
+    {
+        // It must be called by the invalidation handler
+        public double Priority => RpcInboundMiddlewarePriority.Final - 1;
+
+        public Func<RpcInboundCall, Task<T>> Create<T>(
+            RpcMiddlewareContext<T> context, Func<RpcInboundCall, Task<T>> next)
+        {
+            if (context.MethodDef.Service.Type != typeof(ICounterService))
+                return next;
+
+            return async _ => {
+                await Task.Yield();
+                throw new InvalidOperationException(nameof(FailingMiddleware));
+            };
+        }
     }
 }

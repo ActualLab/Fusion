@@ -100,8 +100,13 @@ public class OperationReprocessor : IOperationReprocessor
             if (!transiency.IsAnyTransient())
                 continue;
 
-            lock (KnownTransiencies)
+            lock (KnownTransiencies) {
+                // MarkTransient could classify it while TransiencyResolver was running
+                if (KnownTransiencies.TryGetValue(error, out var knownTransiency))
+                    return knownTransiency;
+
                 KnownTransiencies.Add(error, transiency);
+            }
             return transiency;
         }
         return Transiency.Unknown;

@@ -60,9 +60,6 @@ public class RemoteComputed<T> : ComputeMethodComputed<T>, IRemoteComputed
         StartAutoInvalidation();
     }
 
-    ~RemoteComputed()
-        => Dispose();
-
     public void Dispose()
     {
         if (!WhenCallBound.IsCompleted)

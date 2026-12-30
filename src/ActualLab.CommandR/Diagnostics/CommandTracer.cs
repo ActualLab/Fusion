@@ -1,5 +1,7 @@
 using System.Diagnostics;
+using System.Diagnostics.Metrics;
 using ActualLab.CommandR.Internal;
+using ActualLab.Rpc;
 
 namespace ActualLab.CommandR.Diagnostics;
 
@@ -27,43 +29,13 @@ public class CommandTracer(CommandTracer.Options settings, IServiceProvider serv
     public LogLevel ErrorLogLevel { get; init; } = LogLevel.Error;
 
     [CommandFilter(Priority = CommanderCommandHandlerPriority.CommandTracer)]
-    public async Task OnCommand(ICommand command, CommandContext context, CancellationToken cancellationToken)
+    public Task OnCommand(ICommand command, CommandContext context, CancellationToken cancellationToken)
     {
         var mustTrace = ShouldTrace(command, context);
         var durationHistogram = CommanderInstruments.CommandExecutionDuration.IfEnabled();
-        if (!mustTrace && durationHistogram is null) {
-            await context.InvokeRemainingHandlers(cancellationToken).ConfigureAwait(false);
-            return;
-        }
-
-        var startedAt = durationHistogram is not null ? CpuTimestamp.Now : default;
-        using var activity = mustTrace ? StartActivity(command, context) : null;
-        var outcome = "success";
-        try {
-            await context.InvokeRemainingHandlers(cancellationToken).ConfigureAwait(false);
-        }
-        catch (Exception e) {
-            outcome = e is OperationCanceledException ? "cancel" : "error";
-            if (activity is not null && ActivityExt.IsError(e)) {
-                activity.Finalize(e, cancellationToken);
-                var scope = context.IsOutermost ? "Outermost" : "Nested";
-                var level = activity.Status is ActivityStatusCode.Error ? LogLevel.Error : LogLevel.Warning;
-                // ReSharper disable once TemplateIsNotCompileTimeConstantProblem
-                Log.IfEnabled(level)?.Log(level, e, $"{scope} command failed: {{Command}}", command);
-            }
-            throw;
-        }
-        finally {
-            if (durationHistogram is not null) {
-                var tags = new TagList {
-                    { "command.name", command.GetType().GetName() },
-                    { "command.kind", command is IEventCommand ? "event" : "command" },
-                    { "command.scope", context.IsOutermost ? "outermost" : "nested" },
-                    { "outcome", outcome },
-                };
-                durationHistogram.Record(startedAt.Elapsed.TotalMilliseconds, tags);
-            }
-        }
+        return mustTrace || durationHistogram is not null
+            ? Trace(command, context, mustTrace, durationHistogram, cancellationToken)
+            : context.InvokeRemainingHandlers(cancellationToken);
     }
 
     // Protected methods
@@ -85,6 +57,9 @@ public class CommandTracer(CommandTracer.Options settings, IServiceProvider serv
 
     protected virtual Activity? StartActivity(ICommand command, CommandContext context)
     {
+        if (!CommanderInstruments.ActivitySource.HasListeners())
+            return null; // Saves on building the operation name
+
         var commandName = command.GetType().GetName();
         var operationName = $"cmd.{DiagnosticsExt.FixName(commandName)}";
         var activity = CommanderInstruments.ActivitySource.StartActivity(operationName);
@@ -93,5 +68,46 @@ public class CommandTracer(CommandTracer.Options settings, IServiceProvider serv
             Settings.CaptureCommandPayload,
             context.IsOutermost ? "outermost" : "nested");
         return activity;
+    }
+
+    // Private methods
+
+    private async Task Trace(
+        ICommand command,
+        CommandContext context,
+        bool mustTrace,
+        Histogram<double>? durationHistogram,
+        CancellationToken cancellationToken)
+    {
+        var startedAt = durationHistogram is not null ? CpuTimestamp.Now : default;
+        using var activity = mustTrace ? StartActivity(command, context) : null;
+        var outcome = "success";
+        try {
+            await context.InvokeRemainingHandlers(cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception e) {
+            outcome = e is RpcRerouteException ? "reroute"
+                : e.IsCancellationOf(cancellationToken) ? "cancel"
+                : "error";
+            if (activity is not null && ActivityExt.IsError(e)) {
+                activity.Finalize(e, cancellationToken);
+                var scope = context.IsOutermost ? "Outermost" : "Nested";
+                var level = activity.Status is ActivityStatusCode.Error ? ErrorLogLevel : LogLevel.Warning;
+                // ReSharper disable once TemplateIsNotCompileTimeConstantProblem
+                Log.IfEnabled(level)?.Log(level, e, $"{scope} command failed: {{Command}}", command);
+            }
+            throw;
+        }
+        finally {
+            if (durationHistogram is not null) {
+                var tags = new TagList {
+                    { "command.name", command.GetType().GetName() },
+                    { "command.kind", command is IEventCommand ? "event" : "command" },
+                    { "command.scope", context.IsOutermost ? "outermost" : "nested" },
+                    { "outcome", outcome },
+                };
+                durationHistogram.Record(startedAt.Elapsed.TotalMilliseconds, tags);
+            }
+        }
     }
 }

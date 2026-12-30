@@ -414,12 +414,12 @@ public abstract partial class Computed : IComputed, IGenericTimeoutHandler
         }
 
         if ((state & (int)InvalidationFlags.InvalidateOnSetOutput) != 0) {
-            // A delayed invalidation: the output stays consistent until it happens
+            // A delayed invalidation: the output stays consistent until it happens,
+            // or until StartAutoInvalidation invalidates it earlier
             Invalidate(
                 immediately: false,
                 source: new InvalidationSource(
                     _invalidationSource ?? InvalidationSource.ComputedTrySetOutputNoInvalidationSource.Value));
-            return true;
         }
 
         StartAutoInvalidation();
@@ -467,6 +467,9 @@ public abstract partial class Computed : IComputed, IGenericTimeoutHandler
     protected internal Computed[] GetDependencies()
     {
         lock (Lock) {
+            if (ConsistencyState == ConsistencyState.Invalidated)
+                return []; // CompleteInvalidation clears _dependencies w/o a lock
+
             var result = new Computed[_dependencies.Count];
             _dependencies.CopyTo(result);
             return result;
@@ -476,6 +479,9 @@ public abstract partial class Computed : IComputed, IGenericTimeoutHandler
     protected internal (ComputedInput Input, ulong Version)[] GetDependants()
     {
         lock (Lock) {
+            if (ConsistencyState == ConsistencyState.Invalidated)
+                return []; // CompleteInvalidation clears _dependants w/o a lock
+
             var result = new (ComputedInput Input, ulong Version)[_dependants.Count];
             _dependants.CopyTo(result);
             return result;
@@ -588,6 +594,9 @@ public abstract partial class Computed : IComputed, IGenericTimeoutHandler
     protected internal void CopyDependenciesTo(ref ArrayBuffer<Computed> buffer)
     {
         lock (Lock) {
+            if (ConsistencyState == ConsistencyState.Invalidated)
+                return; // CompleteInvalidation clears _dependencies w/o a lock
+
             var dependencyCount = _dependencies.Count;
             if (dependencyCount == 0)
                 return;

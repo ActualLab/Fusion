@@ -172,6 +172,51 @@ public class ServiceCallTest(ITestOutputHelper @out) : TestBase(@out)
         copy.Arguments.Get<int>(1).Should().Be(2);
     }
 
+    [Fact]
+    public void InheritedMethodOfInterfaceProxyShouldBeRecordedWithTheServiceType()
+    {
+        // arrange
+        var method = typeof(IBaseTarget).GetMethod(nameof(IBaseTarget.Get))!;
+
+        // act
+        var call = ServiceCall.New(typeof(IDerivedTarget), method, ArgumentList.New(1, CancellationToken.None));
+        var restored = RoundTrip(call, SerializerKind.NewtonsoftJson);
+
+        // assert
+        restored.ServiceType.Resolve().Should().Be(typeof(IDerivedTarget));
+        restored.Arguments.Get<int>(0).Should().Be(1);
+    }
+
+    [Fact]
+    public void InheritedMethodOfClassProxyShouldBeRecordedWithTheDeclaringType()
+    {
+        // arrange
+        // Hosts running older versions can apply only this kind of record
+        var method = typeof(DerivedTarget).GetMethod(nameof(DerivedTarget.Get))!;
+
+        // act
+        var call = ServiceCall.New(typeof(IDerivedTarget), method, ArgumentList.New(1, CancellationToken.None));
+
+        // assert
+        call.ServiceType.Resolve().Should().Be(typeof(DerivedTarget));
+    }
+
+    [Fact]
+    public void TryGetByRpcStyleNameShouldFindInheritedInterfaceMethods()
+    {
+        // act
+        var inherited = MethodInfoExt.TryGetByRpcStyleName(typeof(IDerivedTarget), "Get:2");
+        var redeclared = MethodInfoExt.TryGetByRpcStyleName(typeof(IRedeclaringTarget), "Get:2");
+        var ambiguous = MethodInfoExt.TryGetByRpcStyleName(typeof(IAmbiguousTarget), "Get:2");
+        var objectMethod = MethodInfoExt.TryGetByRpcStyleName(typeof(IDerivedTarget), "GetType:0");
+
+        // assert
+        inherited!.DeclaringType.Should().Be(typeof(IBaseTarget));
+        redeclared!.DeclaringType.Should().Be(typeof(IRedeclaringTarget));
+        ambiguous.Should().BeNull();
+        objectMethod.Should().BeNull("an interface doesn't declare the methods of object");
+    }
+
     // Private methods
 
     private static ServiceCall NewInvocation(string name, ArgumentList arguments)
@@ -233,6 +278,31 @@ public class ServiceCallTest(ITestOutputHelper @out) : TestBase(@out)
     }
 
     // Nested types
+
+    public interface IBaseTarget
+    {
+        public Task<int> Get(int key, CancellationToken cancellationToken = default);
+    }
+
+    public interface IOtherBaseTarget
+    {
+        public Task<int> Get(int key, CancellationToken cancellationToken = default);
+    }
+
+    public interface IDerivedTarget : IBaseTarget;
+
+    public interface IRedeclaringTarget : IBaseTarget
+    {
+        public new Task<int> Get(int key, CancellationToken cancellationToken = default);
+    }
+
+    public interface IAmbiguousTarget : IBaseTarget, IOtherBaseTarget;
+
+    public class DerivedTarget : IDerivedTarget
+    {
+        public virtual Task<int> Get(int key, CancellationToken cancellationToken = default)
+            => Task.FromResult(key);
+    }
 
     public interface ITestTarget
     {

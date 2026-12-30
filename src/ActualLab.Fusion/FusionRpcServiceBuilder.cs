@@ -39,7 +39,7 @@ public class FusionRpcServiceBuilder : RpcServiceBuilder
     {
         var serviceType = Type;
         if (Mode is RpcServiceMode.Distributed)
-            RequireNoConsolidatingDistributedMethods(serviceType);
+            RequireNoConsolidatingDistributedMethods(serviceType, ImplementationResolver?.Type);
         if (Mode is RpcServiceMode.Client) {
             Services.AddSingleton(serviceType, CreateClient);
             if (MustAddCommandHandlers)
@@ -191,7 +191,7 @@ public class FusionRpcServiceBuilder : RpcServiceBuilder
 
     [UnconditionalSuppressMessage("Trimming", "IL2067", Justification = "We assume RPC-related code is fully preserved")]
     [UnconditionalSuppressMessage("Trimming", "IL2070", Justification = "We assume RPC-related code is fully preserved")]
-    private static void RequireNoConsolidatingDistributedMethods(Type serviceType)
+    private static void RequireNoConsolidatingDistributedMethods(Type serviceType, Type? implementationType)
     {
         // The filter below mirrors RpcServiceDef.BuildMethods: only such methods become RPC-exposed ones
         var bindingFlags = BindingFlags.Instance | BindingFlags.Public;
@@ -202,9 +202,30 @@ public class FusionRpcServiceBuilder : RpcServiceBuilder
             if (method.DeclaringType == typeof(object) || method.IsGenericMethodDefinition)
                 continue;
 
-            var options = ComputedOptions.Get(serviceType, method);
+            RequireNoConsolidation(serviceType, method);
+            if (implementationType is null || implementationType == serviceType)
+                continue;
+            if (!method.ReturnType.IsTaskOrValueTask())
+                continue;
+
+            // The attribute can be declared on the implementation's method. It's matched the way
+            // RpcServiceDef.FindMethod does it: the other compute methods run locally, so they may consolidate.
+            var parameterTypes = GetParameterTypes(method);
+            foreach (var implementationMethod in implementationType.GetMethods(bindingFlags))
+                if (string.Equals(implementationMethod.Name, method.Name, StringComparison.Ordinal)
+                    && !implementationMethod.IsGenericMethodDefinition
+                    && GetParameterTypes(implementationMethod).SequenceEqual(parameterTypes))
+                    RequireNoConsolidation(implementationType, implementationMethod);
+        }
+        return;
+
+        static IEnumerable<Type> GetParameterTypes(MethodInfo method)
+            => method.GetParameters().Select(p => p.ParameterType);
+
+        static void RequireNoConsolidation(Type type, MethodInfo method) {
+            var options = ComputedOptions.Get(type, method);
             if (options is { IsConsolidating: true } or { ConsolidationComparerType: not null })
-                throw Internal.Errors.ConsolidationOnDistributedServiceMethod(serviceType, method);
+                throw Internal.Errors.ConsolidationOnDistributedServiceMethod(type, method);
         }
     }
 }

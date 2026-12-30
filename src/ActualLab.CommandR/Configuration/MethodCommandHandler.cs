@@ -1,3 +1,4 @@
+using System.Runtime.ExceptionServices;
 using ActualLab.CommandR.Internal;
 using ActualLab.Rpc.Infrastructure;
 
@@ -52,15 +53,16 @@ public sealed record MethodCommandHandler<
             arguments[i] = value;
         }
 
-        // Pass setup to the RpcInterceptor
-        var rpcOutboundCallSetup = context.Items.KeylessGet<RpcOutboundCallSetup>();
+        // RpcCommandHandler's setup makes the final handler's proxy call the peer it chose. [CommandFilter] methods
+        // run through this code too, and w/o the IsFilter check their own RPC calls would go to that peer as well.
+        var rpcOutboundCallSetup = IsFilter ? null : context.Items.KeylessGet<RpcOutboundCallSetup>();
         var rpcOutboundCallSetupScope = rpcOutboundCallSetup?.Activate() ?? default;
         try {
             return (Task)Method.Invoke(service, arguments)!;
         }
         catch (TargetInvocationException tie) {
-            if (tie.InnerException is not null)
-                throw tie.InnerException;
+            if (tie.InnerException is { } error)
+                ExceptionDispatchInfo.Capture(error).Throw();
 
             throw;
         }

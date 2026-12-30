@@ -1,5 +1,6 @@
 using ActualLab.Fusion.EntityFramework;
 using ActualLab.Fusion.EntityFramework.Operations;
+using ActualLab.Fusion.Operations.Reprocessing;
 using ActualLab.Fusion.Tests.DbModel;
 using ActualLab.Resilience;
 using MessagePack;
@@ -17,6 +18,30 @@ public class InMemoryReprocessorTest : OperationReprocessorTestBase
 {
     public InMemoryReprocessorTest(ITestOutputHelper @out) : base(@out)
         => DbType = FusionTestDbType.InMemory;
+}
+
+public class OperationReprocessorTransiencyTest(ITestOutputHelper @out) : SimpleFusionTestBase(@out)
+{
+    [Fact, Regression]
+    public async Task MarkTransientShouldWinTheRaceWithTransiencyResolver()
+    {
+        // arrange
+        var error = new InvalidOperationException("Test.");
+        OperationReprocessor? reprocessor = null;
+        await using var services = CreateServices(s => s.AddSingleton<TransiencyResolver<IOperationReprocessor>>(
+            _ => e => {
+                reprocessor!.MarkTransient(e, Transiency.SuperTransient); // "Concurrent" call
+                return Transiency.Transient;
+            }));
+        reprocessor = new OperationReprocessor(OperationReprocessor.Options.Default, services);
+
+        // act
+        var transiency = reprocessor.GetTransiency([error]);
+
+        // assert
+        transiency.Should().Be(Transiency.SuperTransient);
+        reprocessor.GetTransiency([error]).Should().Be(Transiency.SuperTransient);
+    }
 }
 
 public abstract class OperationReprocessorTestBase(ITestOutputHelper @out) : FusionTestBase(@out)

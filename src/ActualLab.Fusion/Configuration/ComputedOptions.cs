@@ -11,6 +11,8 @@ namespace ActualLab.Fusion;
 public sealed record ComputedOptions
 {
     private static readonly ConcurrentDictionary<(Type, MethodInfo), ComputedOptions?> Cache = new();
+    // Must precede the static properties below: their initializers use it
+    private static readonly TimeSpan MaxMinCacheDuration = TimeSpan.FromDays(100 * 365);
 
     public static ComputedOptions Default { get; set; } = new();
     public static ComputedOptions ClientDefault { get; set; } = new() {
@@ -23,8 +25,12 @@ public sealed record ComputedOptions
         NonTransientErrorInvalidationDelay = TimeSpanExt.Infinite,
     };
 
-    public TimeSpan MinCacheDuration { [MethodImpl(MethodImplOptions.AggressiveInlining)] get; init; }
-        = default; // No min. cache duration = don't add newly produced instances to Timeouts.KeepAlive
+    // Capped, since a keep-alive moment of an infinite duration would overflow
+    public TimeSpan MinCacheDuration {
+        [MethodImpl(MethodImplOptions.AggressiveInlining)] get;
+        init => field = TimeSpanExt.Min(value, MaxMinCacheDuration);
+    } = default; // No min. cache duration = don't add newly produced instances to Timeouts.KeepAlive
+
     public TimeSpan TransientErrorInvalidationDelay { get; init; }
         = TimeSpan.FromSeconds(1); // Should be positive
     public TimeSpan NonTransientErrorInvalidationDelay { get; init; }

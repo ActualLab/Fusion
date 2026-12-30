@@ -11,9 +11,10 @@ public sealed record ComputedCancellationReprocessingOptions
         MaxDuration = TimeSpan.FromSeconds(5),
     };
     public static ComputedCancellationReprocessingOptions None { get; } = new() {
-        MaxTryCount = 1,
+        MaxTryCount = 0,
     };
 
+    // The number of retries, i.e. it doesn't count the original attempt
     public int MaxTryCount { get; init; } = 10;
     public TimeSpan MaxDuration { get; init; } = TimeSpan.FromSeconds(2);
     public RetryDelaySeq RetryDelays { get; init; } = RetryDelaySeq.Exp(0.05, 1);

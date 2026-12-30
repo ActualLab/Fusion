@@ -1,3 +1,4 @@
+using ActualLab.CommandR.Internal;
 using ActualLab.Generators;
 using ActualLab.Versioning;
 
@@ -87,21 +88,22 @@ public sealed class OperationEvent(string uuid, object? value) : IHasUuid, IHasI
         return this;
     }
 
+    // The delay counts from LoggedAt, which Operation.AddEvent sets, so call these after it
     public OperationEvent SetDelayBy(TimeSpan delayBy)
     {
-        DelayUntil = LoggedAt + delayBy;
+        DelayUntil = GetDelayUntil(delayBy);
         return this;
     }
 
     public OperationEvent SetDelayBy(TimeSpan delayBy, TimeSpan delayQuanta, string? uuidPrefix = null)
-        => SetDelayUntil(LoggedAt + delayBy, delayQuanta, uuidPrefix);
+        => SetDelayUntil(GetDelayUntil(delayBy), delayQuanta, uuidPrefix);
 
     public OperationEvent SetDelayBy(
         TimeSpan delayBy,
         TimeSpan delayQuanta,
         TimeSpan delayQuantaOffset,
         string? uuidPrefix = null)
-        => SetDelayUntil(LoggedAt + delayBy, delayQuanta, delayQuantaOffset, uuidPrefix);
+        => SetDelayUntil(GetDelayUntil(delayBy), delayQuanta, delayQuantaOffset, uuidPrefix);
 
     public OperationEvent SetUuidConflictStrategy(KeyConflictStrategy uuidConflictStrategy)
     {
@@ -115,6 +117,11 @@ public sealed class OperationEvent(string uuid, object? value) : IHasUuid, IHasI
         => value is IHasUuid hasUuid && !hasUuid.Uuid.IsNullOrEmpty()
             ? hasUuid.Uuid
             : UuidGenerator.Next();
+
+    private Moment GetDelayUntil(TimeSpan delayBy)
+        => LoggedAt != default
+            ? LoggedAt + delayBy
+            : throw Errors.OperationEventHasNoLoggedAt();
 
     private string ProvideDelayBasedUuid(string uuidPrefix)
         => $"{uuidPrefix}-at-{DelayUntil.EpochOffsetTicks:x}";

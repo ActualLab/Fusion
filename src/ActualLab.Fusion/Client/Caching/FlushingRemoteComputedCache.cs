@@ -89,7 +89,8 @@ public abstract class FlushingRemoteComputedCache : RemoteComputedCache
 
     protected async Task DelayedFlush(TimeSpan? flushDelay, CancellationToken cancellationToken)
     {
-        if (!WhenInitialized.IsCompleted)
+        // An explicit flush doesn't wait: Initialize may be the one that awaits it (via Clear)
+        if (flushDelay is null && !WhenInitialized.IsCompleted)
             await WhenInitialized.WaitAsync(cancellationToken).SilentAwait(false);
 
         var delay = flushDelay ?? Settings.FlushDelay;

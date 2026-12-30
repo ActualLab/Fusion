@@ -148,3 +148,21 @@ public class HookedComparer : IEqualityComparer<int>
     public int GetHashCode(int obj)
         => obj;
 }
+
+public class ConsolidatingPlainCounter : IPlainCounter
+{
+    [ComputeMethod(ConsolidationDelay = 0)]
+    public virtual Task<int> Get(string key, CancellationToken cancellationToken = default)
+        => Task.FromResult(key.Length);
+}
+
+public class LocallyConsolidatingPlainCounter : IPlainCounter
+{
+    public virtual Task<int> Get(string key, CancellationToken cancellationToken = default)
+        => Get(key.Length, cancellationToken);
+
+    // Isn't a part of the RPC contract, so it consolidates locally
+    [ComputeMethod(ConsolidationDelay = 0)]
+    public virtual Task<int> Get(int length, CancellationToken cancellationToken = default)
+        => Task.FromResult(length);
+}
