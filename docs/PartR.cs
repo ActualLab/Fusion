@@ -143,17 +143,20 @@ public class PartR : DocPart
         await using var services = CreateClientServiceProvider();
         var chatClient = services.GetRequiredService<IChatService>();
 
+        // The token references the computed values we observe, so they aren't garbage collected
+        using var stopCts = new CancellationTokenSource();
+
         // Start GetWordCount() change observer
         var cWordCount0 = await Computed.Capture(() => chatClient.GetWordCount());
         _ = Task.Run(async () => {
-            await foreach (var cWordCount in cWordCount0.Changes())
+            await foreach (var cWordCount in cWordCount0.Changes(stopCts.Token))
                 WriteLine($"GetWordCount() -> {cWordCount}, Value: {cWordCount.Value}");
         });
 
         // Start GetRecentMessages() change observer
         var cMessages0 = await Computed.Capture(() => chatClient.GetRecentMessages());
         _ = Task.Run(async () => {
-            await foreach (var cMessages in cMessages0.Changes()) {
+            await foreach (var cMessages in cMessages0.Changes(stopCts.Token)) {
                 await Task.Delay(25); // We delay the output to print GetWordCount() first
                 WriteLine($"GetRecentMessages() -> {cMessages}, Value:");
                 foreach (var message in cMessages.Value)

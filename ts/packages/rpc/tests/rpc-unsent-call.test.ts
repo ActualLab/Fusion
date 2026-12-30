@@ -3,7 +3,7 @@
 // was *in flight* when the link broke; one still waiting for a connection has
 // nothing to reconcile, and the reconnect that sweeps it is the one that sent it.
 // `rpc-first-handshake.test.ts` covers the same defect on the first handshake.
-import { describe, it, expect, afterEach } from 'vitest';
+import { describe, it, expect, afterEach, vi } from 'vitest';
 import { RetryDelaySeq } from '@actuallab/core';
 import {
     RpcHub,
@@ -223,7 +223,8 @@ describe('Never-sent outbound calls', () => {
         }
 
         expect(server.executed).toEqual(ids);
-        expect(harness.peer.outboundCalls.size).toBe(0);
+        // The last reconnect's $sys.Reconnect may still wait for its reply
+        await vi.waitFor(() => expect(harness.peer.outboundCalls.size).toBe(0));
     }, 10_000);
 
     it('still aborts an in-flight call without AllowReconnect on reconnect', async () => {

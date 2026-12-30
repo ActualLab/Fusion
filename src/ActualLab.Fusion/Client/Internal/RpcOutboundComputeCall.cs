@@ -96,6 +96,7 @@ public abstract class RpcOutboundComputeCall : RpcOutboundCall
 #endif
             if (ResultSource.TrySetResult(result)) {
                 CompleteKeepRegistered();
+                ReleaseCancellationToken();
                 Context.CacheInfoCapture?.CaptureValueFromLock(context!.Message);
             }
         }
@@ -131,6 +132,7 @@ public abstract class RpcOutboundComputeCall : RpcOutboundCall
 #endif
             if (ResultSource.TrySetResult(result)) {
                 CompleteKeepRegistered();
+                ReleaseCancellationToken();
                 cacheInfoCapture?.CaptureValueFromLock(cacheEntry.Value);
             }
         }
@@ -169,6 +171,8 @@ public abstract class RpcOutboundComputeCall : RpcOutboundCall
                     $"<FusionRpc>.{nameof(SetError)}: cancellation from the peer";
                 SetInvalidatedUnsafe(notifyCancelled: false, reason);
             }
+            else if (isResultSet)
+                ReleaseCancellationToken();
         }
     }
 
@@ -202,6 +206,17 @@ public abstract class RpcOutboundComputeCall : RpcOutboundCall
     }
 
     // Private methods
+
+    // The call stays registered until the invalidation, and its token references everything registered with it,
+    // e.g. the ComputedState that made this call. A cancelled call must keep the token: rerouting uses it.
+    private void ReleaseCancellationToken()
+    {
+        Context.CancellationToken = default;
+        // The list may be shared with ComputeMethodInput, which keeps the default token there too
+        if (MethodDef.CancellationTokenIndex is var ctIndex and >= 0
+            && Context.Arguments!.GetCancellationToken(ctIndex) != default)
+            Context.Arguments.SetCancellationToken(ctIndex, default);
+    }
 
     private bool SetInvalidatedUnsafe(bool notifyCancelled, string reason)
     {

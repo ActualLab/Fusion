@@ -262,6 +262,7 @@ export abstract class RpcPeer {
     /** Whether the current connection generation has already used its single
      *  `$sys.Reconnect`. Mirrors C# `RpcPeerConnectionState.TryClaimReconnect`. */
     protected _isReconnectClaimed = false;
+    protected _isHandshakeReceived = false;
     protected _connection: RpcConnection | undefined;
     /** Mirror of `_connectionState === Connected`. True only after the
      *  handshake round-trip completes; outbound `call()` checks this to
@@ -382,8 +383,14 @@ export abstract class RpcPeer {
         return true;
     }
 
+    /** Whether the remote handshake of the current connection has arrived. */
+    get isHandshakeReceived(): boolean {
+        return this._isHandshakeReceived;
+    }
+
     protected nextOwnHandshakeIndex(): number {
         this._isReconnectClaimed = false;
+        this._isHandshakeReceived = false;
         return ++this._ownHandshakeIndex;
     }
 
@@ -789,6 +796,7 @@ export abstract class RpcPeer {
         // handler. Mirrors .NET GetOrRegister + RpcInboundCall.TryReprocess.
         const call = new RpcInboundCall(relatedId, method, args);
         const existing = this.inboundCalls.getOrRegister(call);
+        existing.handshakeIndex = this._ownHandshakeIndex;
         if (existing !== call) {
             existing.resendResult();
             return;
@@ -1337,6 +1345,21 @@ export class RpcClientPeer extends RpcPeer {
         isPeerChanged: boolean,
         closedSignal?: AbortSignal
     ): Promise<void> {
+        try {
+            await this._reconnectImpl(state, isPeerChanged, closedSignal);
+        } finally {
+            // The run loop holds `state` while the connection lasts, so it would keep released calls alive
+            state.sentCalls.length = 0;
+            state.remoteObjects.length = 0;
+            state.sharedObjects.length = 0;
+        }
+    }
+
+    private async _reconnectImpl(
+        state: RpcReconnectState,
+        isPeerChanged: boolean,
+        closedSignal?: AbortSignal
+    ): Promise<void> {
         if (this._connection === undefined) return;
 
         const isClosed = (): boolean => closedSignal?.aborted === true || !this._isConnected;
@@ -1386,12 +1409,14 @@ export class RpcClientPeer extends RpcPeer {
         // Reconcile with the server on same-peer reconnects (the wire shape of
         // `$sys.Reconnect` is described in `_reconcileReconnect`). On peer change
         // we skip the round-trip: the new peer knows nothing, so every call is unknown to it.
+        // An empty list is reported too: the server drops the unlisted compute calls,
+        // which it still has if their $sys.Cancel was lost due to the disconnect.
         let reconciliation: RpcReconciliation | null = null;
-        if (!isPeerChanged && eligible.length > 0) {
+        if (!isPeerChanged) {
             reconciliation = await this._reconcileReconnect(eligible, closedSignal);
             // Disconnected meanwhile: the calls wait for the next reconnect, like .NET's
             // Resend, which starts with ThrowIfCancellationRequested on the reader token
-            if (isClosed() || reconciliation === null)
+            if (isClosed())
                 return;
         }
 
@@ -1441,8 +1466,7 @@ export class RpcClientPeer extends RpcPeer {
     /**
      * Ask the server which call IDs in `eligible` it no longer recognizes
      * via `$sys.Reconnect:3`. Returns the IDs it reported and the server knows
-     * (none, if it replied with an error or a malformed result, or didn't reply), or `null`
-     * if there is nothing to ask about.
+     * (none, if it replied with an error or a malformed result, or didn't reply).
      *
      * Wire format of the `completedStages` argument is chosen per wire format:
      *   - JSON (json5np): plain object `{"<stage>": "<base64-of-bytes>"}` —
@@ -1455,7 +1479,7 @@ export class RpcClientPeer extends RpcPeer {
     private async _reconcileReconnect(
         eligible: RpcOutboundCall[],
         closedSignal?: AbortSignal,
-    ): Promise<RpcReconciliation | null> {
+    ): Promise<RpcReconciliation> {
         let reconnectCall: RpcOutboundCall | undefined;
         try {
             // Group by completedStage, sort IDs, compress per-stage.
@@ -1466,9 +1490,6 @@ export class RpcClientPeer extends RpcPeer {
                 let arr = byStage.get(stage);
                 if (!arr) { arr = []; byStage.set(stage, arr); }
                 arr.push(call.callId);
-            }
-            if (byStage.size === 0) {
-                return null;
             }
 
             const isBinary = this.wireFormat.isBinary;
@@ -1551,6 +1572,7 @@ export class RpcClientPeer extends RpcPeer {
         // no pending handshake, and leaving this at 0 makes every reconcile it
         // drives fail with TooLateToReconnect against a real remote index.
         this._remoteHandshakeIndex = handshake.Index ?? 0;
+        this._isHandshakeReceived = true;
         this._pendingHandshake?.resolve(handshake);
     }
 

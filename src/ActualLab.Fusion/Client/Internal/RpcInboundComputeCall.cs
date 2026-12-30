@@ -37,6 +37,19 @@ public abstract class RpcInboundComputeCall : RpcInboundCall
             throw Errors.InternalError($"{GetType().GetName()} is incompatible with NoWait option.");
     }
 
+    public override void AbortIfAbandoned(CancellationToken readerToken)
+    {
+        lock (Lock) {
+            // ResultTask is null while Process, i.e. the current connection, is about to start this call
+            if (IsRegularCall || ResultTask is null || _processingToken == readerToken)
+                return;
+            if (!Context.Peer.InboundCalls.Unregister(this))
+                return;
+        }
+
+        CallCancelSource.CancelAndDisposeSilently();
+    }
+
     // Protected methods
 
     public override Task? TryReprocess(int completedStage, CancellationToken cancellationToken)

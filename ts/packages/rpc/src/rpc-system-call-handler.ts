@@ -261,7 +261,20 @@ export class RpcSystemCallHandler {
      */
     private _handleReconnect(relatedId: number, args: unknown[], peer: RpcPeer): void {
         const conn = peer.wireConnection;
-        if (conn === undefined) return;
+        if (conn === undefined) {
+            // A .NET server may send this call in one frame with its handshake,
+            // and a client peer becomes connected a bit later than it gets the handshake
+            const pendingConn = peer.connection;
+            if (pendingConn !== undefined && peer.isHandshakeReceived)
+                void peer.whenConnected().then(() => {
+                    if (peer.wireConnection === pendingConn)
+                        this._handleReconnect(relatedId, args, peer);
+                }).catch((e: unknown) => {
+                    // RpcPeer._handleMessage contains errors of the calls that aren't deferred
+                    warnLog?.log(`'${peer.ref}': Failed to process deferred $sys.Reconnect:`, e);
+                });
+            return;
+        }
 
         // args[0]: handshakeIndex — the server's OWN handshake index as the
         // client last saw it. If it no longer matches, this $sys.Reconnect
@@ -308,6 +321,7 @@ export class RpcSystemCallHandler {
             if (entries === undefined)
                 throw new Error(`invalid completed stages: ${describeValue(stagesRaw)}`);
 
+            const reportedSet = new Set<number>();
             const unknownSet = new Set<number>();
             for (const [stageKey, rawValue] of entries) {
                 const bytes = _toBytes(rawValue);
@@ -317,6 +331,7 @@ export class RpcSystemCallHandler {
                 const completedStage = parseStage(stageKey);
                 const callIds = IncreasingSeqCompressor.deserialize(bytes);
                 for (const callId of callIds) {
+                    reportedSet.add(callId);
                     const call = peer.inboundCalls.get(callId);
                     if (call === undefined)
                         unknownSet.add(callId);
@@ -329,6 +344,7 @@ export class RpcSystemCallHandler {
                         call.resendResult();
                 }
             }
+            peer.inboundCalls.abortAbandoned(reportedSet, handshakeIndex);
             unknownIds = [...unknownSet].sort((a, b) => a - b);
         } catch (e) {
             peer.hub.systemCallSender.error(

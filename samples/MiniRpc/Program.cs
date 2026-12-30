@@ -58,6 +58,7 @@ async Task RunClient()
 
     var chat = services.GetRequiredService<IChat>();
     var commander = services.Commander();
+    using var stopCts = new CancellationTokenSource(); // Its token keeps the values we observe alive
     _ = Task.Run(ObserveMessages);
     _ = Task.Run(ObserveWordCount);
     while (true) {
@@ -72,7 +73,7 @@ async Task RunClient()
 
     async Task ObserveMessages() {
         var cMessages = await Computed.Capture(() => chat.GetRecentMessages());
-        await foreach (var (messages, _, version) in cMessages.Changes()) {
+        await foreach (var (messages, _, version) in cMessages.Changes(stopCts.Token)) {
             WriteLine($"Messages changed (version: {version}):");
             foreach (var message in messages)
                 WriteLine($"- {message}");
@@ -81,7 +82,7 @@ async Task RunClient()
 
     async Task ObserveWordCount() {
         var cMessageCount = await Computed.Capture(() => chat.GetWordCount());
-        await foreach (var (wordCount, _) in cMessageCount.Changes())
+        await foreach (var (wordCount, _) in cMessageCount.Changes(stopCts.Token))
             WriteLine($"Word count changed: {wordCount}");
     }
 }

@@ -22,11 +22,18 @@ public class RpcReconnectSingleShotTest(ITestOutputHelper @out) : RpcLocalTestBa
         error.Message.Should().Contain("already reconnected");
 
         // act + assert: the next connection
-        // The allowance is per connection, so the next one gets its own
-        await connection.Reconnect();
-        await clientPeer.WhenConnected(TimeSpan.FromSeconds(5));
-        (await SendReconnect(clientPeer)).Should().NotBeNull();
-        await Assert.ThrowsAsync<RpcException>(() => SendReconnect(clientPeer));
+        // The allowance is per connection, so the next one gets its own. It's made by another client,
+        // since the first one would use this allowance by itself on reconnect.
+        await connection.Disconnect();
+        var nextConnection = services.GetRequiredService<RpcTestClient>()
+            .CreateConnection(RpcRef.NewClient("next"), connection.ServerPeerRef);
+        await nextConnection.Connect();
+        var nextClientPeer = nextConnection.ClientPeer;
+        await nextClientPeer.WhenConnected(TimeSpan.FromSeconds(5));
+        nextConnection.ServerPeer.Should().BeSameAs(connection.ServerPeer);
+        (await SendReconnect(nextClientPeer)).Should().NotBeNull();
+        error = await Assert.ThrowsAsync<RpcException>(() => SendReconnect(nextClientPeer));
+        error.Message.Should().Contain("already reconnected");
     }
 
     [Fact]

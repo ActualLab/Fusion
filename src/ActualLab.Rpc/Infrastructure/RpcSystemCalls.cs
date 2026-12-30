@@ -72,17 +72,23 @@ public sealed class RpcSystemCalls(IServiceProvider services)
             throw Errors.TooLateToReconnect("already disposed");
         }
 
+        var reportedCallIds = new HashSet<long>();
         var unknownCallIds = new HashSet<long>();
         var inboundCalls = peer.InboundCalls;
         foreach (var (completedStage, data) in completedStagesData) {
             var callIds = IncreasingSeqCompressor.Deserialize(data);
             foreach (var callId in callIds) {
+                reportedCallIds.Add(callId);
                 var call = inboundCalls.Get(callId);
                 var reprocessTask = call?.TryReprocess(completedStage, readerToken);
                 if (reprocessTask is null)
                     unknownCallIds.Add(callId);
             }
         }
+        foreach (var call in inboundCalls)
+            if (!reportedCallIds.Contains(call.Id))
+                call.AbortIfAbandoned(readerToken);
+
         var result = IncreasingSeqCompressor.Serialize(unknownCallIds.OrderBy(x => x));
         return Task.FromResult(result);
     }

@@ -202,6 +202,10 @@ export class RpcInboundCall {
     readonly callId: number;
     readonly method: string;
     readonly args: unknown[];
+    /** Whether this call stays registered after its result is sent: a compute call waits for the invalidation. */
+    isLongLiving = false;
+    /** Own handshake index of the connection this call was last received via. */
+    handshakeIndex = 0;
     /** 0 = still processing, 1 = result computed and sent at least once. */
     completedStage = 0;
     private _resend: (() => void) | undefined;
@@ -262,6 +266,10 @@ export class RpcInboundCallTracker {
         this._calls.set(call.callId, call);
     }
 
+    values(): IterableIterator<RpcInboundCall> {
+        return this._calls.values();
+    }
+
     // Registers `call` unless its id is already tracked, in which case the
     // existing call is returned. Mirrors .NET `RpcInboundCallTracker.GetOrRegister`.
     getOrRegister(call: RpcInboundCall): RpcInboundCall {
@@ -279,7 +287,7 @@ export class RpcInboundCallTracker {
     // every call when `$sys.Reconnect` fails, so a completed call must stay
     // resolvable to avoid re-executing the handler — but only within a bounded window.
     markCompleted(call: RpcInboundCall): void {
-        if (this._calls.get(call.callId) !== call)
+        if (call.isLongLiving || this._calls.get(call.callId) !== call)
             return;
 
         this._completedIds.add(call.callId);
@@ -303,6 +311,19 @@ export class RpcInboundCallTracker {
             this._completedIds.delete(callId);
         }
         return call;
+    }
+
+    // Drops long-living calls received via the previous connections, unless they are listed in `reportedIds`:
+    // the caller doesn't need them anymore, and their $sys.Cancel was lost. Regular calls complete on their own.
+    // Mirrors .NET `RpcInboundCall.AbortIfAbandoned`.
+    abortAbandoned(reportedIds: ReadonlySet<number>, handshakeIndex: number): void {
+        for (const call of [...this._calls.values()]) {
+            if (!call.isLongLiving || call.handshakeIndex === handshakeIndex || reportedIds.has(call.callId))
+                continue;
+
+            this.remove(call.callId);
+            call.cancel();
+        }
     }
 
     clear(): void {

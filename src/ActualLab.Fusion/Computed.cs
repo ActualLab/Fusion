@@ -37,6 +37,14 @@ public interface IComputed : IResult, IHasVersion<ulong>
 }
 
 /// <summary>
+/// An <see cref="IComputed"/> that <see cref="ComputedRegistry"/> stores by its <see cref="WeakRef"/>.
+/// </summary>
+public interface IRegisteredComputed : IComputed
+{
+    public WeakReference<Computed> WeakRef { get; }
+}
+
+/// <summary>
 /// The core abstraction of Fusion: a cached computation result with consistency state,
 /// dependency tracking, and automatic invalidation propagation.
 /// </summary>

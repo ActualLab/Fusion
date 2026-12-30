@@ -2344,6 +2344,10 @@ Base class for functions that produce `Computed` instances with lock-based concu
 
 The core Fusion abstraction: a cached computation result with consistency tracking, dependencies, and automatic invalidation propagation.
 
+###### `IRegisteredComputed`
+
+An `IComputed` that `ComputedRegistry` stores by its `WeakRef`.
+
 ###### `ComputedOptions` (record)
 
 Configuration options controlling computed-value caching, invalidation delays, and consolidation.

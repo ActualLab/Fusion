@@ -246,6 +246,35 @@ When the user navigates away:
 
 **Important:** If another component is still displaying the same `OrderId`, the computed values remain alive because that component's state still references them.
 
+## Remote Computed Values
+
+A computed value produced by a Compute Service Client follows the same rules, and its lifetime also controls
+the subscription to invalidations on the server:
+
+- While something references it, its RPC call stays open: the server keeps its own `Computed<T>` for this call
+  and notifies the client once it gets invalidated.
+- Once nothing references it, the next GC closes the call: the client removes it and sends a cancellation,
+  so the server can release its `Computed<T>` as well.
+
+Client-side values have `MinCacheDuration` of 1 minute by default, so this happens at least a minute
+after the last use.
+
+## Waiting Doesn't Keep Computed Values Alive
+
+Neither a handler of the `Invalidated` event nor code awaiting `WhenInvalidated()`, `When(...)`, or `Changes()`
+counts as a reference to the computed value. If nothing else references it, it's collected, and the wait
+never completes. This is true for remote computed values too: the server stops tracking the ones that are collected.
+
+So if you wait for changes:
+
+- Pass a `CancellationToken` that stays in use, such as the `stoppingToken` of a hosted service: its registration
+  references the computed value until the wait completes or gets cancelled. This is the best option for loops.
+- Or reference the computed value you wait for, e.g. store it in a field. `When(...)` and `Changes()` move on
+  to a new computed value after every change, so referencing just the first one isn't enough for them.
+- Or use `ComputedState<T>` and reference the state: it always references its current computed value.
+
+An undisposed `ComputedState<T>` follows the same rule: it's collected and stops updating once nothing references it.
+
 ## Explicit Caching with MinCacheDuration
 
 For values that should survive brief periods without references, use `MinCacheDuration`:
@@ -329,9 +358,11 @@ See [ComputedOptions](./PartF-CO.md) for all caching options.
 |----------|-----------------|
 | No references to computed value | Collected on next GC |
 | Variable holds `Computed<T>` | Stays alive with all dependencies |
-| `ComputedState<T>` tracking value | Stays alive until state is disposed |
+| `ComputedState<T>` tracking value | Stays alive while something references the state, or until it's disposed |
 | UI component using computed state | Freed when component is disposed |
 | `MinCacheDuration` set | Stays alive for specified duration |
+| Remote computed value without references | Collected on next GC, and its call on the server is cancelled |
+| Only an `Invalidated` handler or a wait without a live `CancellationToken` | Collected on next GC, the wait never completes |
 | Invalidated computed | Strong reference removed early (no point caching stale data) |
 
 ## Best Practices

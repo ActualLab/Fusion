@@ -10,7 +10,7 @@ namespace ActualLab.Fusion.Client;
 /// <summary>
 /// Defines the contract for a computed value that is produced via a remote (RPC) call.
 /// </summary>
-public interface IRemoteComputed : IHasInvalidationTarget, IDisposable
+public interface IRemoteComputed : IRegisteredComputed, IHasInvalidationTarget, IDisposable
 {
     public AsyncTaskMethodBuilder<RpcOutboundComputeCall?> CallSource { get; }
     public AsyncTaskMethodBuilder SynchronizedSource { get; }
@@ -52,7 +52,7 @@ public class RemoteComputed<T> : ComputeMethodComputed<T>, IRemoteComputed
         else
             SynchronizedSource = AsyncTaskMethodBuilderExt.New();
         CacheEntry = cacheEntry;
-        ComputedRegistry.Register(this, RegistrySlot);
+        ComputedRegistry.Register(this, WeakRef);
 
         // This should go after .Register(this)
         if (call is not null)
@@ -60,19 +60,19 @@ public class RemoteComputed<T> : ComputeMethodComputed<T>, IRemoteComputed
         StartAutoInvalidation();
     }
 
-    public void Dispose()
-    {
-        if (!WhenCallBound.IsCompleted)
-            return;
+    // Runs once nothing references this computed, so nothing needs its call anymore
+    ~RemoteComputed()
+        => this.ReleaseCallFromFinalizer();
 
-        var call = WhenCallBound.GetAwaiter().GetResult();
-        call?.CompleteAndUnregister(notifyCancelled: !this.IsInvalidated());
-    }
+    // Invalidates, since without the call nothing else would ever do that
+    public void Dispose()
+        => Invalidate(immediately: true, InvalidationSource.ForCurrentLocation());
 
     // Protected methods
 
     protected override void OnInvalidated()
     {
+        GC.SuppressFinalize(this); // The finalizer releases the call, and the next line does the same
         this.BindToCallFromOnInvalidated();
 
         // PseudoUnregister triggers the Unregistered event in ComputedRegistry w/o actual unregistration.
@@ -96,7 +96,7 @@ public class RemoteComputed<T> : ComputeMethodComputed<T>, IRemoteComputed
             }
         }
         else
-            ComputedRegistry.Unregister(this, RegistrySlot);
+            ComputedRegistry.Unregister(this, WeakRef);
         CancelTimeouts();
     }
 }

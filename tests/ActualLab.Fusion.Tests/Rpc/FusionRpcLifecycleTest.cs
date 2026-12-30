@@ -17,79 +17,6 @@ public class FusionRpcLifecycleTest(ITestOutputHelper @out) : SimpleFusionTestBa
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(10);
 
     [Fact]
-    public async Task UnreferencedRemoteComputedShouldStayRegisteredWhileItsCallIsBound()
-    {
-        // arrange
-        await using var services = CreateServices(
-            s => s.AddFusion().AddServerAndClient<IServeStaleTester, ServeStaleTester>());
-        var client = services.RpcHub().GetClient<IServeStaleTester>();
-        var server = (ServeStaleTester)services.GetRequiredService<IServeStaleTester>();
-        await Compute(client);
-
-        // act + assert: garbage collection
-        await CollectRepeatedly();
-        IsConsistent(client).Should().BeTrue();
-
-        // act + assert: invalidation
-        server.Set("a", "new");
-        await TestExt.When(() => IsConsistent(client).Should().BeFalse(), Timeout);
-        (await client.GetNoCacheNoKeepAlive("a")).Should().Be("new");
-        return;
-
-        [MethodImpl(MethodImplOptions.NoInlining)]
-        static async Task Compute(IServeStaleTester client)
-            => (await client.GetNoCacheNoKeepAlive("a")).Should().Be("v-a");
-
-        [MethodImpl(MethodImplOptions.NoInlining)]
-        static bool IsConsistent(IServeStaleTester client)
-            => Computed.GetExisting(() => client.GetNoCacheNoKeepAlive("a"))?.IsConsistent() ?? false;
-    }
-
-    [Fact]
-    public async Task UnreferencedSuccessorOfCachedComputedShouldStayRegistered()
-    {
-        // arrange
-        var store = new ConcurrentDictionary<RpcCacheKey, RpcCacheValue>();
-        await using (var seedServices = CreateCachingServices())
-            await seedServices.RpcHub().GetClient<IServeStaleTester>().GetNoKeepAlive("a");
-        store.Should().NotBeEmpty();
-
-        await using var services = CreateCachingServices();
-        var client = services.RpcHub().GetClient<IServeStaleTester>();
-        var server = (ServeStaleTester)services.GetRequiredService<IServeStaleTester>();
-        server.Set("a", "new"); // Differs from the cached value, so the cached computed gets a successor
-        await ComputeSuccessor(client);
-
-        // act + assert: garbage collection
-        await CollectRepeatedly();
-        IsConsistent(client).Should().BeTrue();
-
-        // act + assert: invalidation
-        server.Set("a", "newest");
-        await TestExt.When(() => IsConsistent(client).Should().BeFalse(), Timeout);
-        return;
-
-        ServiceProvider CreateCachingServices()
-            => (ServiceProvider)CreateServices(s => {
-                s.AddFusion().AddServerAndClient<IServeStaleTester, ServeStaleTester>();
-                s.AddSingleton<IRemoteComputedCache>(c => new FailingCache(c, store) { MustFail = false });
-            });
-
-        [MethodImpl(MethodImplOptions.NoInlining)]
-        static async Task ComputeSuccessor(IServeStaleTester client) {
-            var cached = await Computed.Capture(() => client.GetNoKeepAlive("a"));
-            cached.Value.Should().Be("v-a");
-            await ((IRemoteComputed)cached).WhenSynchronized.WaitAsync(Timeout);
-            await cached.WhenInvalidated().WaitAsync(Timeout);
-            (await client.GetNoKeepAlive("a")).Should().Be("new");
-        }
-
-        [MethodImpl(MethodImplOptions.NoInlining)]
-        static bool IsConsistent(IServeStaleTester client)
-            => Computed.GetExisting(() => client.GetNoKeepAlive("a"))?.IsConsistent() ?? false;
-    }
-
-    [Fact]
     public async Task FailingCacheSetShouldNotAffectTheResult()
     {
         // arrange
@@ -263,14 +190,6 @@ public class FusionRpcLifecycleTest(ITestOutputHelper @out) : SimpleFusionTestBa
     }
 
     // Private methods
-
-    private static async Task CollectRepeatedly()
-    {
-        for (var i = 0; i < 5; i++) {
-            Collect();
-            await Task.Delay(20);
-        }
-    }
 
     private static void Collect()
     {

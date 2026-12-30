@@ -483,6 +483,10 @@ public sealed class RpcOutboundCallTracker : RpcCallTracker<RpcOutboundCall>
         catch {
             // Intended
         }
+        finally {
+            // The caller's closure holds this list while the connection lasts, so it would keep released calls alive
+            sentCalls.Clear();
+        }
         return;
 
         // Returns the calls the peer doesn't know, or every call if the peer can't tell which ones it knows
@@ -496,8 +500,10 @@ public sealed class RpcOutboundCallTracker : RpcCallTracker<RpcOutboundCall>
                     .GroupBy(x => x.ReconnectStage.GetValueOrDefault(), x => x.Call.Id)
                     .OrderBy(g => g.Key)
                     .ToDictionary(g => g.Key, g => IncreasingSeqCompressor.Serialize(g.OrderBy(x => x)));
-                if (completedStages.Count == 0)
-                    return []; // Every call is completed already
+                // An empty list is reported too: the peer drops the unlisted compute calls,
+                // which it still has if their $sys.Cancel was lost due to the disconnect
+                if (completedStages.Count == 0 && Interlocked.Read(ref _lastId) == 0)
+                    return []; // There were no calls at all
 
                 using var timeoutCts = cancellationToken.CreateLinkedTokenSource(Limits.ReconnectCallTimeout);
                 Task<byte[]> reconnectTask;

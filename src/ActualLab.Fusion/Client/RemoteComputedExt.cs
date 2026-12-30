@@ -69,12 +69,40 @@ public static class RemoteComputedExt
             return;
         }
 
-        using var _1 = ExecutionContextExt.TrySuppressFlow(); // The continuation doesn't need the caller's context
+        // The peer holds the call until it's invalidated, so the call must reference the computed weakly,
+        // and the flow is suppressed, since the caller's context may reference the computed too
+        using var _1 = ExecutionContextExt.TrySuppressFlow();
         _ = whenInvalidated.ContinueWith(
-            t => {
-                var invalidationSource = new InvalidationSource(t.GetAwaiter().GetResult());
-                computed.Invalidate(immediately: true, invalidationSource);
+            static (task, state) => {
+                var invalidationSource = new InvalidationSource(task.GetAwaiter().GetResult());
+                if (((WeakReference<Computed>)state!).TryGetTarget(out var target))
+                    target.Invalidate(immediately: true, invalidationSource);
             },
+            computed.WeakRef,
             CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
+    }
+
+    // Internal methods
+
+    internal static void ReleaseCallFromFinalizer(this IRemoteComputed computed)
+    {
+        var whenCallBound = computed.WhenCallBound;
+        if (!whenCallBound.IsCompletedSuccessfully || whenCallBound.GetAwaiter().GetResult() is not { } call)
+            return;
+
+        // SetInvalidated takes the call's lock and sends $sys.Cancel, which must not block the finalizer thread
+        ThreadPool.UnsafeQueueUserWorkItem(
+            static state => {
+                const string reason =
+                    $"<FusionRpc>.{nameof(ReleaseCallFromFinalizer)}: {nameof(IRemoteComputed)} is garbage collected";
+                var call = (RpcOutboundComputeCall)state!;
+                try {
+                    call.SetInvalidated(true, reason);
+                }
+                catch (Exception e) {
+                    // An unhandled exception would terminate the process here
+                    StaticLog.For(typeof(RemoteComputedExt)).LogError(e, "Failed to release call {Call}", call);
+                }
+            }, call);
     }
 }

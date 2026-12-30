@@ -103,6 +103,13 @@ is made inside a context that carries a signal, `FusionHub` forwards it to the R
 unregisters the outbound call and sends `$sys.Cancel` so the server stops tracking it, and the
 resulting cancellation-shaped error is **never cached** as a computed value.
 
+### Replica Lifetime
+
+A replica's compute call stays open while something references the replica. Once it's garbage collected,
+the client removes the call and sends `$sys.Cancel`, so the server stops tracking it. A pending `whenInvalidated()`
+and a handler added with `onInvalidated(...)` don't count as references: keep the computed or the state depending
+on it while you wait, or pass an `AbortSignal` that stays in use.
+
 ### Reconnection Behavior
 
 A disconnect doesn't invalidate anything: compute call replicas keep their values, the same way
@@ -112,7 +119,8 @@ the .NET client's do. On reconnect, what happens to each call depends on the ser
   `$sys.Reconnect` with the calls it has and how far each got. A call the server still knows keeps
   its result, and the server sends its `Invalidate` when it's due, so nothing is recomputed. A call
   the server doesn't know any more &mdash; e.g. because it was invalidated during the outage &mdash;
-  is invalidated if it has a result, and re-sent otherwise.
+  is invalidated if it has a result, and re-sent otherwise. The server drops the compute calls the
+  client doesn't list: they were released during the outage, so their cancellation didn't reach it.
 - **A different server peer** (a restarted or another server): every replica that has a result is
   invalidated, since nothing would invalidate it any more, and every in-flight call is re-sent.
 

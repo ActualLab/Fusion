@@ -89,8 +89,6 @@ class FusionSystemCallHandler extends RpcSystemCallHandler {
         const relatedId = message.RelatedId ?? 0;
 
         // The caller dropped its computed, so we no longer owe it an invalidation.
-        // Released here rather than off the inbound call's abort signal because a
-        // completed inbound call may already have been evicted from the tracker.
         if (method === RpcSystemCalls.cancel)
             releaseInboundComputed(peer, relatedId);
 
@@ -218,7 +216,21 @@ export class FusionHub extends RpcHub {
             // logical call a fresh key and re-run the handler on every request (I3).
             const cleanArgs = args.slice(0, methodDef.argCount);
 
-            const computed = await cf.invoke(impl, cleanArgs);
+            // Set before the invocation, so the call can be dropped on reconnect while it still runs
+            const inboundCall = context?.callType === FUSION_CALL_TYPE_ID
+                ? context.peer.inboundCalls.get(context.callId)
+                : undefined;
+            if (inboundCall !== undefined)
+                inboundCall.isLongLiving = true;
+
+            let computed: Computed<unknown>;
+            try {
+                computed = await cf.invoke(impl, cleanArgs);
+            } catch (e) {
+                if (inboundCall !== undefined)
+                    inboundCall.isLongLiving = false; // No computed, so there will be no invalidation
+                throw e;
+            }
 
             // IsRegularCall parity (F7): a Regular call to a compute method returns
             // the result immediately, with no invalidation tracking.
@@ -420,7 +432,7 @@ function bindComputedToCall(
     call: RpcOutboundComputeCall,
     computed: Computed<unknown>
 ): void {
-    void computed.whenInvalidated().then(() => {
+    computed.onInvalidated(() => {
         outboundCallReleaser.unregister(computed);
         if (call.whenInvalidated.isCompleted)
             return;

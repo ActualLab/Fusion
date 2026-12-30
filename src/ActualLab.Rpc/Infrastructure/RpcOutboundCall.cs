@@ -415,9 +415,7 @@ public abstract class RpcOutboundCall(RpcOutboundContext context)
             return;
 
         if (!IsLongLiving || Peer.OutboundCalls.UnregisterLongLiving(this)) {
-            // Unregister() rather than Dispose(): this runs under Lock, and Dispose() waits for a
-            // concurrently running cancellation callback - which is Cancel(), i.e. it wants Lock.
-            CancellationHandler.Unregister();
+            UnregisterCancellationHandler();
             var trace = Context.Trace;
             trace?.Complete(this);
             trace?.CompleteMetrics(this);
@@ -434,10 +432,20 @@ public abstract class RpcOutboundCall(RpcOutboundContext context)
         if (!Peer.OutboundCalls.UnregisterLongLiving(this))
             return;
 
-        CancellationHandler.Unregister(); // Under Lock - see CompleteAndUnregister
+        UnregisterCancellationHandler();
         var trace = Context.Trace;
         trace?.Complete(this);
         trace?.CompleteMetrics(this);
+    }
+
+    private void UnregisterCancellationHandler()
+    {
+        // Unregister() rather than Dispose(): this runs under Lock, and Dispose() waits for a
+        // concurrently running cancellation callback - which is Cancel(), i.e. it wants Lock.
+        CancellationHandler.Unregister();
+        // CancellationTokenSource reuses the node this struct references for its later registrations,
+        // so a call that stays registered would keep the target of such a registration alive.
+        CancellationHandler = default;
     }
 
     // Helpers

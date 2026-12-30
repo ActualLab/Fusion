@@ -295,6 +295,11 @@ public abstract class RpcInboundCall : RpcCall
     public void Cancel()
         => CallCancelSource.CancelAndDisposeSilently();
 
+    // Called on $sys.Reconnect for the calls it doesn't list, i.e. the caller doesn't need them anymore.
+    // A call received via the current connection isn't listed too, readerToken allows to identify it.
+    public virtual void AbortIfAbandoned(CancellationToken readerToken)
+    { } // A regular call unregisters itself on completion
+
     // Unregisters before cancelling: a reconnect arriving in between must report the call as unknown
     // (the client re-sends it), not find a cancelled call that never sends a result.
     public bool TryAbortIfDisconnected()

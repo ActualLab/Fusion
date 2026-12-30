@@ -7,7 +7,7 @@ namespace ActualLab.Fusion.Interception;
 /// <summary>
 /// A tagging interface for <see cref="Computed"/> instances produced by compute methods.
 /// </summary>
-public interface IComputedMethodComputed : IComputed;
+public interface IComputedMethodComputed : IRegisteredComputed;
 
 /// <summary>
 /// A <see cref="Computed{T}"/> produced by a compute method interception,
@@ -15,23 +15,23 @@ public interface IComputedMethodComputed : IComputed;
 /// </summary>
 public class ComputeMethodComputed<T> : Computed<T>, IComputedMethodComputed
 {
-    private protected WeakReference<Computed> RegistrySlot { get; }
+    public WeakReference<Computed> WeakRef { get; }
 
     public ComputeMethodComputed(ComputedOptions options, ComputeMethodInput input)
         : base(options, input)
     {
-        RegistrySlot = new(this);
-        ComputedRegistry.Register(this, RegistrySlot);
+        WeakRef = new(this);
+        ComputedRegistry.Register(this, WeakRef);
     }
 
     protected ComputeMethodComputed(ComputedOptions options, ComputeMethodInput input, Result output, bool isConsistent = true)
         : base(options, input, output, isConsistent)
     {
-        RegistrySlot = new(this);
+        WeakRef = new(this);
         if (!isConsistent)
             return;
 
-        ComputedRegistry.Register(this, RegistrySlot);
+        ComputedRegistry.Register(this, WeakRef);
     }
 
     protected ComputeMethodComputed(
@@ -41,11 +41,11 @@ public class ComputeMethodComputed<T> : Computed<T>, IComputedMethodComputed
         bool isConsistent,
         SkipComputedRegistration _
         ) : base(options, input, output, isConsistent)
-        => RegistrySlot = new(this);
+        => WeakRef = new(this);
 
     protected override void OnInvalidated()
     {
-        ComputedRegistry.Unregister(this, RegistrySlot);
+        ComputedRegistry.Unregister(this, WeakRef);
         CancelTimeouts();
     }
 }
