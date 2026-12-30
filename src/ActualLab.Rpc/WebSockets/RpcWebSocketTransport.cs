@@ -113,11 +113,13 @@ public sealed class RpcWebSocketTransport : RpcFrameBasedTransport
             static x => AbortWebSocket((WebSocket)x!),
             WebSocket);
 
-        // Start with a non-pooled buffer for initial reads
-        var buffer = new ArrayPoolBuffer<byte>(ArrayPools.SharedBytePool, bufferSize, mustClear: false);
-        var tryDeserialize = Codec.TryDeserialize;
+        if (!TryAcquireFrameDecoder())
+            yield break;
 
         try {
+            // Start with a non-pooled buffer for initial reads
+            using var buffer = new ArrayPoolBuffer<byte>(ArrayPools.SharedBytePool, bufferSize, mustClear: false);
+            var tryDeserialize = Codec.TryDeserialize;
             while (true) {
                 var requestedCapacity = Math.Min(
                     Math.Max(bufferSize, buffer.FreeCapacity),
@@ -181,42 +183,31 @@ public sealed class RpcWebSocketTransport : RpcFrameBasedTransport
                     frameStart = 1;
                 }
                 var (array, offset, totalLength) = DecodeFrame(
-                    header, buffer.Array, frameStart, buffer.WrittenCount);
+                    header, buffer.Array, frameStart, buffer.WrittenCount, maxMessageSize);
                 while (offset < totalLength) { // Zero-length frames are skipped here
                     var message = tryDeserialize(array, ref offset, totalLength);
-                    if (message is not null)
+                    if (message is not null) {
                         yield return message;
+                        // The first message is the handshake, so from here on the normal limit applies
+                        maxMessageSize = Settings.MaxMessageSize;
+                    }
                 }
-                // The first message is the handshake, so from here on the normal limit applies
-                maxMessageSize = Settings.MaxMessageSize;
                 // The code that uses frame's data (RpcInboundMessage.ArgumentData) is running synchronously,
                 // so if we're here, the buffer can be reused.
                 buffer.Renew(Settings.MaxBufferSize);
             }
         }
         finally {
-            buffer.Dispose();
+            TryReleaseFrameDecoder();
             _ = DisposeAsync();
         }
     }
 
-    private async Task CloseMessageTooLarge()
-    {
-        if (WebSocket.State is WebSocketState.Closed or WebSocketState.Aborted)
-            return;
-
-        try {
-            // A close abandoned on timeout fails once the socket is aborted, and nothing else awaits it
-            var closeTask = WebSocket.CloseAsync(WebSocketCloseStatus.MessageTooBig, "Message too large.", default);
-            _ = closeTask.SuppressExceptions();
-            await closeTask
-                .WaitAsync(Settings.CloseTimeout, CancellationToken.None)
-                .SilentAwait(false);
-        }
-        catch {
-            // Intended
-        }
-    }
+    private Task CloseMessageTooLarge()
+        => WebSocket.State is WebSocketState.Closed or WebSocketState.Aborted
+            ? Task.CompletedTask
+            : WebSocket.CloseSilently(
+                WebSocketCloseStatus.MessageTooBig, "Message too large.", Settings.CloseTimeout);
 
     // This method should never throw
     protected override async Task CloseTransport(Exception? error)

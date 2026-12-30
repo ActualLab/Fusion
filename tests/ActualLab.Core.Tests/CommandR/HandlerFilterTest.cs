@@ -2,7 +2,7 @@ using ActualLab.Tests.CommandR.Services;
 
 namespace ActualLab.Tests.CommandR;
 
-public class HandlerFilterTest : CommandRTestBase
+public class HandlerFilterTest : CommanderTestBase
 {
     public HandlerFilterTest(ITestOutputHelper @out) : base(@out)
     {

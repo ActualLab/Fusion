@@ -106,10 +106,14 @@ public sealed class RpcPipeTransport : RpcFrameBasedTransport
 
         var tryDeserialize = Codec.TryDeserialize;
         var maxFrameSize = Math.Min(Settings.MaxPreHandshakeFrameSize, Settings.MaxFrameSize);
-        var frameBuffer = new ArrayPoolBuffer<byte>(ArrayPools.SharedBytePool, Settings.BufferSize, mustClear: false);
+        if (!TryAcquireFrameDecoder())
+            yield break;
+
         var frameLength = -1; // -1 = length header not read yet; >= 0 = bytes still being accumulated into frameBuffer
         var header = 0; // The frame's [flags|length] word, kept until its body is complete
         try {
+            using var frameBuffer = new ArrayPoolBuffer<byte>(
+                ArrayPools.SharedBytePool, Settings.BufferSize, mustClear: false);
             while (true) {
                 ReadResult result = default;
                 var isDone = false;
@@ -167,22 +171,23 @@ public sealed class RpcPipeTransport : RpcFrameBasedTransport
                 }
 
                 // Frame is complete - parse it out into messages.
-                // The first frame carries the handshake, so from here on the normal limit applies.
                 Meters.IncomingFrameSizeHistogram.Record(frameLength);
-                maxFrameSize = Settings.MaxFrameSize;
-                var (array, offset, len) = DecodeFrame(header, frameBuffer.Array, 0, frameLength);
+                var (array, offset, len) = DecodeFrame(header, frameBuffer.Array, 0, frameLength, maxFrameSize);
                 frameLength = -1; // next iteration starts a new frame
                 while (offset < len) { // Zero-length frames are skipped here
                     var message = tryDeserialize(array, ref offset, len);
-                    if (message is not null)
+                    if (message is not null) {
                         yield return message;
+                        // The first message is the handshake, so from here on the normal limit applies
+                        maxFrameSize = Settings.MaxFrameSize;
+                    }
                 }
                 // RpcInboundMessage.ArgumentData is consumed synchronously by the enumerator's caller,
                 // so frameBuffer can be safely renewed on the next iteration.
             }
         }
         finally {
-            frameBuffer.Dispose();
+            TryReleaseFrameDecoder();
             _ = DisposeAsync();
         }
     }

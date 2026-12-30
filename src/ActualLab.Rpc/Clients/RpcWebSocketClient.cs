@@ -34,6 +34,10 @@ public class RpcWebSocketClient(IServiceProvider services) : RpcClient(services)
         Log.LogInformation(
             "'{Route}': Connecting ClientId='{ClientId}' to {Url}",
             clientPeer.Route, clientPeer.ClientId, uri);
+        var connectUri = RpcReconnectProof.InjectInto(uri!, clientPeer, // The proof shouldn't get to the log
+            Options.ClientIdParameterName,
+            Options.ReconnectProofCounterParameterName,
+            Options.ReconnectProofParameterName);
         var hub = clientPeer.Hub;
         var connectTokenSource = (CancellationTokenSource?)new CancellationTokenSource();
         var connectToken = connectTokenSource!.Token;
@@ -53,7 +57,7 @@ public class RpcWebSocketClient(IServiceProvider services) : RpcClient(services)
                 var o = Options.WebSocketOwnerFactory.Invoke(clientPeer);
                 // ReSharper disable once AccessToModifiedClosure
                 Volatile.Write(ref pendingWebSocketOwner, o);
-                await o.ConnectAsync(uri!, connectToken).ConfigureAwait(false);
+                await o.ConnectAsync(connectUri, connectToken).ConfigureAwait(false);
                 return o;
             }, connectToken);
             webSocketOwner = await connectTask

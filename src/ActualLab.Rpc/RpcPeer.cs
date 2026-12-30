@@ -307,6 +307,8 @@ public abstract class RpcPeer : WorkerBase, IHasId<Guid>
                 var readerToken = readerTokenSource.Token;
                 var isHandshakeError = false;
                 Task maintainTask = Task.CompletedTask;
+                IAsyncEnumerator<RpcInboundMessage>? reader = null;
+                Task<(RpcHandshake, RpcHandshake)>? handshakeTask = null;
                 try {
                     if (connectionState.IsFinal)
                         return;
@@ -333,14 +335,13 @@ public abstract class RpcPeer : WorkerBase, IHasId<Guid>
                         connectionState).RequireNonFinal();
 
                     // Get inbound message reader from the connection
-                    var reader = connection.InboundMessages.GetAsyncEnumerator(readerToken);
+                    reader = connection.InboundMessages.GetAsyncEnumerator(readerToken);
 
                     // Sending Handshake call
                     using var handshakeCts = cancellationToken.CreateLinkedTokenSource(Hub.Limits.HandshakeTimeout);
                     var handshakeToken = handshakeCts.Token;
                     RpcHandshake handshake;
                     RpcHandshake ownHandshake;
-                    Task<(RpcHandshake, RpcHandshake)>? handshakeTask = null;
                     try {
                         DebugLog?.LogDebug("'{Route}': Sending handshake", Route);
                         handshakeTask = Task.Run(
@@ -469,6 +470,8 @@ public abstract class RpcPeer : WorkerBase, IHasId<Guid>
                     var connectionUptimeMs = (Hub.CpuClock.Now - connectionUptimeStartedAt)?.TotalMilliseconds;
                     readerTokenSource.CancelAndDisposeSilently();
                     await maintainTask.SilentAwait(false);
+                    if (reader is not null)
+                        _ = DisposeReader(reader, handshakeTask);
                     if (clientPeer is not null
                         && !isConnectionAttemptCompleted
                         && (connectionAttemptCounter is not null || connectionAttemptDurationHistogram is not null))
@@ -493,7 +496,7 @@ public abstract class RpcPeer : WorkerBase, IHasId<Guid>
                 }
 
                 if (cancellationToken.IsCancellationRequested) {
-                    var isTerminal = error is not null && Options.TerminalErrorDetector.Invoke(this, error);
+                    var isTerminal = error is not null && IsTerminalError(error);
                     if (!isTerminal)
                         error = RpcReconnectFailedException.StopRequested(error);
                 }
@@ -529,7 +532,7 @@ public abstract class RpcPeer : WorkerBase, IHasId<Guid>
                 connectionState = _connectionState;
                 error = connectionState.Value.Error;
                 if (!connectionState.IsFinal) {
-                    var isTerminal = error is not null && Options.TerminalErrorDetector.Invoke(this, error);
+                    var isTerminal = error is not null && IsTerminalError(error);
                     if (!isTerminal)
                         error = new RpcReconnectFailedException(error);
                     SetConnectionState(connectionState.Value.NextDisconnected(error));
@@ -568,6 +571,20 @@ public abstract class RpcPeer : WorkerBase, IHasId<Guid>
             OutboundCalls.ClearInboundCallMetrics();
         Log.LogInformation("'{Route}': {Action} ({Reason})",
             Route, isStopped ? "Stopped" : "Reset", error.Message);
+    }
+
+    // An abandoned reader is suspended at a yield, so nothing but its disposal releases what it holds
+    private static async Task DisposeReader(IAsyncEnumerator<RpcInboundMessage> reader, Task? handshakeTask)
+    {
+        try {
+            // The reader can't be disposed while its MoveNextAsync is running
+            if (handshakeTask is not null)
+                await handshakeTask.SilentAwait(false);
+            await reader.DisposeAsync().ConfigureAwait(false);
+        }
+        catch {
+            // Intended
+        }
     }
 
     // Regular inbound calls aren't linked to peerChangedToken: this single registration cancels them
@@ -612,6 +629,9 @@ public abstract class RpcPeer : WorkerBase, IHasId<Guid>
         return context.Call.Arguments?.GetUntyped(0) as RpcHandshake
             ?? throw Errors.HandshakeFailed("the call carries no RpcHandshake argument.");
     }
+
+    protected virtual bool IsTerminalError(Exception error)
+        => Options.TerminalErrorDetector.Invoke(this, error);
 
     protected virtual RpcHandshake CreateHandshake(int index)
         => new(Id, Versions, Hub.Id, RpcHandshake.CurrentProtocolVersion, index);
@@ -691,7 +711,7 @@ public abstract class RpcPeer : WorkerBase, IHasId<Guid>
             // Both are published to lock-free readers - ConnectionState and ServerMethodResolver
             Volatile.Write(ref _connectionState, connectionState);
             Volatile.Write(ref _serverMethodResolver, GetServerMethodResolver(newState.Handshake));
-            if (newState.Error is not null && Options.TerminalErrorDetector.Invoke(this, newState.Error)) {
+            if (newState.Error is not null && IsTerminalError(newState.Error)) {
                 terminalError = newState.Error;
                 connectionState.TrySetFinal(terminalError);
                 // Same as in RpcPeerConnectionState.MarkTerminated: nobody has to await the final state

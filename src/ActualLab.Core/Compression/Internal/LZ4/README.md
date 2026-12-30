@@ -10,6 +10,7 @@ in `ActualLab.Compression`.
 ## Origin
 
 - Upstream commit: `67701f7` (master, "chore: cleanup").
+  Reviewed up to `a1cea9c` (1.3.10): the only later change to these files is the match offset 0 fix, see below.
 - Plus the preset dictionary support (`LZ4FastDictionary`, the dictionary-aware
   `LZ4FastChainEncoder` / `LZ4ChainDecoder` constructors, `Reset()` and
   `Reset(dictionary)`): upstream PR
@@ -30,6 +31,9 @@ in `ActualLab.Compression`.
 - `LLxx` lost its HC (`LZ4_compress_HC*`) entry points.
 - `LL32.*.cs` are generated from `LL64.*.cs` upstream (a header plus
   `#define BIT32`); keep them in sync the same way.
+- The decoder rejects match offset 0. Upstream does the same since 1.3.9
+  ([#118](https://github.com/MiloszKrajewski/K4os.Compression.LZ4/issues/118), commit `f131c040`):
+  take its version on the next sync.
 
 ## Updating
 

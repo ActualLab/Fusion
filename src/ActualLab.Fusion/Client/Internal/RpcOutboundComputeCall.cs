@@ -111,7 +111,7 @@ public abstract class RpcOutboundComputeCall : RpcOutboundCall
             // we'll need to await for invalidation
             var cacheInfoCapture = Context.CacheInfoCapture;
             var cacheEntry = cacheInfoCapture?.CacheEntry;
-            if (cacheEntry is null) {
+            if (cacheEntry is null || ReferenceEquals(cacheEntry, RpcCacheEntry.RequestHash)) {
                 var error = Errors.MatchButNoCachedEntry();
                 SetError(error, context: null);
                 Peer.InternalServices.Log.LogError(error,

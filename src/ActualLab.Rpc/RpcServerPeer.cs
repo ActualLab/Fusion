@@ -10,24 +10,42 @@ public class RpcServerPeer(RpcHub hub, RpcRoute route, VersionSet? versions = nu
     : RpcPeer(hub, route, versions)
 {
     private AsyncState<RpcConnection?> _nextConnection = new(null); // Always accessed under Lock
+    private bool _isGone; // Set by OnRun under Lock, never reset
+    private CpuTimestamp? _connectedAt; // Used only by OnRun
+    private bool _hasEverConnected;
+    private long _totalConnectedTicks;
     private long _lastSeenReconnectCounter;
 
     // Minted here, so it exists before any handshake and is stable for the peer's whole lifetime.
     // ReconnectSecret and _lastSeenReconnectCounter are both instance state with no reset path, which
     // is what makes "the counter never resets while the paired secret survives" true by construction.
     public string ReconnectSecret { get; } = RpcReconnectProof.NewSecret();
+    // True once any handshake is completed
+    public bool HasEverConnected => Volatile.Read(ref _hasEverConnected);
+    // The total over all connections of this peer, i.e. of its clientId. Excludes the current connection.
+    public TimeSpan TotalConnectedTime => TimeSpan.FromTicks(Interlocked.Read(ref _totalConnectedTicks));
     public long LastSeenReconnectCounter => Interlocked.Read(ref _lastSeenReconnectCounter);
 
     public async Task SetNextConnection(RpcConnection connection, CancellationToken cancellationToken = default)
     {
-        RpcConnection? oldQueuedConnection;
+        RpcConnection? oldQueuedConnection = null;
+        bool isStopped;
         lock (Lock) {
             if (_nextConnection.Value == connection)
                 return; // We already set the next connection to the specified one
 
-            oldQueuedConnection = _nextConnection.Value;
-            _nextConnection = _nextConnection.SetNext(connection);
+            isStopped = IsStoppedFromLock();
+            if (!isStopped) {
+                oldQueuedConnection = _nextConnection.Value;
+                _nextConnection = _nextConnection.SetNext(connection);
+            }
         }
+        if (isStopped) {
+            // Nothing is ever going to read from this connection
+            _ = connection.DisposeAsync();
+            throw new ChannelClosedException();
+        }
+
         // Dispose any previously-queued connection we just overwrote (it would otherwise
         // leak its WebSocket — its Invoke caller is parked on transport.WhenClosed).
         if (oldQueuedConnection is not null && !ReferenceEquals(oldQueuedConnection, connection))
@@ -44,11 +62,17 @@ public class RpcServerPeer(RpcHub hub, RpcRoute route, VersionSet? versions = nu
             CancellationTokenSource? oldReaderTokenSource;
             Task whenDisconnected;
             lock (Lock) {
+                if (IsStoppedFromLock())
+                    throw new ChannelClosedException(); // Our connection is already disposed or about to be
+
                 var queued = _nextConnection.Value;
                 var connectionState = ConnectionState;
                 var inFlight = connectionState.Value.Connection;
-                if (inFlight is null || ReferenceEquals(inFlight, connection))
-                    return; // Nothing to disconnect, or OnRun picked up ours
+                if (ReferenceEquals(inFlight, connection))
+                    return; // OnRun picked up ours
+                if (inFlight is null && (queued is null || ReferenceEquals(queued, connection)))
+                    return; // Nothing to disconnect
+
                 if (!ReferenceEquals(queued, connection)) {
                     // Ours was superseded by a newer accept. Returning success here would be wrong:
                     // local/test clients treat SetNextConnection success as "the server side is
@@ -61,7 +85,15 @@ public class RpcServerPeer(RpcHub hub, RpcRoute route, VersionSet? versions = nu
                 whenDisconnected = connectionState.Value.WhenDisconnected;
             }
             oldReaderTokenSource?.CancelAndDisposeSilently();
-            await whenDisconnected.WaitAsync(cancellationToken).ConfigureAwait(false);
+            try {
+                await whenDisconnected.WaitAsync(cancellationToken).ConfigureAwait(false);
+            }
+            catch {
+                // The caller abandons this connection, so OnRun must not pick it up
+                if (TryDequeueConnection(connection) is { } abandonedConnection)
+                    _ = abandonedConnection.DisposeAsync();
+                throw;
+            }
             // Re-check: another stale connection may have raced in.
         }
     }
@@ -81,6 +113,21 @@ public class RpcServerPeer(RpcHub hub, RpcRoute route, VersionSet? versions = nu
 
     // Protected methods
 
+    protected override async Task OnStop()
+    {
+        await base.OnStop().ConfigureAwait(false);
+        DisposeQueuedConnection();
+    }
+
+    protected override Task DisposeAsyncCore()
+    {
+        DisposeQueuedConnection(); // OnStop isn't called for a peer that never ran
+        return base.DisposeAsyncCore();
+    }
+
+    protected override bool IsTerminalError(Exception error)
+        => _isGone || base.IsTerminalError(error);
+
     protected override RpcHandshake CreateHandshake(int index)
         => base.CreateHandshake(index) with { Secret = ReconnectSecret };
 
@@ -88,6 +135,14 @@ public class RpcServerPeer(RpcHub hub, RpcRoute route, VersionSet? versions = nu
         RpcPeerConnectionState connectionState,
         CancellationToken cancellationToken)
     {
+        RegisterDisconnect();
+        if (TryDequeueConnection() is { } queuedConnection)
+            return queuedConnection;
+
+        // Both the timeout and the eviction from the pool cancel waitCts
+        var closeTimeout = Hub.PeerOptions.ServerPeerShutdownTimeoutProvider.Invoke(this);
+        using var waitCts = cancellationToken.CreateLinkedTokenSource(closeTimeout);
+        using var poolEntry = Hub.ServerPeerPool.Add(this, waitCts);
         while (true) {
             AsyncState<RpcConnection?> nextConnection;
             lock (Lock) {
@@ -97,17 +152,58 @@ public class RpcServerPeer(RpcHub hub, RpcRoute route, VersionSet? versions = nu
                     _nextConnection = nextConnection.SetNext(null); // This allows SetConnection to work properly
                     return connection;
                 }
+
+                cancellationToken.ThrowIfCancellationRequested();
+                if (waitCts.IsCancellationRequested) {
+                    _isGone = true; // SetNextConnection rejects any connection from now on, so this has to be final
+                    throw RpcReconnectFailedException.ClientIsGone();
+                }
             }
-            try {
-                var closeTimeout = Hub.PeerOptions.ServerPeerShutdownTimeoutProvider.Invoke(this);
-                await nextConnection
-                    .When(x => x is not null, cancellationToken)
-                    .WaitAsync(closeTimeout, cancellationToken)
-                    .ConfigureAwait(false);
-            }
-            catch (TimeoutException) {
-                throw RpcReconnectFailedException.ClientIsGone();
-            }
+            await nextConnection.WhenNext(waitCts.Token).SilentAwait(false);
+        }
+    }
+
+    protected override void OnHandshake(RpcHandshake handshake, RpcHandshake ownHandshake)
+    {
+        base.OnHandshake(handshake, ownHandshake);
+        _connectedAt = CpuTimestamp.Now;
+        Volatile.Write(ref _hasEverConnected, true);
+    }
+
+    // Private methods
+
+    // StopToken is cancelled before the queue is drained in OnStop and DisposeAsyncCore,
+    // so checking it under the same Lock guarantees nothing gets queued after that
+    private bool IsStoppedFromLock()
+        => _isGone || StopToken.IsCancellationRequested || ConnectionState.IsFinal;
+
+    private void RegisterDisconnect()
+    {
+        if (_connectedAt is not { } connectedAt)
+            return;
+
+        _connectedAt = null;
+        Interlocked.Add(ref _totalConnectedTicks, connectedAt.Elapsed.Ticks);
+    }
+
+    private void DisposeQueuedConnection()
+    {
+        // DisposeAsyncCore is called under Lock, and connection's disposal shouldn't run under it
+        if (TryDequeueConnection() is { } connection)
+            _ = Task.Run(connection.DisposeAsync, CancellationToken.None);
+    }
+
+    private RpcConnection? TryDequeueConnection(RpcConnection? expectedConnection = null)
+    {
+        lock (Lock) {
+            var connection = _nextConnection.Value;
+            if (connection is null)
+                return null;
+            if (expectedConnection is not null && !ReferenceEquals(connection, expectedConnection))
+                return null;
+
+            _nextConnection = _nextConnection.SetNext(null);
+            return connection;
         }
     }
 }

@@ -42,6 +42,9 @@ public abstract class RpcFrameBasedTransport : RpcTransport
     // so either can be null on its own
     private readonly RpcFrameEncoder? _frameEncoder;
     private readonly RpcFrameDecoder? _frameDecoder;
+    // The transport holds one reference until it's closed, and ReadAll holds another one while it runs:
+    // the messages it yields point to the decoder's pooled buffer
+    private int _frameDecoderRefCount = 1;
     // Smaller than _maxFrameSize by the worst-case compression overhead when there is an encoder,
     // so that an encoded frame still fits the limit the peer enforces on the wire
     private readonly int _maxPayloadSize;
@@ -177,12 +180,12 @@ public abstract class RpcFrameBasedTransport : RpcTransport
                 _flushingBuffer.Dispose();
                 _writeBuffer.Dispose();
                 _frameEncoder?.Dispose();
-                _frameDecoder?.Dispose();
             }
             catch (Exception e) {
                 Log?.LogError(e, "Error in {Transport}.WhenClosed, this should never happen", GetType().GetName());
             }
             finally {
+                TryReleaseFrameDecoder();
                 Interlocked.Decrement(ref Meters.ChannelCount);
             }
         }, default);
@@ -195,12 +198,35 @@ public abstract class RpcFrameBasedTransport : RpcTransport
 
     protected abstract IAsyncEnumerable<RpcInboundMessage> ReadAll(CancellationToken cancellationToken = default);
 
+    // ReadAll must call this before it reads anything, and stop if it returns false:
+    // this means the transport is closed, and its decoder is disposed.
+    protected bool TryAcquireFrameDecoder()
+    {
+        if (_frameDecoder is null)
+            return true;
+
+        while (true) {
+            var refCount = Volatile.Read(ref _frameDecoderRefCount);
+            if (refCount == 0)
+                return false;
+            if (Interlocked.CompareExchange(ref _frameDecoderRefCount, refCount + 1, refCount) == refCount)
+                return true;
+        }
+    }
+
+    protected void TryReleaseFrameDecoder()
+    {
+        if (_frameDecoder is not null && Interlocked.Decrement(ref _frameDecoderRefCount) == 0)
+            _frameDecoder.Dispose();
+    }
+
     // Returns the array and range a frame's messages should be read from - the frame itself when
     // this direction is uncompressed, the decoded copy of it otherwise.
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    protected (byte[] Array, int Offset, int End) DecodeFrame(int header, byte[] array, int offset, int end)
+    protected (byte[] Array, int Offset, int End) DecodeFrame(
+        int header, byte[] array, int offset, int end, int maxFrameSize)
         => _frameDecoder is { } decoder
-            ? decoder.Decode(header, array, offset, end, _maxFrameSize)
+            ? decoder.Decode(header, array, offset, end, maxFrameSize)
             : (array, offset, end);
 
     protected virtual Task CloseTransport(Exception? error)

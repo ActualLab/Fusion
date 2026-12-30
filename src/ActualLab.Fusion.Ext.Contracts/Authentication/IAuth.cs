@@ -39,7 +39,7 @@ public partial record AuthBackend_SetSessionOptions(
     [property: DataMember] Session Session,
     [property: DataMember] PropertyBag Options,
     [property: DataMember] long? ExpectedVersion = null
-) : ISessionCommand<Unit>
+) : ISessionCommand<Unit>, IBackendCommand
 {
     protected virtual bool PrintMembers(StringBuilder builder)
     {

@@ -390,6 +390,8 @@ internal unsafe partial class LL64
 				Assert(op <= oend);
 				if (partialDecoding && (cpy > oend - MATCH_SAFEGUARD_DISTANCE))
 				{
+					if (offset == 0) goto _output_error; /* see below */
+
 					size_t mlen = MIN(length, (size_t) (oend - op));
 					byte* matchEnd = match + mlen;
 					byte* copyEnd = op + mlen;
@@ -411,6 +413,9 @@ internal unsafe partial class LL64
 
 				if ((offset < 8))
 				{
+					/* offset 0 is invalid: it would expose whatever the output buffer held before */
+					if (offset == 0) goto _output_error;
+
 					// Mem.Poke4(op, 0); /* silence msan warning when offset==0 */
 					op[0] = match[0];
 					op[1] = match[1];

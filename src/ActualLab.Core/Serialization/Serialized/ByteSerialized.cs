@@ -62,9 +62,14 @@ public partial class ByteSerialized<T>
     }
 
     private T Deserialize(byte[] data)
-        => data.Length == 0
-            ? default!
-            : GetSerializer().Read(data, out _);
+    {
+        if (data.Length == 0)
+            return default!;
+
+        // Every envelope starts a new deserialization, so the serializer's own depth limit starts over
+        RuntimeHelpers.EnsureSufficientExecutionStack();
+        return GetSerializer().Read(data, out _);
+    }
 
     protected virtual IByteSerializer<T> GetSerializer()
         => ByteSerializer<T>.Default;

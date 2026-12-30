@@ -96,9 +96,11 @@ public class RpcWebSocketServer : RpcServiceBase
 #else
                 webSocket = await context.WebSockets.AcceptWebSocketAsync().ConfigureAwait(false);
 #endif
-                await webSocket.CloseAsync(
+                // The client may never answer the close, and it isn't authenticated
+                await webSocket.CloseSilently(
                     (WebSocketCloseStatus)RpcWebSocketCloseCode.UnsupportedFormat,
                     $"Unsupported RPC wire format: '{rpcRef.WireFormat}'",
+                    RpcWebSocketTransport.Options.Default.CloseTimeout,
                     cancellationToken
                     ).ConfigureAwait(false);
                 return;

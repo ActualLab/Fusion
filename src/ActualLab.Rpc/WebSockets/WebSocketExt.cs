@@ -28,4 +28,20 @@ public static class WebSocketExt
         byte[] buffer, CancellationToken cancellationToken)
         => webSocket.ReceiveAsync(buffer.AsMemory(), cancellationToken);
 #endif
+
+    // Never throws. The caller must dispose the socket: a close that timed out is still running.
+    public static async Task CloseSilently(this WebSocket webSocket,
+        WebSocketCloseStatus closeStatus, string description,
+        TimeSpan timeout, CancellationToken cancellationToken = default)
+    {
+        try {
+            // A close abandoned on timeout fails once the socket is aborted, and nothing else awaits it
+            var closeTask = webSocket.CloseAsync(closeStatus, description, cancellationToken);
+            _ = closeTask.SuppressExceptions();
+            await closeTask.WaitAsync(timeout, cancellationToken).SilentAwait(false);
+        }
+        catch {
+            // Intended
+        }
+    }
 }

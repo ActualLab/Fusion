@@ -32,8 +32,9 @@ public ref struct SpanWriter(Span<byte> buffer)
 
     public void WriteNativeUInt32(uint value)
     {
-        Remaining.WriteUnchecked(value);
-        Advance(4);
+        var target = Remaining;
+        Advance(4); // Goes first: it's what checks the length
+        target.WriteUnchecked(value);
     }
 
     public void WriteUInt64(ulong value)
@@ -44,8 +45,9 @@ public ref struct SpanWriter(Span<byte> buffer)
 
     public void WriteNativeUInt64(ulong value)
     {
-        Remaining.WriteUnchecked(value);
-        Advance(8);
+        var target = Remaining;
+        Advance(8); // Goes first: it's what checks the length
+        target.WriteUnchecked(value);
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -81,9 +83,10 @@ public ref struct SpanWriter(Span<byte> buffer)
         if (span.Length > 0xFFFF)
             throw new ArgumentOutOfRangeException(nameof(span), "Source length exceeds 65535 bytes.");
 
-        Remaining.WriteUnchecked((ushort)span.Length);
-        span.CopyTo(Remaining[2..]);
-        Advance(2 + span.Length);
+        var target = Remaining;
+        Advance(2 + span.Length); // Goes first: it's what checks the length
+        target.WriteUnchecked((ushort)span.Length);
+        span.CopyTo(target[2..]);
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -98,8 +101,9 @@ public ref struct SpanWriter(Span<byte> buffer)
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public void WriteNativeL4Span(ReadOnlySpan<byte> span)
     {
-        Remaining.WriteUnchecked(span.Length);
-        Advance(4);
+        var target = Remaining;
+        Advance(4); // Goes first: it's what checks the length
+        target.WriteUnchecked(span.Length);
         span.CopyTo(Remaining);
         Advance(span.Length);
     }

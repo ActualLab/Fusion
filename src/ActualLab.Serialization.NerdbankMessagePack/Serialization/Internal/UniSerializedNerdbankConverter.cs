@@ -11,6 +11,7 @@ public sealed class UniSerializedNerdbankConverter<T> : MessagePackConverter<Uni
 {
     public override UniSerialized<T> Read(ref MessagePackReader reader, SerializationContext context)
     {
+        context.DepthStep();
         if (reader.TryReadNil())
             return default;
 

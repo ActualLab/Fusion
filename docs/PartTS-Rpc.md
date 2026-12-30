@@ -235,8 +235,9 @@ sends stays 5 elements wide, which .NET readers tolerate.
 
 `crypto.subtle` is `undefined` in an insecure browser context (plain `http` on a non-localhost
 host). There, `peer.computeReconnectProof()` returns `undefined`, warns **once**, and the client
-connects with the legacy no-proof URL — which the server accepts while its
-`RequireReconnectProof` option is `false`. Serve RPC over `https` before enabling that option.
+connects with the legacy no-proof URL. The server rejects such a reconnect while it still holds the
+client's peer, unless its `RequireReconnectProof` option is `false` (the default is `true`). Serve RPC
+over `https`, or turn that option off.
 
 `sanitizeUrl` redacts `p`, `clientId`, and `session` before a connect URL reaches the log.
 

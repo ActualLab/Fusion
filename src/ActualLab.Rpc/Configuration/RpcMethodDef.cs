@@ -25,6 +25,9 @@ public partial class RpcMethodDef : MethodDef
     private static readonly ConcurrentDictionary<Type, (bool, bool)> IsCommandTypeCache
         = new(HardwareInfo.ProcessorCountPo2, 131);
 
+    private readonly int[] _polymorphicArgumentIndexes = [];
+    private readonly int[] _abstractParameterIndexes = [];
+
     protected ILogger Log => field ??= Hub.Services.LogFor(GetType());
 
     public readonly RpcHub Hub;
@@ -47,7 +50,13 @@ public partial class RpcMethodDef : MethodDef
 
     public RpcCallType CallType { get; init; } = RpcCallTypes.Regular;
     public readonly bool NoWait;
-    public readonly bool HasPolymorphicArguments;
+    // The caller chooses the actual type of these arguments, so any of them may turn out to be a backend command.
+    // Unlike PolymorphicArgumentIndexes, this includes [RpcSerializable] types and excludes arrays.
+    public ReadOnlySpan<int> AbstractParameterIndexes => _abstractParameterIndexes;
+    public bool HasAbstractParameters => _abstractParameterIndexes.Length != 0;
+    // The arguments serialized with their actual type, see ArgumentListSerializer.IsPolymorphic
+    public ReadOnlySpan<int> PolymorphicArgumentIndexes => _polymorphicArgumentIndexes;
+    public bool HasPolymorphicArguments => _polymorphicArgumentIndexes.Length != 0;
     public readonly bool HasPolymorphicResult;
     public bool IsSystem => Kind is RpcMethodKind.System;
     public readonly bool IsBackend;
@@ -68,8 +77,29 @@ public partial class RpcMethodDef : MethodDef
         Hub = service.Hub;
         NoWait = UnwrappedReturnType == typeof(RpcNoWait);
         Name = MethodInfo.GetRpcStyleName();
-        HasPolymorphicArguments = ParameterTypes.Any(ArgumentListSerializer.IsPolymorphic);
         HasPolymorphicResult = ArgumentListSerializer.IsPolymorphic(UnwrappedReturnType);
+
+        var hasBackendCommand = false;
+        var polymorphicArgumentIndexes = ArrayBuffer<int>.Lease(mustClean: false, ParameterTypes.Length);
+        var abstractParameterIndexes = ArrayBuffer<int>.Lease(mustClean: false, ParameterTypes.Length);
+        try {
+            for (var i = 0; i < ParameterTypes.Length; i++) {
+                var parameterType = ParameterTypes[i];
+                hasBackendCommand |= IsCommandType(parameterType, out var isBackendCommand) && isBackendCommand;
+                if (ArgumentListSerializer.IsPolymorphic(parameterType))
+                    polymorphicArgumentIndexes.Add(i);
+                if (parameterType.IsAbstract || parameterType == typeof(object))
+                    abstractParameterIndexes.Add(i);
+            }
+            if (polymorphicArgumentIndexes.Count != 0)
+                _polymorphicArgumentIndexes = polymorphicArgumentIndexes.ToArray();
+            if (abstractParameterIndexes.Count != 0)
+                _abstractParameterIndexes = abstractParameterIndexes.ToArray();
+        }
+        finally {
+            polymorphicArgumentIndexes.Release();
+            abstractParameterIndexes.Release();
+        }
 
         if (!IsAsyncMethod) { // Invalid method
             IsValid = false;
@@ -103,7 +133,7 @@ public partial class RpcMethodDef : MethodDef
         // ReSharper disable once VirtualMemberCallInConstructor
         Kind = GetMethodKind(out var isBackend);
 #pragma warning restore CA2214
-        IsBackend = service.IsBackend || isBackend;
+        IsBackend = service.IsBackend || isBackend || hasBackendCommand;
         LocalExecutionMode = (Attribute?.LocalExecutionMode ?? RpcLocalExecutionMode.Default)
             .Or(Service.LocalExecutionMode);
         RemoteExecutionMode = NoWait ? 0

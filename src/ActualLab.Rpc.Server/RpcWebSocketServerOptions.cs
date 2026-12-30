@@ -20,14 +20,9 @@ public record RpcWebSocketServerOptions
     public string ReconnectProofParameterName { get; init; }
         = RpcWebSocketClientOptions.Default.ReconnectProofParameterName;
 
-    // Turn this on only once every client that can still reconnect to a live server peer speaks
-    // the reconnect proof protocol, and only behind sticky routing: a client whose reconnect lands
-    // on a replica that already holds a peer for its clientId - but issued a different secret -
-    // is rejected until that peer expires (3-15 min). A host with a custom ConnectionUriResolver
-    // that supplies a persistent clientId must not enable this unless it persists the secret too.
-    // With false, an absent c/p pair takes the legacy path, but a present-yet-invalid one is
-    // still rejected. Bindable from configuration, so it can be rolled back without a redeploy.
-    public bool RequireReconnectProof { get; init; } = false;
+    // Turn this off if some clients don't speak the reconnect proof protocol. An invalid proof is rejected
+    // even with false, so this doesn't replace sticky routing: see "RequireReconnectProof" in docs/PartR-CO.md.
+    public bool RequireReconnectProof { get; init; } = true;
     public RpcWebSocketServerOriginValidator OriginValidator { get; init; }
         = RpcWebSocketServerDefaultDelegates.OriginValidator;
 

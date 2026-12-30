@@ -118,6 +118,23 @@ public class FusionWebAuditRegressionTest
     }
 
     [Fact]
+    public async Task InvalidSessionRedirectShouldNeverLeaveThisSite()
+    {
+        var services = new ServiceCollection();
+        services.AddFusion();
+        services.AddScoped<ISessionValidator, RejectingSessionValidator>();
+        await using var serviceProvider = services.BuildServiceProvider();
+        await using var scope = serviceProvider.CreateAsyncScope();
+        var middleware = new SessionMiddleware(new SessionMiddleware.Options(), scope.ServiceProvider);
+        var context = NewHttpContext(scope.ServiceProvider, "FusionAuth.SessionId=session-id");
+        context.Request.Path = "//evil.example/path";
+
+        await middleware.InvokeAsync(context, _ => Task.CompletedTask);
+
+        context.Response.Headers["Location"].ToString().Should().Be("/");
+    }
+
+    [Fact]
     public void SubdomainExtractorShouldRequireTheConfiguredSuffixAtTheEnd()
     {
         var context = new DefaultHttpContext();

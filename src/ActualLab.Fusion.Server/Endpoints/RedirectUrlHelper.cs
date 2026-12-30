@@ -35,6 +35,8 @@ public class RedirectUrlHelper
             return false;
         if (!TryParseAbsolute(url, out var uri))
             return IsLocal(url);
+        if (uri.Scheme is not ("http" or "https"))
+            return false;
 
         // The path is re-checked rather than trusted: "http://evil.com//attacker.com" reduces to
         // "//attacker.com", which a browser reads as another origin, and "javascript:alert(1)"

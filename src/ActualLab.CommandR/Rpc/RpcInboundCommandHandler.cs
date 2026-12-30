@@ -1,7 +1,7 @@
 using ActualLab.Rpc;
 using ActualLab.Rpc.Infrastructure;
 using ActualLab.Rpc.Middlewares;
-using CommandRErrors = ActualLab.CommandR.Internal.Errors;
+using CommanderErrors = ActualLab.CommandR.Internal.Errors;
 using Errors = ActualLab.Rpc.Internal.Errors;
 
 namespace ActualLab.CommandR.Rpc;
@@ -41,10 +41,13 @@ public sealed record RpcInboundCommandHandler : IRpcMiddleware
 #pragma warning disable CA2208
                 throw new ArgumentNullException(nameof(command));
 #pragma warning restore CA2208
+            if (command is ILocalCommand)
+                throw CommanderErrors.LocalCommandCannotRunViaRpc(command.GetType());
+
             // RpcMethodDef.IsBackend is computed from the declared parameter type, so a polymorphic
             // argument can still deliver an IBackendCommand to a method that isn't backend-only.
             if (command is IBackendCommand && !call.Context.Peer.Ref.IsBackend)
-                throw CommandRErrors.BackendCommandRequiresBackendPeer();
+                throw CommanderErrors.BackendCommandRequiresBackendPeer();
 
             var cancellationToken = args.GetCancellationToken(1);
             var commandContext = CommandContext.New(commander, command, isOutermost: true);

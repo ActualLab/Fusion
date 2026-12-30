@@ -28,7 +28,7 @@ public readonly partial struct PropertyBag<TSchema> : IEquatable<PropertyBag<TSc
     public PropertyBagItem<TSchema>[]? RawItems {
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         get => _items;
-        init => _items = value is not null && value.Length != 0 ? value : null;
+        init => _items = Prepare(value);
     }
 
     // Computed properties
@@ -65,10 +65,7 @@ public readonly partial struct PropertyBag<TSchema> : IEquatable<PropertyBag<TSc
 
     [JsonConstructor, SerializationConstructor]
     public PropertyBag(PropertyBagItem<TSchema>[]? rawItems)
-    {
-        if (rawItems is not null && rawItems.Length != 0)
-            _items = rawItems.SortInPlace(PropertyBagItem<TSchema>.Comparer);
-    }
+        => _items = Prepare(rawItems);
 
     public override string ToString()
         => $"{nameof(PropertyBag<TSchema>)}({PropertyBagHelper.GetToStringArgs(_items)})";
@@ -146,4 +143,19 @@ public readonly partial struct PropertyBag<TSchema> : IEquatable<PropertyBag<TSc
     public override int GetHashCode() => _items is null ? 0 : RuntimeHelpers.GetHashCode(_items);
     public static bool operator ==(PropertyBag<TSchema> x, PropertyBag<TSchema> y) => Equals(x, y);
     public static bool operator !=(PropertyBag<TSchema> x, PropertyBag<TSchema> y) => !Equals(x, y);
+
+    // Private methods
+
+    private static PropertyBagItem<TSchema>[]? Prepare(PropertyBagItem<TSchema>[]? rawItems)
+    {
+        if (rawItems is null || rawItems.Length == 0)
+            return null;
+
+        rawItems.SortInPlace(PropertyBagItem<TSchema>.Comparer);
+        // Deserialized items may have no key; if there are any, they're the first ones after the sort
+        if (rawItems[0].Key.IsNullOrEmpty())
+            throw new ArgumentOutOfRangeException(nameof(rawItems), "Item key is null or empty.");
+
+        return rawItems;
+    }
 }

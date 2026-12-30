@@ -20,6 +20,7 @@ public record RpcPeerOptions
     public Func<RpcPeer, Exception, bool> TerminalErrorDetector { get; init; }
     public Func<RpcServerPeer, RpcTransport, PropertyBag, CancellationToken, Task<RpcConnection>> ServerConnectionFactory { get; init; }
     public Func<RpcServerPeer, TimeSpan> ServerPeerShutdownTimeoutProvider { get; init; }
+    public Func<RpcHub, RpcServerPeerPool> ServerPeerPoolFactory { get; init; }
     public Func<RpcPeer, TimeSpan> PeerRemoveDelayProvider { get; init; }
 
     // ReSharper disable once ConvertConstructorToMemberInitializers
@@ -30,6 +31,7 @@ public record RpcPeerOptions
         TerminalErrorDetector = DefaultTerminalErrorDetector;
         ServerConnectionFactory = DefaultServerConnectionFactory;
         ServerPeerShutdownTimeoutProvider = DefaultServerPeerShutdownTimeoutProvider;
+        ServerPeerPoolFactory = DefaultServerPeerPoolFactory;
         PeerRemoveDelayProvider = DefaultPeerRemoveDelayProvider;
     }
 
@@ -53,9 +55,21 @@ public record RpcPeerOptions
 
     protected static TimeSpan DefaultServerPeerShutdownTimeoutProvider(RpcServerPeer peer)
     {
-        var peerLifetime = Moment.CpuNow - peer.CreatedAt;
-        return peerLifetime.MultiplyBy(0.33).Clamp(TimeSpan.FromMinutes(3), TimeSpan.FromMinutes(15));
+        var pool = peer.Hub.ServerPeerPool;
+        if (!pool.MustPool(peer)) {
+            var peerLifetime = Moment.CpuNow - peer.CreatedAt;
+            return peerLifetime.MultiplyBy(0.33).Clamp(TimeSpan.FromMinutes(3), TimeSpan.FromMinutes(15));
+        }
+
+        // It should be enough to survive a network switch, but the longer the client was connected,
+        // the more it loses if its peer is gone
+        return pool.IsLongLiving(peer)
+            ? peer.TotalConnectedTime.MultiplyBy(0.25).Clamp(TimeSpan.FromMinutes(3), TimeSpan.FromMinutes(15))
+            : TimeSpan.FromMinutes(1);
     }
+
+    protected static RpcServerPeerPool DefaultServerPeerPoolFactory(RpcHub hub)
+        => new(RpcServerPeerPool.Options.Default);
 
     protected static TimeSpan DefaultPeerRemoveDelayProvider(RpcPeer peer)
     {

@@ -324,7 +324,7 @@ public abstract class RpcOutboundCall(RpcOutboundContext context)
         lock (Lock) {
             var cacheInfoCapture = Context.CacheInfoCapture;
             var cacheEntry = cacheInfoCapture?.CacheEntry;
-            if (cacheEntry is null) {
+            if (cacheEntry is null || ReferenceEquals(cacheEntry, RpcCacheEntry.RequestHash)) {
                 SetError(Internal.Errors.MatchButNoCachedEntry(), null);
                 return;
             }

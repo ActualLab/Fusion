@@ -144,6 +144,8 @@ public static class Errors
         => new ArgumentOutOfRangeException(argumentName, "Client RpcRef is expected.");
     public static Exception ServerRpcRefExpected(string argumentName)
         => new ArgumentOutOfRangeException(argumentName, "Server RpcRef is expected.");
+    public static Exception BackendCommandRequiresBackendPeer()
+        => new NotSupportedException("Backend command requires a peer with Ref.IsBackend.");
     public static Exception BackendRpcRefExpected(string argumentName)
         => new ArgumentOutOfRangeException(argumentName, "Backend RpcRef is expected.");
 

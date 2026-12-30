@@ -38,6 +38,30 @@ public static class RpcReconnectProof
     public static string Compute(string secret, string clientId, string counterText)
         => Base64UrlEncoder.Encode(ComputeHash(secret, clientId, counterText));
 
+    // The clients call this for the result of any ConnectionUriResolver, so a custom one doesn't have to care
+    public static Uri InjectInto(
+        Uri uri,
+        RpcClientPeer peer,
+        string clientIdParameterName,
+        string counterParameterName,
+        string proofParameterName)
+    {
+        if (peer.ReconnectSecret is not { } secret)
+            return uri;
+
+        // The secret is bound to peer.ClientId, and the resolver may have added its own proof
+        if (!string.Equals(GetParameter(uri, clientIdParameterName), peer.ClientId, StringComparison.Ordinal)
+            || GetParameter(uri, counterParameterName) is not null
+            || GetParameter(uri, proofParameterName) is not null)
+            return uri;
+
+        // Neither value needs percent-encoding: the counter is decimal digits, the proof is base64url
+        var counterText = peer.NextReconnectCounter().ToString(CultureInfo.InvariantCulture);
+        var proof = Compute(secret, peer.ClientId, counterText);
+        var url = uri.GetComponents(UriComponents.AbsoluteUri & ~UriComponents.Fragment, UriFormat.UriEscaped);
+        return new Uri($"{url}&{counterParameterName}={counterText}&{proofParameterName}={proof}", UriKind.Absolute);
+    }
+
     public static bool Verify(string secret, string clientId, string counterText, string proof)
     {
         var actual = TryDecodeProof(proof);
@@ -61,6 +85,39 @@ public static class RpcReconnectProof
         if (peer is null)
             return true;
 
+        // A client whose first connection was lost before the handshake doesn't have this peer's secret:
+        // it sends no proof, or the one made with the secret of its previous, already expired peer.
+        // Such a peer has no state to hijack, so it's treated like an unknown clientId.
+        // This check goes last: a concurrent valid proof advances the counter, and its replay must fail.
+        return TryVerifyKnown(peer, clientId, counterText, proof, requireProof)
+            || (peer.LastSeenReconnectCounter == 0 && !peer.HasEverConnected);
+    }
+
+    // Private methods
+
+    private static string? GetParameter(Uri uri, string name)
+    {
+        var query = uri.Query;
+        if (query.Length == 0)
+            return null;
+
+        foreach (var parameter in query[1..].Split('&')) {
+            var parts = parameter.Split(['='], 2);
+            // Servers ignore the case of parameter names
+            if (string.Equals(Uri.UnescapeDataString(parts[0]), name, StringComparison.OrdinalIgnoreCase))
+                return parts.Length == 2 ? Uri.UnescapeDataString(parts[1]) : "";
+        }
+
+        return null;
+    }
+
+    private static bool TryVerifyKnown(
+        RpcServerPeer peer,
+        string clientId,
+        string counterText,
+        string proof,
+        bool requireProof)
+    {
         var hasProof = counterText.Length != 0 || proof.Length != 0;
         if (!hasProof) {
             // LastSeenReconnectCounter is advanced only by a verified proof, so a non-zero one means this peer's
@@ -82,8 +139,6 @@ public static class RpcReconnectProof
         // client's counter space. A false here means the counter was already used, i.e. a replay.
         return peer.TryAdvanceReconnectCounter(counter);
     }
-
-    // Private methods
 
     private static byte[] ComputeHash(string secret, string clientId, string counterText)
     {

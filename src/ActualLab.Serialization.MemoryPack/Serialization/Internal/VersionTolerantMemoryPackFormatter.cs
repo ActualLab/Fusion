@@ -56,7 +56,7 @@ public abstract class VersionTolerantMemoryPackFormatter<T> : MemoryPackFormatte
 
         value = ReadMembers(ref reader, deltas);
         for (var i = memberCount; i < count; i++)
-            reader.Advance(deltas[i]);
+            reader.SkipMember(deltas[i]);
     }
 
     // Protected methods

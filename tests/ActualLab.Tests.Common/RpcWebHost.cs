@@ -34,7 +34,7 @@ public class RpcWebHost(
     public bool UseHttpClient { get; } = useHttpClient;
     public bool UseHttps { get; } = useHttps;
     public bool ExposeBackend { get; set; } = false;
-    public bool RequireReconnectProof { get; set; } = false;
+    public bool RequireReconnectProof { get; set; } = true;
     public RpcWebSocketServerOriginValidator? OriginValidator { get; set; }
     public string[] WebSocketAllowedOrigins { get; set; } = [];
 

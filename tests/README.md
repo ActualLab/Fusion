@@ -10,7 +10,7 @@
 | `ActualLab.Redis.Tests` | `ActualLab.Redis` (needs Redis at 127.0.0.1) | `redis` |
 | `ActualLab.Fusion.Tests` | Fusion, Fusion.EntityFramework (+ providers), Fusion.Server, Fusion.Blazor, Ext, operations framework | `fusion` |
 | `ActualLab.Fusion.Mesh.Tests` | `ActualLab.Fusion.Mesh`: mesh membership, sharding, RPC routing and rerouting scenarios | `mesh` |
-| `ActualLab.Tests.Common` | not a test project: shared infrastructure (`TestBase`, `RpcTestBase`, `RpcLocalTestBase`, `RpcWebHost`, test RPC services, `CommandRTestBase`, `RpcTestFormats`, ...) referenced by every test project | - |
+| `ActualLab.Tests.Common` | not a test project: shared infrastructure (`TestBase`, `RpcTestBase`, `RpcLocalTestBase`, `RpcWebHost`, test RPC services, `CommanderTestBase`, `RpcTestFormats`, ...) referenced by every test project | - |
 | `*.PerformanceTestRunner` / `*.BenchmarkRunner` | console runners, not part of `dotnet test` runs | - |
 
 Test projects never reference each other; shared code goes to `ActualLab.Tests.Common`. Moved test files keep
@@ -82,7 +82,7 @@ so runs from different worktrees don't drop each other's databases.
 - **Fusion tests**: `await using var host = await this.NewFusionHost(h => h.AddComputeService<IMyService, MyService>(),
   new() { Features = FusionTestFeatures.Db | ... })`. A DB, auth, the key-value store and the operations framework
   are opt-in features; `FusionTestHost` creates the DB only when `Db` is requested. See `FusionTestHostTest`.
-- **Older base classes** (`RpcLocalTestBase`, `RpcTestBase`, `SimpleFusionTestBase`, `FusionTestBase`, `CommandRTestBase`)
+- **Older base classes** (`RpcLocalTestBase`, `RpcTestBase`, `SimpleFusionTestBase`, `FusionTestBase`, `CommanderTestBase`)
   are adapters over the hosts; existing tests use them, new ones should prefer the hosts.
 - **Structure**: arrange / act / assert with lowercase `// arrange`, `// act`, `// assert` comments, names that say
   what should happen (`...Should...`), AwesomeAssertions. See `CODING_STYLE.md` → Test Conventions.

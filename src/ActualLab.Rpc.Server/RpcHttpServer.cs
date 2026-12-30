@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.Server.Kestrel.Core.Features;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Net.Http.Headers;
 using ActualLab.Rpc.Clients;
 using ActualLab.Rpc.Infrastructure;
 using ActualLab.Rpc.Internal;
@@ -18,6 +19,8 @@ namespace ActualLab.Rpc.Server;
 public class RpcHttpServer(RpcHttpServerOptions options, IServiceProvider services)
     : RpcServiceBase(services)
 {
+    private const string RpcContentType = "application/octet-stream";
+
     private IHostApplicationLifetime? HostLifetime { get; } = services.GetService<IHostApplicationLifetime>();
 
     public RpcHttpServerOptions Options { get; } = options;
@@ -61,6 +64,14 @@ public class RpcHttpServer(RpcHttpServerOptions options, IServiceProvider servic
             return;
         }
 
+        // A cross-site page can't send this content type without a CORS preflight,
+        // so it can't post RPC frames with the browser's ambient credentials
+        if (!IsRpcContentType(request.ContentType)) {
+            Log.LogWarning("Rejected {Request}: unexpected content type", requestDescription);
+            context.Response.StatusCode = (int)HttpStatusCode.UnsupportedMediaType;
+            return;
+        }
+
         RpcConnection? connection = null;
         RpcRef? rpcRef = null;
         try {
@@ -96,7 +107,7 @@ public class RpcHttpServer(RpcHttpServerOptions options, IServiceProvider servic
 
             // Start the response right away, so the client's SendAsync (ResponseHeadersRead) completes fast
             context.Response.StatusCode = (int)HttpStatusCode.OK;
-            context.Response.ContentType = "application/octet-stream";
+            context.Response.ContentType = RpcContentType;
             await context.Response.StartAsync(cancellationToken).ConfigureAwait(false);
 
             var properties = PropertyBag.Empty
@@ -165,6 +176,10 @@ public class RpcHttpServer(RpcHttpServerOptions options, IServiceProvider servic
     }
 
     // Private methods
+
+    private static bool IsRpcContentType(string? contentType)
+        => MediaTypeHeaderValue.TryParse(contentType, out var mediaType)
+            && mediaType.MediaType.Equals(RpcContentType, StringComparison.OrdinalIgnoreCase);
 
     private static bool IsHttp2OrHigher(string protocol)
     {

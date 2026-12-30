@@ -87,6 +87,24 @@ public class TypeSerializerTest(ITestOutputHelper @out) : TestBase(@out)
     }
 
     [Fact]
+    public void LongMarkersAreNotCached()
+    {
+        // arrange
+        ResetCaches();
+        var type = typeof(int);
+        for (var i = 0; i < 100; i++)
+            type = type.MakeArrayType().MakeByRefType().GetElementType()!;
+        for (var i = 0; i < 8; i++)
+            type = typeof(Dictionary<,>).MakeGenericType(typeof(string), type);
+
+        // act + assert
+        ReadByteItemType(ByteTypeSerializer.ToBytes(type).Bytes.ToArray()).Should().Be(type);
+        ReadTextItemType(TextTypeSerializer.ToBytes(type).Bytes.ToArray()).Should().Be(type);
+        ByteTypeSerializer.FromBytesCacheSize.Should().Be(0);
+        TextTypeSerializer.FromBytesCacheSize.Should().Be(0);
+    }
+
+    [Fact]
     public async Task ByteCacheRespectsCapacity()
     {
         // arrange

@@ -25,7 +25,7 @@ public static class TestLog
         "ActualLab.Tests",
         "ActualLab.Tests.Fusion",
     ];
-    public static readonly string[] CommandRCategories = ["ActualLab.CommandR", "ActualLab.Tests"];
+    public static readonly string[] CommanderCategories = ["ActualLab.CommandR", "ActualLab.Tests"];
     public static readonly string[] RedisCategories = ["ActualLab.Redis", "ActualLab.Tests"];
 
     public static IServiceCollection AddTestLogging(

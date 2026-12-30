@@ -28,6 +28,7 @@ public sealed class RpcHub : ProcessorBase, IHasServices, IHasId<Guid>
     public RpcConfiguration Configuration { get; }
     public RpcServiceRegistry ServiceRegistry => field ??= Services.GetRequiredService<RpcServiceRegistry>();
     public RpcWireFormatResolver WireFormats { get; }
+    public RpcServerPeerPool ServerPeerPool { get; }
     public RpcInternalServices InternalServices { get; }
     public RpcLimits Limits { get; }
     public MomentClock SystemClock { get; }
@@ -60,6 +61,7 @@ public sealed class RpcHub : ProcessorBase, IHasServices, IHasId<Guid>
         var clocks = services.Clocks();
         SystemClock = clocks.SystemClock;
         CpuClock = clocks.CpuClock;
+        ServerPeerPool = PeerOptions.ServerPeerPoolFactory.Invoke(this);
         InternalServices = new(this); // Must go at last
     }
 

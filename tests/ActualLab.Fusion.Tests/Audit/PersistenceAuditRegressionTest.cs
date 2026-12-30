@@ -9,7 +9,7 @@ using StackExchange.Redis;
 namespace ActualLab.Tests.Audit;
 
 [Regression]
-public class PersistenceAuditRegressionTest : CommandRTestBase
+public class PersistenceAuditRegressionTest : CommanderTestBase
 {
     public PersistenceAuditRegressionTest(ITestOutputHelper @out) : base(@out)
         => UseDbContext = true;

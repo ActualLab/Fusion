@@ -41,9 +41,8 @@ builder.Services.Configure<RpcWebSocketServerOptions>(o => {
     // The WebSocket handshake is exempt from CORS - if connections carry a session
     // cookie, gate the Origin explicitly. Default is AllowAll, and it warns at startup.
     o.OriginValidator = RpcWebSocketServerOriginValidators.SameOrigin;
-    // Only once every reconnecting client speaks the reconnect proof protocol,
-    // and only behind sticky routing:
-    o.RequireReconnectProof = true;
+    // Default is true. Turn it off only if some clients don't speak the reconnect proof protocol:
+    // o.RequireReconnectProof = false;
 });
 ```
 

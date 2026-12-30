@@ -20,9 +20,8 @@ public record RpcWebSocketServerOptions
     public string ReconnectProofParameterName { get; init; }
         = RpcWebSocketClientOptions.Default.ReconnectProofParameterName;
 
-    // See the same option on ActualLab.Rpc.Server's RpcWebSocketServerOptions for the caveats:
-    // it requires sticky routing and clients that all speak the reconnect proof protocol.
-    public bool RequireReconnectProof { get; init; } = false;
+    // See the same option on ActualLab.Rpc.Server's RpcWebSocketServerOptions.
+    public bool RequireReconnectProof { get; init; } = true;
     public RpcWebSocketServerOriginValidator OriginValidator { get; init; }
         = RpcWebSocketServerDefaultDelegates.OriginValidator;
 

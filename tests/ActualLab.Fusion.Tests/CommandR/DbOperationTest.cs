@@ -4,7 +4,7 @@ using ActualLab.Tests.CommandR.Services;
 
 namespace ActualLab.Tests.CommandR;
 
-public class DbOperationTest : CommandRTestBase
+public class DbOperationTest : CommanderTestBase
 {
     public DbOperationTest(ITestOutputHelper @out) : base(@out)
     {

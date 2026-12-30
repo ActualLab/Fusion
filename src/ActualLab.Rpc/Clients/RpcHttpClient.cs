@@ -2,6 +2,7 @@ using System.IO.Pipelines;
 using System.Net;
 using ActualLab.Rpc.Clients.Internal;
 using ActualLab.Rpc.Infrastructure;
+using ActualLab.Rpc.Internal;
 using Errors = ActualLab.Rpc.Internal.Errors;
 
 namespace ActualLab.Rpc.Clients;
@@ -43,6 +44,10 @@ public class RpcHttpClient(IServiceProvider services) : RpcClient(services)
         Log.LogInformation(
             "'{Route}': Connecting ClientId='{ClientId}' to {Url}",
             clientPeer.Route, clientPeer.ClientId, uri);
+        var connectUri = RpcReconnectProof.InjectInto(uri!, clientPeer, // The proof shouldn't get to the log
+            Options.ClientIdParameterName,
+            Options.ReconnectProofCounterParameterName,
+            Options.ReconnectProofParameterName);
         var hub = clientPeer.Hub;
         var connectTokenSource = new CancellationTokenSource();
         var connectToken = connectTokenSource.Token;
@@ -65,7 +70,7 @@ public class RpcHttpClient(IServiceProvider services) : RpcClient(services)
             // HTTP/2 over cleartext requires "prior knowledge" (RequestVersionExact);
             // over TLS we allow HTTP/2 or higher, since ALPN negotiates the version.
             var isHttps = string.Equals(uri!.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase);
-            request = new HttpRequestMessage(HttpMethod.Post, uri) {
+            request = new HttpRequestMessage(HttpMethod.Post, connectUri) {
                 Version = HttpVersion.Version20,
                 VersionPolicy = isHttps
                     ? HttpVersionPolicy.RequestVersionOrHigher

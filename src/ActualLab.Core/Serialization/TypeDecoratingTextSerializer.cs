@@ -77,8 +77,12 @@ public class TypeDecoratingTextSerializer(ITextSerializer serializer, Func<Type,
 
         var aqn = data.Substring(TypeDecoratorPrefix.Length, typeSuffixIndex - TypeDecoratorPrefix.Length);
         var tail = data[(typeSuffixIndex + TypeDecoratorSuffix.Length)..];
-        if (aqn is [ExactTypeDecorator])
+        if (aqn is [ExactTypeDecorator]) {
+            if (!TypeFilter.Invoke(type))
+                throw Errors.UnsupportedSerializedType(type);
+
             return Serializer.ReadUnscoped(tail, type);
+        }
 
         var actualType = new TypeRef(aqn).Resolve();
         if (!type.IsAssignableFrom(actualType))

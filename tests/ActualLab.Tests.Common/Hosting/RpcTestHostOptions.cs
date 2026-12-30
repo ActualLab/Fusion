@@ -22,7 +22,7 @@ public sealed record RpcTestHostOptions
     public ImmutableList<RpcWireFormat> WireFormats { get; init; } = RpcTestFormats.Catalog;
     public ImmutableHashSet<string> BackendOnlyFormatKeys { get; init; } = ImmutableHashSet<string>.Empty;
     public bool ExposeBackend { get; init; }
-    public bool RequireReconnectProof { get; init; }
+    public bool RequireReconnectProof { get; init; } = true;
     public bool UseHttps { get; init; }
     public bool UseTestClock { get; init; }
     // Client-side frame delayer of the WebSocket and Http transports
