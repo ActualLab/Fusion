@@ -99,6 +99,32 @@ public class ConsolidationValidationTest(ITestOutputHelper @out) : SimpleFusionT
     }
 
     [Fact]
+    public void DistributedRegistrationShouldRejectConsolidationDeclaredByImplementation()
+    {
+        // arrange
+        var fusion = new ServiceCollection().AddFusion();
+
+        // act
+        var act = () => fusion.AddDistributedService<IPlainCounter, ConsolidatingPlainCounter>();
+
+        // assert
+        act.Should().Throw<InvalidOperationException>().WithMessage(ExpectedMessage);
+    }
+
+    [Fact]
+    public void DistributedRegistrationShouldAcceptLocalConsolidatingOverload()
+    {
+        // arrange
+        var fusion = new ServiceCollection().AddFusion();
+
+        // act
+        var act = () => fusion.AddDistributedService<IPlainCounter, LocallyConsolidatingPlainCounter>();
+
+        // assert
+        act.Should().NotThrow();
+    }
+
+    [Fact]
     public void RemoteComputeMethodAttributeIsRejected()
     {
         // act

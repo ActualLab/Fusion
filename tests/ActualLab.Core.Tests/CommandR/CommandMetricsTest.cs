@@ -1,5 +1,7 @@
 using System.Diagnostics.Metrics;
 using ActualLab.CommandR.Diagnostics;
+using ActualLab.Reflection;
+using ActualLab.Rpc;
 using ActualLab.Tests.CommandR.Services;
 
 namespace ActualLab.Tests.CommandR;
@@ -69,6 +71,39 @@ public class CommandMetricsTest(ITestOutputHelper @out) : CommanderTestBase(@out
         measurements.Should().OnlyContain(x => x.TagCount == 4);
     }
 
+    [Fact]
+    public async Task OutcomeShouldSeparateReroutesAndForeignCancellations()
+    {
+        // arrange
+        var outcomes = new ConcurrentQueue<string>();
+        using var listener = new MeterListener();
+        listener.InstrumentPublished = (instrument, meterListener) => {
+            if (ReferenceEquals(instrument, CommanderInstruments.CommandExecutionDuration))
+                meterListener.EnableMeasurementEvents(instrument);
+        };
+        listener.SetMeasurementEventCallback<double>((_, _, tags, _) => {
+            if (GetTag(tags, "command.name") == typeof(FailingCommand).GetName())
+                outcomes.Enqueue(GetTag(tags, "outcome"));
+        });
+        listener.Start();
+        var services = new ServiceCollection();
+        services.AddSingleton<FailingCommandHandler>();
+        services.AddCommander().AddHandlers<FailingCommandHandler>();
+        await using var serviceProvider = services.BuildServiceProvider();
+        var commander = serviceProvider.Commander();
+
+        // act
+        await Assert.ThrowsAsync<RpcRerouteException>(
+            () => commander.Call(new FailingCommand(RpcRerouteException.MustReroute())));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => commander.Call(new FailingCommand(new OperationCanceledException())));
+
+        // assert
+        outcomes.Should().Equal("reroute", "error");
+    }
+
+    // Private methods
+
     private static string GetTag(ReadOnlySpan<KeyValuePair<string, object?>> tags, string name)
     {
         foreach (var tag in tags)
@@ -76,6 +111,16 @@ public class CommandMetricsTest(ITestOutputHelper @out) : CommanderTestBase(@out
                 return (string)tag.Value!;
 
         return "";
+    }
+
+    // Nested types
+
+    public sealed record FailingCommand(Exception Error) : ICommand<Unit>;
+
+    public sealed class FailingCommandHandler : ICommandHandler<FailingCommand>
+    {
+        public Task OnCommand(FailingCommand command, CommandContext context, CancellationToken cancellationToken)
+            => Task.FromException(command.Error);
     }
 
     private sealed record Measurement(

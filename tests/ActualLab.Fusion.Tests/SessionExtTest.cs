@@ -2,6 +2,16 @@ namespace ActualLab.Fusion.Tests;
 
 public class SessionExtTest
 {
+    [Fact, Regression]
+    public void InvalidSessionIdErrorShouldNotContainTheId()
+    {
+        // act
+        var error = Assert.ThrowsAny<Exception>(() => new Session("short"));
+
+        // assert
+        error.Message.Should().NotContain("short");
+    }
+
     [Fact]
     public void PredicatesShouldClassifySessions()
     {

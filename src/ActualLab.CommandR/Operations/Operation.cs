@@ -193,12 +193,14 @@ public class Operation : IHasUuid, IHasId<string>
     public void AddCompletionHandler(Func<IOperationScope, Task> handler)
     {
         var scope = Scope.RequireActive();
-        scope.CompletionHandlers = scope.CompletionHandlers.Add(handler);
+        lock (_lock)
+            scope.CompletionHandlers = scope.CompletionHandlers.Add(handler);
     }
 
     public void RemoveCompletionHandler(Func<IOperationScope, Task> handler)
     {
         var scope = Scope.RequireActive();
-        scope.CompletionHandlers = scope.CompletionHandlers.Remove(handler);
+        lock (_lock)
+            scope.CompletionHandlers = scope.CompletionHandlers.Remove(handler);
     }
 }

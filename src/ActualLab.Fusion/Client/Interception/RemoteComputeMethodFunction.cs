@@ -529,12 +529,20 @@ public abstract class RemoteComputeMethodFunction(
                 cacheLog.Log(updateLogLevel, "Entry update: {Input}", existing.Input);
         }
 
-        if (value is null) {
-            cache.Remove(key); // Error -> wipe cache entry
+        try {
+            if (value is null) {
+                cache.Remove(key); // Error -> wipe cache entry
+                return null;
+            }
+
+            cache.Set(key, value);
+        }
+        catch (Exception e) {
+            // The call result is still valid, so it's used as if nothing was cached for it
+            Log.LogWarning(e, "Cache update failed for key `{Key}`", key);
             return null;
         }
 
-        cache.Set(key, value);
         return new RpcCacheEntry(key, value, deserializedValue);
     }
 

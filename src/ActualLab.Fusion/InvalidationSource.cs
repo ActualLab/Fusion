@@ -79,7 +79,7 @@ public readonly struct InvalidationSource :
     [method: MethodImpl(MethodImplOptions.AggressiveInlining)]
     public InvalidationSource(string? file, string? member, int line = 0)
         => Value = Invalidation.TrackingMode is InvalidationTrackingMode.None
-            ? Unknown // CodeLocation.Format is a ConcurrentDictionary lookup, so we want to save on that
+            ? Unknown.Value // CodeLocation.Format is a ConcurrentDictionary lookup, so we want to save on that
             : CodeLocation.Format(file, member, line);
 
     // ToString and related methods

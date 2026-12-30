@@ -199,7 +199,7 @@ public sealed class RpcOutboundCallTracker : RpcCallTracker<RpcOutboundCall>
                     }
                 }
 
-                using var delayCts = cancellationToken.CreateLinkedTokenSource();
+                var delayCts = cancellationToken.CreateLinkedTokenSource();
                 var delay = TimeSpanExt.Min(nextDeadline - now, checkPeriod.Next());
                 var delayTask = Task.Delay(
                     delay.Clamp(TimeSpan.FromMilliseconds(32), TimeSpan.FromDays(1)), delayCts.Token);

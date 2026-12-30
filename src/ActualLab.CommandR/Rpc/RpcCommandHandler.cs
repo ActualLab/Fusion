@@ -35,7 +35,7 @@ public sealed class RpcCommandHandler(IServiceProvider services) : ICommandHandl
             return context.InvokeRemainingHandlers(cancellationToken); // Not an RPC method
 
         var isDistributedOrClient =
-            rpcMethodDef.Service.Mode is RpcServiceMode.Distributed
+            rpcMethodDef.Service.Mode is RpcServiceMode.Distributed or RpcServiceMode.Client
             || serviceType.NonProxyType().IsInterface; // The final handler's service is an interface
         if (!isDistributedOrClient)
             return context.InvokeRemainingHandlers(cancellationToken);

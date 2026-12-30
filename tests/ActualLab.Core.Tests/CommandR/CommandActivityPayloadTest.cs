@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using ActualLab.CommandR.Diagnostics;
+using ActualLab.Compliance;
 using ActualLab.Diagnostics;
 using ActualLab.Reflection;
 using ActualLab.Rpc;
@@ -52,6 +53,73 @@ public sealed class CommandActivityPayloadTest
         throwingActivity.Events.Should().Contain(x => x.Name == "command.payload.error");
     }
 
+    [Fact]
+    public async Task CapturedPayloadShouldBeSanitized()
+    {
+        // act
+        var activity = await Run(
+            new PayloadCommand("secret") { MustSanitize = true },
+            new CommandTracer.Options() { CaptureCommandPayload = true },
+            ActivitySamplingResult.AllDataAndRecorded);
+
+        // assert
+        GetEventTag(activity, "command.payload").Should().Be(Sanitizers.HiddenValue);
+    }
+
+    [Fact]
+    public async Task ErrorLogLevelShouldBeUsedForFailedCommands()
+    {
+        // arrange
+        using var listener = new ActivityListener {
+            ShouldListenTo = source => source.Name == CommanderInstruments.ActivitySource.Name,
+            Sample = (ref ActivityCreationOptions<ActivityContext> _) => ActivitySamplingResult.AllDataAndRecorded,
+        };
+        ActivitySource.AddActivityListener(listener);
+        var loggerProvider = new LevelRecordingLoggerProvider();
+        var services = NewServices();
+        services.AddLogging(logging => logging
+            .ClearProviders()
+            .SetMinimumLevel(LogLevel.Trace)
+            .AddProvider(loggerProvider));
+        services.AddSingleton(c => new CommandTracer(new CommandTracer.Options(), c) {
+            ErrorLogLevel = LogLevel.Critical,
+        });
+        await using var serviceProvider = services.BuildServiceProvider();
+
+        // act
+        await Assert.ThrowsAsync<InvalidOperationException>(
+            () => serviceProvider.Commander().Call(new PayloadCommand("") { MustFail = true }));
+
+        // assert
+        loggerProvider.Levels.Should().Contain(LogLevel.Critical).And.NotContain(LogLevel.Error);
+    }
+
+    [Fact]
+    public async Task OverriddenStartActivityShouldBeCalledWithoutActivityListeners()
+    {
+        // arrange
+        var services = NewServices();
+        services.AddSingleton<CommandTracer>(c => new CustomTracer(c));
+        await using var serviceProvider = services.BuildServiceProvider();
+        var tracer = (CustomTracer)serviceProvider.GetRequiredService<CommandTracer>();
+
+        // act
+        await serviceProvider.Commander().Call(new PayloadCommand(""));
+
+        // assert
+        tracer.StartCount.Should().Be(1);
+    }
+
+    // Private methods
+
+    private static ServiceCollection NewServices()
+    {
+        var services = new ServiceCollection();
+        services.AddSingleton<PayloadCommandHandler>();
+        services.AddCommander().AddHandlers<PayloadCommandHandler>();
+        return services;
+    }
+
     private static async Task<Activity> Run(
         PayloadCommand command,
         CommandTracer.Options? settings,
@@ -86,16 +154,23 @@ public sealed class CommandActivityPayloadTest
             .FirstOrDefault(x => x.Key == name)
             .Value;
 
+    // Nested types
+
     private sealed class PayloadCommand(string payload) : ICommand<Unit>
     {
         private int _formatCount;
 
         public int FormatCount => _formatCount;
         public bool MustThrow { get; init; }
+        public bool MustFail { get; init; }
+        public bool MustSanitize { get; init; }
 
         public override string ToString()
         {
             Interlocked.Increment(ref _formatCount);
+            if (MustSanitize && Sanitization.IsActive)
+                return Sanitizers.HiddenValue;
+
             return MustThrow ? throw new InvalidOperationException("Formatting failed.") : payload;
         }
     }
@@ -106,6 +181,48 @@ public sealed class CommandActivityPayloadTest
             PayloadCommand command,
             CommandContext context,
             CancellationToken cancellationToken)
-            => Task.CompletedTask;
+            => command.MustFail
+                ? throw new InvalidOperationException("Command failed.")
+                : Task.CompletedTask;
+    }
+
+    private sealed class CustomTracer(IServiceProvider services)
+        : CommandTracer(new Options(), services)
+    {
+        private int _startCount;
+
+        public int StartCount => _startCount;
+
+        protected override Activity? StartActivity(ICommand command, CommandContext context)
+        {
+            Interlocked.Increment(ref _startCount);
+            return null;
+        }
+    }
+
+    private sealed class LevelRecordingLoggerProvider : ILoggerProvider, ILogger
+    {
+        public ConcurrentQueue<LogLevel> Levels { get; } = new();
+
+        public void Dispose()
+        { }
+
+        public ILogger CreateLogger(string categoryName)
+            => this;
+
+        public IDisposable? BeginScope<TState>(TState state)
+            where TState : notnull
+            => null;
+
+        public bool IsEnabled(LogLevel logLevel)
+            => true;
+
+        public void Log<TState>(
+            LogLevel logLevel,
+            EventId eventId,
+            TState state,
+            Exception? exception,
+            Func<TState, Exception?, string> formatter)
+            => Levels.Enqueue(logLevel);
     }
 }

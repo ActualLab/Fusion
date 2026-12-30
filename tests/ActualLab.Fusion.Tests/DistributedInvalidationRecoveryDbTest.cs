@@ -55,6 +55,26 @@ public class DistributedInvalidationRecoveryDbTest(ITestOutputHelper @out) : Fus
         injector.RoutedApplyCount.Should().Be(2 + operation.InvalidationCalls.Count);
     }
 
+    [Fact]
+    public async Task RoutingShouldNotInheritTheExecutionContextOfTheCommand()
+    {
+        if (MustSkip())
+            return;
+
+        // arrange
+        // CommandContext.Current is an AsyncLocal, so it's there only if the context flows
+        var observedContexts = new ConcurrentQueue<CommandContext?>();
+        var injector = Services.GetRequiredService<RoutingFailureInjector>();
+        injector.RoutedApplyHandler = () => observedContexts.Enqueue(CommandContext.Current);
+
+        // act
+        await Services.Commander().Call(new DbDistributedInvalidationModeService_Set("ec", 1));
+        await TestExt.When(() => observedContexts.Should().NotBeEmpty(), RecoveryTimeout);
+
+        // assert
+        observedContexts.Should().OnlyContain(x => x == null);
+    }
+
     protected override void ConfigureTestServices(IServiceCollection services, bool isClient)
     {
         base.ConfigureTestServices(services, isClient);

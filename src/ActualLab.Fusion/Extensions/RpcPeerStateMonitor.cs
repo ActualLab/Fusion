@@ -164,12 +164,14 @@ public class RpcPeerStateMonitor : WorkerBase
     {
         var reconnectDelayer = RpcHub.InternalServices.ClientPeerReconnectDelayer;
         var computed = Computed.GetCurrent();
-        reconnectDelayer.CancelDelaysToken.Register(static c => {
+        var registration = reconnectDelayer.CancelDelaysToken.Register(static c => {
             // It makes sense to wait a bit after the cancellation to let RpcPeer do some work
             _ = Task.Delay(50, CancellationToken.None).ContinueWith(
                 _ => (c as Computed)?.Invalidate(immediately: true),
                 TaskScheduler.Default);
         }, computed);
+        // CancelDelaysToken may outlive this monitor
+        computed.Invalidated += _ => registration.Unregister();
         return Task.FromResult(Now);
     }
 

@@ -56,7 +56,7 @@ public sealed class DeferredInvalidationContext
 
     public Scope Activate(bool requireOutermost = true)
     {
-        if (Invalidation.IsActive)
+        if (Invalidation.IsActiveOrCapturing)
             throw Errors.DeferredInvalidationInsideInvalidationPass();
 
         var oldContext = CurrentLocal.Value;

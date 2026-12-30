@@ -23,6 +23,14 @@ public static class Invalidation
         get => ComputeContext.Current.CallOptions.HasFlag(CallOptions.CaptureInvalidation);
     }
 
+    public static bool IsActiveOrCapturing {
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        get {
+            var callOptions = ComputeContext.Current.CallOptions; // Just one AsyncLocal lookup
+            return callOptions.HasFlag(CallOptions.Invalidate) || callOptions.HasFlag(CallOptions.CaptureInvalidation);
+        }
+    }
+
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static ComputeContextScope Begin(InvalidationSource source)
         => new(new ComputeContext(source));
@@ -52,7 +60,7 @@ public static class Invalidation
 
     public static void Defer(Action block)
     {
-        if (IsActive || IsCapturing)
+        if (IsActiveOrCapturing)
             throw Errors.DeferredInvalidationInsideInvalidationPass();
 
         var context = DeferredInvalidationContext.Current
@@ -62,7 +70,7 @@ public static class Invalidation
 
     public static void Defer(Func<Task> block)
     {
-        if (IsActive || IsCapturing)
+        if (IsActiveOrCapturing)
             throw Errors.DeferredInvalidationInsideInvalidationPass();
 
         var context = DeferredInvalidationContext.Current

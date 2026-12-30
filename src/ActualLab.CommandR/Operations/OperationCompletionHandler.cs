@@ -77,9 +77,12 @@ public class OperationCompletionHandler(IServiceProvider services)
             return;
         }
 
-        // The method is looked up on the implementation, not on the type the container knows:
-        // a method worth calling here can be protected, and then it isn't on the interface
-        var method = MethodInfoExt.TryGetByRpcStyleName(service.GetType(), call.MethodName);
+        // The type the call names goes first: the implementation may add an overload with the same name
+        // and argument count. The implementation goes next: a method worth calling here can be protected.
+        var method = type.IsInstanceOfType(service)
+            ? MethodInfoExt.TryGetByRpcStyleName(type, call.MethodName)
+            : null;
+        method ??= MethodInfoExt.TryGetByRpcStyleName(service.GetType(), call.MethodName);
         if (method is null) {
             DropInvalidation(call, "unknown or ambiguous method", mustResolve);
             return;
@@ -109,7 +112,16 @@ public class OperationCompletionHandler(IServiceProvider services)
     // Private methods
 
     [UnconditionalSuppressMessage("Trimming", "IL2026", Justification = "We assume ArgumentList code is preserved")]
+    [UnconditionalSuppressMessage("Trimming", "IL2072", Justification = "We assume called service code is preserved")]
     private static Func<object?, ArgumentList, object?> GetInvoker(MethodInfo method)
         => Invokers.GetOrAdd(method,
-            static m => ArgumentListType.Get(m).Factory.Invoke().GetInvoker(m));
+            static m => {
+                var returnType = m.ReturnType;
+                if (!returnType.IsGenericType || returnType.GetGenericTypeDefinition() != typeof(ValueTask<>))
+                    return ArgumentListType.Get(m).Factory.Invoke().GetInvoker(m);
+
+                // ValueTask<T> can't be awaited w/o knowing T, so such methods are invoked as Task<T>
+                var asyncInvoker = new MethodDef(m.DeclaringType!, m).TargetAsyncInvoker;
+                return (service, arguments) => asyncInvoker.Invoke(service!, arguments);
+            });
 }

@@ -1,6 +1,7 @@
 using ActualLab.Fusion.Interception;
 using ActualLab.Fusion.Internal;
 using ActualLab.Interception;
+using ActualLab.Interception.Internal;
 using ActualLab.Rpc;
 using ActualLab.Rpc.Infrastructure;
 
@@ -53,11 +54,15 @@ public class RemoteComputeServiceInterceptor : ComputeServiceInterceptor
         }
     }
 
+    // Reuses the MethodDef cache of Hub.ComputeServiceInterceptor (a singleton), except for interface proxies:
+    // interfaces inheriting the same method share its MethodInfo, but not its ComputedOptions and ServiceType
+    [UnconditionalSuppressMessage("Trimming", "IL2072",
+        Justification = "We assume RPC service types are fully preserved")]
     protected override MethodDef? CreateMethodDef(MethodInfo method,
         [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.All)] Type proxyType)
-        // This interceptor is created on a per-service basis, so to reuse the validation cache,
-        // we redirect this call to Hub.ComputeServiceInterceptor, which is a singleton.
-        => Hub.ComputeServiceInterceptor.GetMethodDef(method, proxyType);
+        => typeof(InterfaceProxy).IsAssignableFrom(proxyType)
+            ? base.CreateMethodDef(method, RpcServiceDef.Type)
+            : Hub.ComputeServiceInterceptor.GetMethodDef(method, proxyType);
 
     protected override void ValidateTypeInternal(
         [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.All)] Type type)

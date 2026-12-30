@@ -108,19 +108,21 @@ public static class MethodInfoExt
         => MethodInfoByRpcStyleNameCache.GetOrAdd((type.NonProxyType(), rpcStyleName),
             static key => {
                 var (type, methodName) = key;
-                MethodInfo? result = null;
-                foreach (var method in type.GetMethods(AnyMethodBindingFlags)) {
-                    if (!string.Equals(method.GetRpcStyleName(), methodName, StringComparison.Ordinal))
-                        continue;
-                    if (result is not null)
-                        return null; // Ambiguous overload - the caller reports & skips it
-
-                    result = method;
-                }
-                return result;
+                var methods = FindByRpcStyleName(type.GetMethods(AnyMethodBindingFlags), methodName);
+                if (methods.Length == 0 && type.IsInterface) // Type.GetMethods skips the inherited interface methods
+                    methods = FindByRpcStyleName(
+                        type.GetAllInterfaceMethods(AnyMethodBindingFlags, static t => t.IsInterface), methodName);
+                return methods.Length == 1
+                    ? methods[0]
+                    : null; // Not found or ambiguous - the caller reports & skips it
             });
 
     // Private methods
+
+    private static MethodInfo[] FindByRpcStyleName(IEnumerable<MethodInfo> methods, string rpcStyleName)
+        => methods
+            .Where(m => string.Equals(m.GetRpcStyleName(), rpcStyleName, StringComparison.Ordinal))
+            .ToArray();
 
     [RequiresUnreferencedCode(UnreferencedCode.Reflection)]
     private static TAttr? GetAttributeInternal<TAttr>(MethodInfo method, MethodInfo methodDef, bool inheritFromInterfaces, bool inheritFromBaseTypes)

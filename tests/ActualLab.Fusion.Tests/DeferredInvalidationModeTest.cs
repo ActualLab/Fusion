@@ -571,7 +571,93 @@ public class DeferredInvalidationModeTest(ITestOutputHelper @out) : SimpleFusion
             .Should().Be(typeof(IInterfaceDeclaredService));
     }
 
+    [Fact]
+    public void DefaultResolverShouldSupportInterfaceCommandHandlers()
+    {
+        // arrange
+        var services = CreateServices(services => {
+            services.AddFusion().AddService<InterfaceHandlerValues>();
+            services.AddSingleton<InterfaceHandler>();
+            services.AddSingleton<UndeclaredInterfaceHandler>();
+            services.AddCommander().AddHandlers<InterfaceHandler>().AddHandlers<UndeclaredInterfaceHandler>();
+        });
+        var resolver = services.GetRequiredService<DeferredInvalidationModeResolver>();
+
+        // act
+        var mode = resolver.Resolve(services, new InterfaceHandler_Set());
+        var error = Assert.Throws<InvalidOperationException>(
+            () => resolver.Resolve(services, new UndeclaredInterfaceHandler_Set()));
+
+        // assert
+        mode.Should().Be(DeferredInvalidationMode.Local);
+        error.Message.Should().Contain(nameof(DeferredInvalidationModeAttribute));
+    }
+
+    [Fact]
+    public async Task InterfaceCommandHandlerShouldInvalidateWithItsDeclaredMode()
+    {
+        // arrange
+        var services = CreateServices(services => {
+            services.AddFusion().AddService<InterfaceHandlerValues>();
+            services.AddSingleton<InterfaceHandler>();
+            services.AddCommander().AddHandlers<InterfaceHandler>();
+        });
+        var values = services.GetRequiredService<InterfaceHandlerValues>();
+        var computed = await Computed.Capture(() => values.Get());
+
+        // act
+        await services.Commander().Call(new InterfaceHandler_Set());
+
+        // assert
+        computed.IsConsistent().Should().BeFalse();
+    }
+
+    [Fact]
+    public void ScopesShouldBeRejectedWhileInvalidationIsCaptured()
+    {
+        // arrange
+        var context = new DeferredInvalidationContext { Mode = DeferredInvalidationMode.Local };
+        var captureContext = new ComputeContext(CallOptions.CaptureInvalidation, new InvalidationSource("test"));
+
+        // act + assert
+        using var _ = captureContext.Activate();
+        Invalidation.IsCapturing.Should().BeTrue();
+        Invalidation.IsActiveOrCapturing.Should().BeTrue();
+        Assert.Throws<InvalidOperationException>(() => context.Activate());
+    }
+
     // Nested types
+
+    // ReSharper disable once InconsistentNaming
+    public record InterfaceHandler_Set : ICommand<Unit>;
+
+    // ReSharper disable once InconsistentNaming
+    public record UndeclaredInterfaceHandler_Set : ICommand<Unit>;
+
+    public class InterfaceHandlerValues : IComputeService
+    {
+        [ComputeMethod]
+        public virtual Task<int> Get(CancellationToken cancellationToken = default)
+            => Task.FromResult(1);
+    }
+
+    public sealed class InterfaceHandler(InterfaceHandlerValues values) : ICommandHandler<InterfaceHandler_Set>
+    {
+        [DeferredInvalidationMode(DeferredInvalidationMode.Local)]
+        Task ICommandHandler<InterfaceHandler_Set>.OnCommand(
+            InterfaceHandler_Set command, CommandContext context, CancellationToken cancellationToken)
+        {
+            Invalidation.Defer(() => _ = values.Get());
+            return Task.CompletedTask;
+        }
+    }
+
+    public sealed class UndeclaredInterfaceHandler : ICommandHandler<UndeclaredInterfaceHandler_Set>
+    {
+        public Task OnCommand(
+            UndeclaredInterfaceHandler_Set command, CommandContext context, CancellationToken cancellationToken)
+            => Task.CompletedTask;
+    }
 
     private static DeferredInvalidationModeResolver NewModeResolver(DeferredInvalidationMode mode)
         => new FixedModeResolver(new ServiceTypeResolver(), mode);

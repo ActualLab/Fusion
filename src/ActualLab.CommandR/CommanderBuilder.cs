@@ -119,7 +119,7 @@ public readonly struct CommanderBuilder
             var attr = MethodCommandHandler.GetAttribute(method);
             var isFilter = attr?.IsFilter ?? false;
             var order = priorityOverride ?? attr?.Priority ?? 0;
-            AddHandler(InterfaceCommandHandler.New(serviceType, tCommand, isFilter, order));
+            AddDiscoveredHandler(InterfaceCommandHandler.New(serviceType, tCommand, isFilter, order));
             interfaceMethods.Add(method);
         }
 
@@ -146,7 +146,7 @@ public readonly struct CommanderBuilder
             if (handler is null)
                 continue;
 
-            AddHandler(handler);
+            AddDiscoveredHandler(handler);
         }
         return this;
     }
@@ -297,5 +297,22 @@ public readonly struct CommanderBuilder
     {
         Services.RemoveAll<CommandHandlerFilter>();
         return this;
+    }
+
+    // Private methods
+
+    // AddService is idempotent, so the handlers it discovers have to be registered just once too
+    private void AddDiscoveredHandler(CommandHandler handler)
+    {
+        if (!Handlers.Any(IsSameHandler))
+            AddHandler(handler);
+        return;
+
+        bool IsSameHandler(CommandHandler other)
+            => other.GetType() == handler.GetType() // The same kind of handler and the same command type
+                && other.GetHandlerServiceType() == handler.GetHandlerServiceType()
+                && other.IsFilter == handler.IsFilter
+                && other.Priority.Equals(handler.Priority)
+                && Equals((other as IMethodCommandHandler)?.Method, (handler as IMethodCommandHandler)?.Method);
     }
 }

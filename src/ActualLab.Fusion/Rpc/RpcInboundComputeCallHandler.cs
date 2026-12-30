@@ -48,8 +48,10 @@ public class RpcInboundComputeCallHandler : IRpcMiddleware
                         : default(T)!;
 
                 var source = new InvalidationSource($"Routed invalidation from {call.Context.Peer.Ref}");
-                using var _1 = Invalidation.Begin(source);
-                _ = next.Invoke(call); // Invalidation calls complete synchronously
+                Task<T> invalidationTask;
+                using (Invalidation.Begin(source))
+                    invalidationTask = next.Invoke(call);
+                await invalidationTask.ConfigureAwait(false); // Surfaces a possible failure
                 return default!;
             }
 

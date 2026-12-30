@@ -1,4 +1,6 @@
 using ActualLab.Fusion.Client.Caching;
+using ActualLab.Fusion.Tests.Services;
+using ActualLab.Rpc;
 using ActualLab.Rpc.Caching;
 
 namespace ActualLab.Fusion.Tests;
@@ -82,6 +84,51 @@ public class FlushingRemoteComputedCacheTest(ITestOutputHelper @out) : SimpleFus
         cache.Store.Should().ContainKey(key1).And.ContainKey(key2);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task InitializeShouldNotDeadlockWhenClearFlushes(bool mustSetFirst)
+    {
+        // arrange
+        var options = new FlushingRemoteComputedCache.Options { Version = "v1" };
+        var whenFetchAllowed = TaskCompletionSourceExt.New();
+        var cache = new StoreBackedFlushingCache(options, CreateServices(), whenFetchAllowed.Task);
+        cache.WhenInitialized.IsCompleted.Should().BeFalse();
+        if (mustSetFirst) { // Schedules a regular flush, which must wait for the initialization
+            var key = new RpcCacheKey("flushing-cache-test", new byte[] { 1 });
+            cache.Set(key, new RpcCacheValue(new byte[] { 2 }, ""));
+        }
+
+        // act
+        whenFetchAllowed.SetResult();
+
+        // assert
+        await cache.WhenInitialized.WaitAsync(TimeSpan.FromSeconds(5));
+    }
+
+    [Fact]
+    public async Task CancelledGetShouldNotReadTheStoreBeforeInitialization()
+    {
+        // arrange
+        var services = CreateServices(s => s.AddFusion().AddClient<IServeStaleTester>());
+        var methodDef = services.RpcHub().ServiceRegistry.Get<IServeStaleTester>()!.Methods.First();
+        var options = new FlushingRemoteComputedCache.Options { Version = "v1" };
+        var whenFetchAllowed = TaskCompletionSourceExt.New();
+        var cache = new StoreBackedFlushingCache(options, services, whenFetchAllowed.Task);
+        var key = new RpcCacheKey(methodDef.FullName, new byte[] { 1 });
+        using var cancellationSource = new CancellationTokenSource();
+
+        // act
+        var getTask = cache.Get(null!, key, cancellationSource.Token).AsTask();
+        cancellationSource.Cancel();
+
+        // assert
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => getTask.WaitAsync(TimeSpan.FromSeconds(5)));
+        cache.FetchedKeys.Should().NotContain(key);
+        whenFetchAllowed.SetResult();
+    }
+
     // Nested types
 
     private sealed class DiscardingFlushingCache(IServiceProvider services)
@@ -97,10 +144,14 @@ public class FlushingRemoteComputedCacheTest(ITestOutputHelper @out) : SimpleFus
             => Task.CompletedTask;
     }
 
-    private sealed class StoreBackedFlushingCache(FlushingRemoteComputedCache.Options settings, IServiceProvider services)
-        : FlushingRemoteComputedCache(settings, services)
+    private sealed class StoreBackedFlushingCache(
+        FlushingRemoteComputedCache.Options settings,
+        IServiceProvider services,
+        Task? whenFetchAllowed = null
+        ) : FlushingRemoteComputedCache(settings, services)
     {
         public ConcurrentDictionary<RpcCacheKey, RpcCacheValue> Store { get; } = new();
+        public ConcurrentQueue<RpcCacheKey> FetchedKeys { get; } = new();
 
         public override async Task Clear(CancellationToken cancellationToken = default)
         {
@@ -108,8 +159,13 @@ public class FlushingRemoteComputedCacheTest(ITestOutputHelper @out) : SimpleFus
             Store.Clear();
         }
 
-        protected override ValueTask<RpcCacheValue?> Fetch(RpcCacheKey key, CancellationToken cancellationToken)
-            => new(Store.TryGetValue(key, out var value) ? value : null);
+        protected override async ValueTask<RpcCacheValue?> Fetch(RpcCacheKey key, CancellationToken cancellationToken)
+        {
+            FetchedKeys.Enqueue(key);
+            if (whenFetchAllowed is not null)
+                await whenFetchAllowed.ConfigureAwait(false);
+            return Store.TryGetValue(key, out var value) ? value : null;
+        }
 
         protected override Task Flush(Dictionary<RpcCacheKey, RpcCacheValue?> flushingQueue)
         {

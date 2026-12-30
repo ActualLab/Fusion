@@ -52,6 +52,7 @@ public static class RemoteComputedExt
             return;
 
         var source = predecessor.SynchronizedSource;
+        using var _1 = ExecutionContextExt.TrySuppressFlow(); // The continuation doesn't need the caller's context
         _ = successor.WhenSynchronized.ContinueWith(
             _ => source.TrySetResult(),
             CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
@@ -68,6 +69,7 @@ public static class RemoteComputedExt
             return;
         }
 
+        using var _1 = ExecutionContextExt.TrySuppressFlow(); // The continuation doesn't need the caller's context
         _ = whenInvalidated.ContinueWith(
             t => {
                 var invalidationSource = new InvalidationSource(t.GetAwaiter().GetResult());

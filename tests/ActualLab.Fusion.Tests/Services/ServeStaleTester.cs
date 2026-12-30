@@ -14,6 +14,10 @@ public interface IServeStaleTester : IComputeService
     public Task<string> GetWithConnectTimeout(string key, CancellationToken cancellationToken = default);
     [ComputeMethod, RemoteComputeMethod(CacheMode = RemoteComputedCacheMode.NoCache)]
     public Task<string> GetNoCache(string key, CancellationToken cancellationToken = default);
+    [ComputeMethod, RemoteComputeMethod(CacheMode = RemoteComputedCacheMode.NoCache, MinCacheDuration = 0)]
+    public Task<string> GetNoCacheNoKeepAlive(string key, CancellationToken cancellationToken = default);
+    [ComputeMethod, RemoteComputeMethod(CacheMode = RemoteComputedCacheMode.Cache, MinCacheDuration = 0)]
+    public Task<string> GetNoKeepAlive(string key, CancellationToken cancellationToken = default);
     [ComputeMethod, RemoteComputeMethod(CacheMode = RemoteComputedCacheMode.NoCache), RpcMethod(ConnectTimeout = 1)]
     public Task<string> GetNoCacheWithConnectTimeout(string key, CancellationToken cancellationToken = default);
     // Both disconnect handlers are wired here too, but there is nothing to fall back to:
@@ -39,6 +43,12 @@ public class ServeStaleTester : IServeStaleTester
     public virtual Task<string> GetNoCache(string key, CancellationToken cancellationToken = default)
         => Task.FromResult(GetValue(key));
 
+    public virtual Task<string> GetNoCacheNoKeepAlive(string key, CancellationToken cancellationToken = default)
+        => Task.FromResult(GetValue(key));
+
+    public virtual Task<string> GetNoKeepAlive(string key, CancellationToken cancellationToken = default)
+        => Task.FromResult(GetValue(key));
+
     public virtual Task<string> GetNoCacheWithConnectTimeout(string key, CancellationToken cancellationToken = default)
         => Task.FromResult(GetValue(key));
 
@@ -53,6 +63,8 @@ public class ServeStaleTester : IServeStaleTester
             _ = GetWithCacheFallbackDelay(key);
             _ = GetWithConnectTimeout(key);
             _ = GetNoCache(key);
+            _ = GetNoCacheNoKeepAlive(key);
+            _ = GetNoKeepAlive(key);
             _ = GetNoCacheWithConnectTimeout(key);
             _ = GetNoCacheWithBothTimeouts(key);
         }

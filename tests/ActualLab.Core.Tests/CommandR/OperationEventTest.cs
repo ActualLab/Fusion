@@ -102,6 +102,26 @@ public class OperationEventTest(ITestOutputHelper @out) : TestBase(@out)
         e.Uuid.Should().Be($"uuid-at-{e.DelayUntil.EpochOffsetTicks:x}");
     }
 
+    [Fact]
+    public void SetDelayByShouldRequireLoggedAt()
+    {
+        // arrange
+        var e = new OperationEvent("uuid", null);
+        var delay = TimeSpan.FromMinutes(5);
+
+        // act
+        var actions = new Action[] {
+            () => e.SetDelayBy(delay),
+            () => e.SetDelayBy(delay, TimeSpan.FromHours(1)),
+            () => e.SetDelayBy(delay, TimeSpan.FromHours(1), TimeSpan.Zero),
+        };
+
+        // assert
+        foreach (var action in actions)
+            action.Should().Throw<InvalidOperationException>().WithMessage("*AddEvent*");
+        e.DelayUntil.Should().Be(default(Moment));
+    }
+
     // Private methods
 
     private static OperationEvent NewEvent()

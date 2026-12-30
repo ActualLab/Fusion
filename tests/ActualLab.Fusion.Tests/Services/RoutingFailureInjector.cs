@@ -14,9 +14,11 @@ public sealed class RoutingFailureInjector
     // failure disarms itself once it fires - the replay after it has to succeed
     public int FailAfterCount { get; set; } = -1;
     public int RoutedApplyCount => Volatile.Read(ref _routedApplyCount);
+    public Action? RoutedApplyHandler { get; set; }
 
     public void OnRoutedApply()
     {
+        RoutedApplyHandler?.Invoke();
         var count = Interlocked.Increment(ref _routedApplyCount);
         if (FailAfterCount < 0 || count <= FailAfterCount)
             return;

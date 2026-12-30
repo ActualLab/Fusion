@@ -125,6 +125,10 @@ public class FusionRpcReconnectionMatrixTest(ITestOutputHelper @out) : SimpleFus
         var result = await task.WaitAsync(TimeSpan.FromSeconds(3));
         result.Should().Be(callKey);
 
+        // The invalidation is delivered right after the result, so it may still be on its way
+        if (Computed.GetExisting(() => client.Compute(callKey, 100, 100)) is { } existing)
+            await existing.WhenInvalidated().WaitAsync(TimeSpan.FromSeconds(3));
+
         var computed = await Computed
             .Capture(() => client.Compute(callKey, 100, 100))
             .AsTask().WaitAsync(TimeSpan.FromSeconds(1));
