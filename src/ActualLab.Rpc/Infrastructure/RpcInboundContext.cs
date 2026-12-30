@@ -13,11 +13,13 @@ public sealed class RpcInboundContext
     private static readonly AsyncLocal<RpcInboundContext?> CurrentLocal = new();
     // Set while a NoWait system call runs, since an AsyncLocal write allocates an ExecutionContext per call.
     // It's visible on the current thread only, so a system call handler must read Current before its first await.
+    // CurrentLocal goes first in Current: it's set for the code a handler runs on behalf of other inbound calls,
+    // e.g. for the cancellation callbacks invoked by $sys.Cancel, but not for the handler itself.
     [ThreadStatic]
     private static RpcInboundContext? _currentSystemCallContext;
 
     public static RpcInboundContext? Current {
-        [MethodImpl(MethodImplOptions.AggressiveInlining)] get => _currentSystemCallContext ?? CurrentLocal.Value;
+        [MethodImpl(MethodImplOptions.AggressiveInlining)] get => CurrentLocal.Value ?? _currentSystemCallContext;
         [MethodImpl(MethodImplOptions.AggressiveInlining)] set => CurrentLocal.Value = value;
     }
 

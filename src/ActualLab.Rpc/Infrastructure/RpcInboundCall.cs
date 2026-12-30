@@ -99,80 +99,19 @@ public abstract class RpcInboundCall : RpcCall
 
     public virtual Task Process(CancellationToken cancellationToken)
     {
-        var context = Context;
-        var peer = context.Peer;
         if (NoWait && MethodDef.IsSystem)
             return ProcessSystemNoWait();
 
-        RpcInboundContext.Current = context;
-        if (NoWait) {
-            try {
-                Arguments ??= DeserializeArguments();
-                // Release the message buffer after deserialization
-                if (Arguments is null)
-                    return Task.CompletedTask; // No way to resolve argument list type -> the related call is already gone
-            }
-            catch (Exception error) {
-                context.Message.ArgumentData = default; // ArgumentData is available while we're in a synchronous part
-                throw ProcessArgumentDeserializationError(error);
-            }
-
-            if (peer.CallLogger.IsLogged(this))
-                peer.CallLogger.LogInbound(this);
-
-            var result = MethodDef.InboundCallInvoker.Invoke(this);
-            context.Message.ArgumentData = default; // ArgumentData is available while we're in a synchronous part
-            return result;
+        RpcInboundContext.Current = Context;
+        try {
+            return NoWait
+                ? ProcessNoWait()
+                : ProcessWithResult(cancellationToken);
         }
-
-        var existingCall = context.Peer.InboundCalls.GetOrRegister(this);
-        if (existingCall != this) {
-            // This instance never got registered, so its token was never handed to anything
-            CallCancelSource.DisposeSilently();
-            var existingMessage = existingCall.Context.Message;
-            var message = context.Message;
-            if (existingMessage.MethodRef != message.MethodRef
-                || existingMessage.CallTypeId != message.CallTypeId)
-                throw Errors.InboundCallIdConflict(Id,
-                    (existingMessage.MethodRef.FullName, RpcCallTypes.GetDescription(existingMessage.CallTypeId)),
-                    (message.MethodRef.FullName, RpcCallTypes.GetDescription(message.CallTypeId)));
-
-            return existingCall.TryReprocess(0, cancellationToken)
-                ?? existingCall.WhenProcessed
-                ?? Task.CompletedTask;
-        }
-
-        // The abort triggered by PeerChangedToken sees registered calls only, so a call registered
-        // after the token's cancellation has to cancel itself. The barrier orders the registration
-        // above against this read, so either that abort sees the call, or the call sees the cancellation.
-        Interlocked.MemoryBarrier();
-        if (context.PeerChangedToken.IsCancellationRequested)
-            CallCancelSource.CancelSilently();
-
-        lock (Lock) {
-            try {
-                if (MethodDef.Tracer is { } tracer)
-                    Trace = tracer.StartInboundTrace(this);
-
-                Arguments ??= DeserializeArguments();
-                // Release the message buffer after deserialization
-                if (Arguments is null) {
-                    // No way to resolve argument list type -> the related call is already gone.
-                    // This one is registered already, and Unregister is what disposes CallCancelSource.
-                    UnregisterFromLock();
-                    return Task.CompletedTask;
-                }
-
-                if (peer.CallLogger.IsLogged(this))
-                    peer.CallLogger.LogInbound(this);
-
-                ResultTask = MethodDef.InboundCallInvoker.Invoke(this);
-            }
-            catch (Exception error) {
-                ResultTask = TaskExt.FromException(error, MethodDef.UnwrappedReturnType);
-            }
-            context.Message.ArgumentData = default; // ArgumentData is available while we're in a synchronous part
-            return WhenProcessed = ProcessStage1Plus(cancellationToken);
+        finally {
+            // Otherwise the peer's pending read captures it and holds this call and its Computed,
+            // even if the call is completed or cancelled
+            RpcInboundContext.Current = null;
         }
     }
 
@@ -415,22 +354,10 @@ public abstract class RpcInboundCall : RpcCall
 
     // Private methods
 
-    // RpcMethodDef.IsBackend is computed from the declared parameter types, so an argument
-    // of an abstract type can still deliver a backend command to a method that isn't backend-only.
-    private void RequireNoBackendCommands(ArgumentList arguments)
-    {
-        foreach (var index in MethodDef.AbstractParameterIndexes)
-            if (arguments.GetUntyped(index) is { } argument
-                && RpcMethodDef.IsCommandType(argument.GetType(), out var isBackendCommand)
-                && isBackendCommand)
-                throw Errors.BackendCommandRequiresBackendPeer();
-    }
-
     private Task ProcessSystemNoWait()
     {
         var context = Context;
         var peer = context.Peer;
-        var oldContext = RpcInboundContext.CurrentSystemCallContext;
         RpcInboundContext.CurrentSystemCallContext = context;
         try {
             try {
@@ -449,8 +376,97 @@ public abstract class RpcInboundCall : RpcCall
         }
         finally {
             context.Message.ArgumentData = default; // ArgumentData is available while we're in a synchronous part
-            RpcInboundContext.CurrentSystemCallContext = oldContext;
+            RpcInboundContext.CurrentSystemCallContext = null;
         }
+    }
+
+    private Task ProcessNoWait()
+    {
+        var context = Context;
+        var peer = context.Peer;
+        try {
+            Arguments ??= DeserializeArguments();
+            // Release the message buffer after deserialization
+            if (Arguments is null)
+                return Task.CompletedTask; // No way to resolve argument list type -> the related call is already gone
+        }
+        catch (Exception error) {
+            context.Message.ArgumentData = default; // ArgumentData is available while we're in a synchronous part
+            throw ProcessArgumentDeserializationError(error);
+        }
+
+        if (peer.CallLogger.IsLogged(this))
+            peer.CallLogger.LogInbound(this);
+
+        var result = MethodDef.InboundCallInvoker.Invoke(this);
+        context.Message.ArgumentData = default; // ArgumentData is available while we're in a synchronous part
+        return result;
+    }
+
+    private Task ProcessWithResult(CancellationToken cancellationToken)
+    {
+        var context = Context;
+        var peer = context.Peer;
+        var existingCall = context.Peer.InboundCalls.GetOrRegister(this);
+        if (existingCall != this) {
+            // This instance never got registered, so its token was never handed to anything
+            CallCancelSource.DisposeSilently();
+            var existingMessage = existingCall.Context.Message;
+            var message = context.Message;
+            if (existingMessage.MethodRef != message.MethodRef
+                || existingMessage.CallTypeId != message.CallTypeId)
+                throw Errors.InboundCallIdConflict(Id,
+                    (existingMessage.MethodRef.FullName, RpcCallTypes.GetDescription(existingMessage.CallTypeId)),
+                    (message.MethodRef.FullName, RpcCallTypes.GetDescription(message.CallTypeId)));
+
+            return existingCall.TryReprocess(0, cancellationToken)
+                ?? existingCall.WhenProcessed
+                ?? Task.CompletedTask;
+        }
+
+        // The abort triggered by PeerChangedToken sees registered calls only, so a call registered
+        // after the token's cancellation has to cancel itself. The barrier orders the registration
+        // above against this read, so either that abort sees the call, or the call sees the cancellation.
+        Interlocked.MemoryBarrier();
+        if (context.PeerChangedToken.IsCancellationRequested)
+            CallCancelSource.CancelSilently();
+
+        lock (Lock) {
+            try {
+                if (MethodDef.Tracer is { } tracer)
+                    Trace = tracer.StartInboundTrace(this);
+
+                Arguments ??= DeserializeArguments();
+                // Release the message buffer after deserialization
+                if (Arguments is null) {
+                    // No way to resolve argument list type -> the related call is already gone.
+                    // This one is registered already, and Unregister is what disposes CallCancelSource.
+                    UnregisterFromLock();
+                    return Task.CompletedTask;
+                }
+
+                if (peer.CallLogger.IsLogged(this))
+                    peer.CallLogger.LogInbound(this);
+
+                ResultTask = MethodDef.InboundCallInvoker.Invoke(this);
+            }
+            catch (Exception error) {
+                ResultTask = TaskExt.FromException(error, MethodDef.UnwrappedReturnType);
+            }
+            context.Message.ArgumentData = default; // ArgumentData is available while we're in a synchronous part
+            return WhenProcessed = ProcessStage1Plus(cancellationToken);
+        }
+    }
+
+    // RpcMethodDef.IsBackend is computed from the declared parameter types, so an argument
+    // of an abstract type can still deliver a backend command to a method that isn't backend-only.
+    private void RequireNoBackendCommands(ArgumentList arguments)
+    {
+        foreach (var index in MethodDef.AbstractParameterIndexes)
+            if (arguments.GetUntyped(index) is { } argument
+                && RpcMethodDef.IsCommandType(argument.GetType(), out var isBackendCommand)
+                && isBackendCommand)
+                throw Errors.BackendCommandRequiresBackendPeer();
     }
 }
 

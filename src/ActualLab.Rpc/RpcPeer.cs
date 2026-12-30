@@ -457,8 +457,7 @@ public abstract class RpcPeer : WorkerBase, IHasId<Guid>
                             _ = ProcessMessage(reader.Current, peerChangedToken, readerToken);
                     }
                     finally {
-                        // Reset AsyncLocals that might be set by ProcessMessage
-                        RpcInboundContext.Current = null;
+                        // ProcessMessage might set it
                         Activity.Current = null;
                     }
                 }
