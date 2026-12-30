@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import {
     RpcHub,
     RpcClientPeer,
+    RpcConnectionState,
     RpcStreamSender,
 } from '../src/index.js';
 import { RpcTestConnection } from './rpc-test-connection.js';
@@ -118,6 +119,31 @@ describe('RPC peer-change cleanup', () => {
         // Cleanup
         sender.disconnect();
         await delay(150);
+    });
+
+    it('should keep objects created by a Connected handler', async () => {
+        const { clientPeer } = conn;
+        const oldSender = new RpcStreamSender<number>(clientPeer);
+        clientPeer.sharedObjects.register(oldSender);
+        let newSender: RpcStreamSender<number> | undefined;
+        clientPeer.connectionStateChanged.add(state => {
+            if (state !== RpcConnectionState.Connected || newSender !== undefined)
+                return;
+
+            newSender = new RpcStreamSender<number>(clientPeer);
+            clientPeer.sharedObjects.register(newSender);
+        });
+
+        const otherServerHub = new RpcHub('other-server-hub');
+        await conn.switchHost(otherServerHub);
+        await delay(20);
+
+        expect(oldSender.abortSignal.aborted).toBe(true);
+        expect(newSender?.abortSignal.aborted).toBe(false);
+        expect(clientPeer.sharedObjects.getAll()).toEqual([newSender]);
+
+        newSender?.disconnect();
+        otherServerHub.close();
     });
 
     it('should dispose multiple shared senders on peer change', async () => {

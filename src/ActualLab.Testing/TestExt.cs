@@ -16,9 +16,9 @@ public static class TestExt
     public static Func<Task<T>> AsAsyncFunc<T>(this Task<T> task)
         => () => task;
     public static Func<Task> AsAsyncFunc(this ValueTask task)
-        => task.AsTask;
+        => task.AsTask().AsAsyncFunc();
     public static Func<Task<T>> AsAsyncFunc<T>(this ValueTask<T> task)
-        => task.AsTask;
+        => task.AsTask().AsAsyncFunc();
 
     public static Task When(Action condition,
         TimeSpan waitDuration)

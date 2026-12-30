@@ -157,11 +157,6 @@ public sealed class RpcHub : ProcessorBase, IHasServices, IHasId<Guid>
             peer = PeerOptions.PeerFactory.Invoke(this, route);
             Peers[route] = peer; // One entry per route generation; a drained generation's entry is removed via RemovePeer
             peer.Start(isolate: true); // We don't want to capture Activity.Current, etc. here
-            if (peer.Route is { IsStatic: false } peerRoute)
-                _ = peerRoute.WhenChanged.ContinueWith(_ => {
-                    peer.Dispose();
-                    peer.Log.LogWarning("'{Route}': Route is changed, peer {Peer} is disposed", peer.Route, peer);
-                }, TaskScheduler.Default);
             return peer;
         }
     }

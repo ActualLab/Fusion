@@ -10,6 +10,7 @@ public class RpcServerPeer(RpcHub hub, RpcRoute route, VersionSet? versions = nu
     : RpcPeer(hub, route, versions)
 {
     private AsyncState<RpcConnection?> _nextConnection = new(null); // Always accessed under Lock
+    private RpcConnection? _dequeuedConnection; // The last one GetConnection returned, always accessed under Lock
     private bool _isGone; // Set by OnRun under Lock, never reset
     private CpuTimestamp? _connectedAt; // Used only by OnRun
     private bool _hasEverConnected;
@@ -70,10 +71,13 @@ public class RpcServerPeer(RpcHub hub, RpcRoute route, VersionSet? versions = nu
                 var inFlight = connectionState.Value.Connection;
                 if (ReferenceEquals(inFlight, connection))
                     return; // OnRun picked up ours
-                if (inFlight is null && (queued is null || ReferenceEquals(queued, connection)))
+
+                // An empty queue means OnRun picked up either ours or the one that replaced it
+                var ownConnection = inFlight is null ? queued ?? _dequeuedConnection : queued;
+                if (inFlight is null && ReferenceEquals(ownConnection, connection))
                     return; // Nothing to disconnect
 
-                if (!ReferenceEquals(queued, connection)) {
+                if (!ReferenceEquals(ownConnection, connection)) {
                     // Ours was superseded by a newer accept. Returning success here would be wrong:
                     // local/test clients treat SetNextConnection success as "the server side is
                     // accepted" and start handshaking on a connection the server will never consume.
@@ -136,8 +140,11 @@ public class RpcServerPeer(RpcHub hub, RpcRoute route, VersionSet? versions = nu
         CancellationToken cancellationToken)
     {
         RegisterDisconnect();
-        if (TryDequeueConnection() is { } queuedConnection)
-            return queuedConnection;
+        lock (Lock) {
+            _dequeuedConnection = TryDequeueConnection();
+            if (_dequeuedConnection is not null)
+                return _dequeuedConnection;
+        }
 
         // Both the timeout and the eviction from the pool cancel waitCts
         var closeTimeout = Hub.PeerOptions.ServerPeerShutdownTimeoutProvider.Invoke(this);
@@ -150,6 +157,7 @@ public class RpcServerPeer(RpcHub hub, RpcRoute route, VersionSet? versions = nu
                 var connection = nextConnection.Value;
                 if (connection is not null) {
                     _nextConnection = nextConnection.SetNext(null); // This allows SetConnection to work properly
+                    _dequeuedConnection = connection;
                     return connection;
                 }
 
@@ -161,6 +169,14 @@ public class RpcServerPeer(RpcHub hub, RpcRoute route, VersionSet? versions = nu
             }
             await nextConnection.WhenNext(waitCts.Token).SilentAwait(false);
         }
+    }
+
+    // SetNextConnection sees no in-flight connection until it's exposed via ConnectionState, so a connection
+    // queued between GetConnection and that moment would wait for the handshake of the one it replaces
+    protected override bool IsConnectionSuperseded(RpcConnection connection)
+    {
+        lock (Lock)
+            return _nextConnection.Value is not null;
     }
 
     protected override void OnHandshake(RpcHandshake handshake, RpcHandshake ownHandshake)

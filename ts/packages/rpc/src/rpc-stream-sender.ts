@@ -1,5 +1,6 @@
 import { PromiseSource, RingBuffer, awakeClock } from '@actuallab/core';
 import { getLogs } from './logging.js';
+import { isValidAckSetting } from './rpc-limits.js';
 import { toExceptionInfo } from './rpc-error.js';
 import type { RpcObjectId, IRpcObject } from './rpc-object.js';
 import { RpcObjectKind } from './rpc-object.js';
@@ -8,19 +9,21 @@ import { RpcStream } from './rpc-stream.js';
 
 const { warnLog, errorLog } = getLogs('RpcSharedStream');
 
-/** Settle-only view of a promise: observes it without consuming its outcome. */
-function _ignore(): void { /* intentionally empty */ }
-
 /** Default ack period for server-side streams. */
-const DEFAULT_ACK_PERIOD = 256;
+const DEFAULT_ACK_PERIOD = 30;
 /** Default ack advance window for server-side streams. */
-const DEFAULT_ACK_ADVANCE = 128;
+const DEFAULT_ACK_ADVANCE = 61;
 /** Sliding window over which minRttMs is the minimum of ack round-trip samples. */
 const RTT_WINDOW_MS = 20_000;
 /** Hard cap on unmatched send timestamps. They are normally drained by the next
  *  ACK, but nothing drains them while the peer is disconnected — and RTT
  *  sampling is diagnostics, so dropping the oldest half is free. */
 const MAX_PENDING_SEND_TIMES = 4096;
+/** An async generator that has its next item needs a few microtasks to deliver it. */
+const READY_MOVE_MICROTASKS = 4;
+/** How many items the search for a restart point may reject before it lets the event loop
+ *  run: acks can't arrive otherwise, if the source always has its next item. */
+const SEEK_YIELD_PERIOD = 64;
 
 /**
  * Server-side RPC stream producer — sends items to a remote consumer via
@@ -154,7 +157,8 @@ export class RpcStreamSender<T> implements IRpcObject {
     /** Highest ACK index accepted so far — the monotonicity baseline a
      *  non-reset ACK may not regress below. */
     private _maxAckIndex = 0;
-    private _whenAckReady: PromiseSource<void> | null = null;
+    /** Resolved on a new ACK, on `disconnect()`, and when the pending `iterator.next()` settles. */
+    private _whenSignaled: PromiseSource<void> | null = null;
 
     constructor(
         peer: RpcPeer,
@@ -166,8 +170,23 @@ export class RpcStreamSender<T> implements IRpcObject {
         sourceUsesAbortSignal = false,
         bufferSize?: number,
     ) {
+        const { maxAckAdvance, maxAckPeriod } = peer.hub.limits;
+        if (!isValidAckSetting(ackAdvance) || !isValidAckSetting(ackPeriod))
+            throw new Error(
+                `Stream's ackPeriod and ackAdvance must be positive integers, but got ${ackPeriod} and ${ackAdvance}.`);
+        if (ackAdvance > maxAckAdvance)
+            throw new Error(
+                `Stream's ackAdvance is too large: ${ackAdvance} > ${maxAckAdvance} (RpcLimits.maxAckAdvance).`);
+        if (ackPeriod > maxAckPeriod)
+            throw new Error(
+                `Stream's ackPeriod is too large: ${ackPeriod} > ${maxAckPeriod} (RpcLimits.maxAckPeriod).`);
+        if (ackPeriod > ackAdvance)
+            throw new Error(`Stream's ackPeriod must not exceed ackAdvance, but ${ackPeriod} > ${ackAdvance}.`);
+
         const localId = peer.sharedObjects.nextId();
-        this.id = { hostId: peer.hub.hubId, localId };
+        // It must be the id our handshake sends as RemotePeerId: a .NET peer that reconnects
+        // drops the streams with any other one (RpcRemoteObjectTracker.Maintain)
+        this.id = { hostId: peer.id, localId };
         this.allowReconnect = allowReconnect;
         this.isRealTime = isRealTime;
         this.canSkipTo = canSkipTo;
@@ -247,10 +266,7 @@ export class RpcStreamSender<T> implements IRpcObject {
         this._sampleRtt(nextIndex, mustReset);
         this._ackIndex = nextIndex;
         this._ackMustReset ||= mustReset;
-        if (this._whenAckReady) {
-            this._whenAckReady.resolve();
-            this._whenAckReady = null;
-        }
+        this._signal();
     }
 
     // Tells the consumer this shared stream is gone, then disposes it —
@@ -337,20 +353,18 @@ export class RpcStreamSender<T> implements IRpcObject {
         await this._started;
         if (this._isDisposed) return;
 
-        const iterator = source[Symbol.asyncIterator]();
-        this._iterator = iterator;
-        // Tracks whether the generator has reached a terminal state (done=true
-        // or thrown). When true, its finally block has already run and the
-        // iterator reference can be cleared. When false, disconnect()'s
-        // scheduled iterator.return() is what drives it to its finally.
-        const state: _PumpState = { iteratorDone: false };
         try {
-            await this._run(iterator, state);
+            let iterator: AsyncIterator<T> | null = null;
+            let error: unknown;
+            try {
+                iterator = source[Symbol.asyncIterator]();
+            } catch (e) {
+                error = e;
+            }
+            this._iterator = iterator;
+            await this._run(iterator, error);
         } finally {
             this._isCompleted = true;
-            if (state.iteratorDone && this._iterator === iterator) {
-                this._iterator = null;
-            }
         }
     }
 
@@ -360,121 +374,105 @@ export class RpcStreamSender<T> implements IRpcObject {
      * suffix to the latest buffered `canSkipTo` item after the consumer ACKs.
      * With `bufferSize > ackAdvance` the local ring buffer holds more than the
      * in-flight window — real-time mode uses the extra space to pre-buffer.
+     *
+     * `iterator` is null when the source failed to create it, `iteratorError` is its error then.
      */
     /* eslint-disable @typescript-eslint/no-unnecessary-condition -- _isDisposed changes across awaits */
-    private async _run(
-        iterator: AsyncIterator<T>,
-        state: _PumpState,
-    ): Promise<void> {
+    private async _run(iterator: AsyncIterator<T> | null, iteratorError: unknown): Promise<void> {
         const buffer = new RingBuffer<_StreamItem<T>>(this.bufferSize + 1);
         const isRealTime = this.isRealTime;
         let bufferStart = 0;
         let isFullyBuffered = false;
-        let whenMovedNext: Promise<IteratorResult<T>> | null = null;
-        const pending = Symbol('pending');
+        let isSeeking = false;
+        // There is at most one pending `iterator.next()`, and only `bufferMove` / the search below take
+        // its item. So an ACK that interrupts the wait for it can neither lose nor duplicate the item.
+        let move: _Move<T> | null = null;
 
-        const readNext = async (): Promise<IteratorResult<T>> => {
-            const next = whenMovedNext ?? iterator.next();
-            whenMovedNext = null;
-            return await next;
+        // Returns false if there is an ACK to process or the sender is disconnected
+        const waitMove = async (): Promise<boolean> => {
+            move ??= this._startMove(iterator!);
+            while (!this._hasPendingAck && !this._isDisposed) {
+                if (move.item !== null)
+                    return true;
+
+                await this._waitSignal();
+            }
+            return false;
         };
 
-        const tryReadReady = async (): Promise<IteratorResult<T> | typeof pending> => {
-            whenMovedNext ??= iterator.next();
-            return await Promise.race([
-                whenMovedNext,
-                Promise.resolve(pending),
-            ]);
+        const isMoveReady = async (): Promise<boolean> => {
+            move ??= this._startMove(iterator!);
+            for (let i = 0; i < READY_MOVE_MICROTASKS && move.item === null; i++)
+                await Promise.resolve();
+            return move.item !== null && !this._hasPendingAck && !this._isDisposed;
         };
 
-        const fireBuffered = (): void => {
+        const bufferMove = (): void => {
+            const item = move!.item!;
+            move = null;
+            bufferItem(item);
+        };
+
+        const bufferItem = (item: _StreamItem<T>): void => {
+            buffer.pushTail(item);
+            if (item.kind !== 'value')
+                isFullyBuffered = true;
+            else if (isRealTime)
+                move ??= this._startMove(iterator!); // Prefetch
             try {
                 this.onBuffered?.(buffer.count);
             } catch { /* listener errors don't break the pump */ }
         };
 
-        const bufferNext = async (onlyIfReady: boolean, prefetchNext: boolean): Promise<boolean> => {
-            let r: IteratorResult<T> | typeof pending;
-            try {
-                r = onlyIfReady ? await tryReadReady() : await readNext();
-                if (r === pending)
-                    return false;
-                whenMovedNext = null;
-                if (this._isDisposed) return false;
-                if (r.done) {
-                    buffer.pushTail(_endItem);
-                    isFullyBuffered = true;
-                    state.iteratorDone = true;
-                } else {
-                    buffer.pushTail({ kind: 'value', value: r.value });
-                    if (prefetchNext)
-                        whenMovedNext = iterator.next();
-                }
-                fireBuffered();
-                return true;
-            } catch (e) {
-                whenMovedNext = null;
-                state.iteratorDone = true;
-                isFullyBuffered = true;
-                buffer.pushTail({
-                    kind: 'error',
-                    error: e instanceof Error ? e : new Error(String(e)),
-                });
-                fireBuffered();
-                return true;
-            }
-        };
+        if (iterator === null) {
+            buffer.pushTail(_errorItem(iteratorError));
+            isFullyBuffered = true;
+        }
 
         nextAck:
         while (true) {
             // 1. Await for an acknowledgement & process accumulated ACKs.
-            let ack = this._tryProcessAcks();
-            if (!ack) {
-                await this._waitAckReady();
-                if (this._isDisposed) return;
-                ack = this._tryProcessAcks();
-                if (!ack) {
-                    warnLog?.log("Something is off: couldn't read an acknowledgement");
-                    return;
-                }
-            }
+            while (!this._hasPendingAck && !this._isDisposed)
+                await this._waitSignal();
+            if (this._isDisposed)
+                return;
+
+            const ack = this._processAcks();
             this._lastAckedIndex = ack.nextIndex;
 
             // 1.1. Reconnect: real-time streams can clear stale buffered data
             // and restart from the next source item accepted by canSkipTo.
-            if (isRealTime && ack.mustReset && !isFullyBuffered) {
+            // An ACK may interrupt this search, but it has to go on after that.
+            isSeeking ||= isRealTime && ack.mustReset;
+            if (isSeeking && !isFullyBuffered) {
                 buffer.clear();
                 bufferStart = this._nextIndex;
-                while (true) {
-                    if (this._isDisposed) return;
-                    let item: _StreamItem<T>;
-                    let accepted = false;
-                    try {
-                        const r = await readNext();
-                        if (this._isDisposed) return;
-                        if (r.done) {
-                            item = _endItem;
-                            isFullyBuffered = true;
-                            state.iteratorDone = true;
-                        } else if (this.canSkipTo(r.value)) {
-                            item = { kind: 'value', value: r.value };
-                            accepted = true;
-                        } else {
-                            continue; // discard; keep draining
-                        }
-                    } catch (e) {
-                        state.iteratorDone = true;
-                        isFullyBuffered = true;
-                        item = {
-                            kind: 'error',
-                            error: e instanceof Error ? e : new Error(String(e)),
-                        };
+                for (let rejectedCount = 0; ; ) {
+                    if (!await waitMove()) {
+                        if (this._isDisposed)
+                            return;
+
+                        continue nextAck;
                     }
-                    buffer.pushTail(item);
-                    fireBuffered();
-                    if (accepted || isFullyBuffered) break;
+
+                    let item = move!.item!;
+                    move = null;
+                    if (item.kind === 'value') {
+                        try {
+                            if (!this.canSkipTo(item.value)) {
+                                if (++rejectedCount % SEEK_YIELD_PERIOD === 0)
+                                    await new Promise<void>(resolve => setTimeout(resolve, 0));
+                                continue;
+                            }
+                        } catch (e) {
+                            item = _errorItem(e);
+                        }
+                    }
+                    bufferItem(item);
+                    break;
                 }
             }
+            isSeeking = false;
 
             // 2. Remove what's useless from the buffer.
             const shift = _clamp(ack.nextIndex - bufferStart, 0, buffer.count);
@@ -485,8 +483,7 @@ export class RpcStreamSender<T> implements IRpcObject {
 
             // 3. Recalculate the next range to send.
             if (this._nextIndex < bufferStart) {
-                if (!this._isDisposed)
-                    this.sendEnd(new Error('Stream position unavailable.'));
+                this.sendEnd(new Error('Stream position unavailable.'));
                 return;
             }
             let bufferIndex = this._nextIndex - bufferStart;
@@ -494,46 +491,38 @@ export class RpcStreamSender<T> implements IRpcObject {
             // 3. Send as much as the current ACK window allows.
             const maxIndex = ack.nextIndex + this.ackAdvance;
             while (this._nextIndex < maxIndex) {
-                if (this._isDisposed) return;
-
                 if (isRealTime) {
                     // Real-time: pre-buffer aggressively up to the ring's
                     // capacity (which may exceed ackAdvance when bufferSize
                     // is set), so a freshly arrived ACK is served from RAM.
-                    while (buffer.hasRemainingCapacity && !isFullyBuffered && !this._hasPendingAck) {
-                        if (!await bufferNext(true, true))
-                            break;
-                    }
+                    while (buffer.hasRemainingCapacity && !isFullyBuffered && await isMoveReady())
+                        bufferMove();
                     if (bufferIndex >= buffer.count
                         && !isFullyBuffered
                         && buffer.hasRemainingCapacity
-                        && !this._hasPendingAck) {
-                        // Wake on either the source or an ACK — a mustReset ACK
-                        // must not wait out a stalled source (a paused camera, a
-                        // frozen screen share). Mirrors the WhenAny in
-                        // RpcSharedStream.cs:274-279; the non-real-time branch
-                        // below deliberately just blocks and applies backpressure.
-                        whenMovedNext ??= iterator.next();
-                        const whenAckReady = (this._whenAckReady ??= new PromiseSource<void>());
-                        // Race a settle-only view, never the source promise itself:
-                        // a rejection must stay in `whenMovedNext` for `readNext`
-                        // to hit inside `bufferNext`'s try/catch, which is what
-                        // turns it into an error item and then $sys.End(error).
-                        // Awaiting it here instead would reject the whole pump.
-                        await Promise.race([whenMovedNext.then(_ignore, _ignore), whenAckReady]);
-                        if (!this._hasPendingAck)
-                            await bufferNext(false, true);
-                    }
+                        && await waitMove())
+                        bufferMove();
+                    if (this._isDisposed)
+                        return;
+
                     if (ack.nextIndex > 0) {
-                        const result = _compactBufferedUnsentSuffix(
-                            buffer, bufferIndex, this.canSkipTo);
-                        bufferIndex = result.newIndex;
-                        if (result.skipped > 0)
-                            this._skipCount += result.skipped;
+                        try {
+                            const result = _compactBufferedUnsentSuffix(
+                                buffer, bufferIndex, this.canSkipTo);
+                            bufferIndex = result.newIndex;
+                            if (result.skipped > 0)
+                                this._skipCount += result.skipped;
+                        } catch (e) {
+                            // The error replaces every unsent item, and the sent ones must stay available for resending
+                            while (buffer.count > bufferIndex)
+                                buffer.pullTail();
+                            bufferItem(_errorItem(e));
+                        }
                     }
 
                     // Bail out so step 1 can process a mustReset ACK immediately.
-                    if (this._hasPendingAck) break;
+                    if (this._hasPendingAck)
+                        break;
                 }
 
                 // Drain buffered items until the window is full.
@@ -545,7 +534,7 @@ export class RpcStreamSender<T> implements IRpcObject {
                         } catch (e) {
                             // The consumer would ask for the unsent item again and again,
                             // so the stream ends with the error instead (.NET: RpcSendHandlers.EndStream)
-                            const error = e instanceof Error ? e : new Error(String(e));
+                            const error = _toError(e);
                             errorLog?.log(`Failed to send an item of stream #${this.id.localId}:`, error);
                             this.sendEnd(error);
                             continue nextAck;
@@ -554,18 +543,22 @@ export class RpcStreamSender<T> implements IRpcObject {
                         // End (clean or error). Unlike a `return`, this keeps the
                         // pump serving acks so a reset ack replays the End from
                         // the buffer. The pump exits on AckEnd (-> disconnect) or
-                        // teardown. Mirrors RpcSharedStream.cs:258-261.
+                        // teardown. Mirrors RpcSharedStream.OnRun, section 3.2.
                         this.sendEnd(item.kind === 'error' ? item.error : undefined);
                         continue nextAck;
                     }
                 }
-                if (this._nextIndex >= maxIndex)
+                if (this._nextIndex >= maxIndex || isFullyBuffered || !buffer.hasRemainingCapacity)
                     break;
-                if (isFullyBuffered) break;
-                if (!buffer.hasRemainingCapacity) break;
 
-                if (!isRealTime)
-                    await bufferNext(false, false);
+                if (!isRealTime) {
+                    // An ACK may arrive while the source is pending, and it must be processed right away:
+                    // the consumer may need a replay
+                    if (!await waitMove())
+                        continue nextAck;
+
+                    bufferMove();
+                }
             }
         }
     }
@@ -575,15 +568,39 @@ export class RpcStreamSender<T> implements IRpcObject {
         return this._ackIndex >= 0;
     }
 
-    /** Consume the coalesced ACK state (or null if nothing is pending).
+    private _startMove(iterator: AsyncIterator<T>): _Move<T> {
+        const move: _Move<T> = { item: null };
+        const complete = (item: _StreamItem<T>): void => {
+            move.item = item;
+            // The iterator is completed, so `disconnect()` has nothing to close
+            if (item.kind !== 'value' && this._iterator === iterator)
+                this._iterator = null;
+            this._signal();
+        };
+        try {
+            iterator.next().then(
+                r => {
+                    let item: _StreamItem<T>;
+                    try {
+                        item = r.done === true ? _endItem : { kind: 'value', value: r.value };
+                    } catch (e) {
+                        item = _errorItem(e); // A getter of the result failed
+                    }
+                    complete(item);
+                },
+                (e: unknown) => complete(_errorItem(e)));
+        } catch (e) {
+            complete(_errorItem(e));
+        }
+        return move;
+    }
+
+    /** Consume the coalesced ACK state; there must be a pending ACK.
      *  A reconnect's reset ACK may be coalesced with the regular consumption
      *  ACKs the client sends right after it, so `mustReset` accumulates across
      *  the whole batch — the newest ACK alone can't represent it. */
-    private _tryProcessAcks(): { nextIndex: number; mustReset: boolean } | null {
+    private _processAcks(): { nextIndex: number; mustReset: boolean } {
         const nextIndex = this._ackIndex;
-        if (nextIndex < 0)
-            return null;
-
         const mustReset = this._ackMustReset;
         this._ackIndex = -1;
         this._ackMustReset = false;
@@ -596,15 +613,13 @@ export class RpcStreamSender<T> implements IRpcObject {
         return { nextIndex, mustReset };
     }
 
-    /** Wait until an ACK is pending (or the sender is torn down). */
-    private async _waitAckReady(): Promise<void> {
-        if (this._hasPendingAck || this._isDisposed)
-            return;
+    private _signal(): void {
+        this._whenSignaled?.resolve();
+        this._whenSignaled = null;
+    }
 
-        const whenAckReady = (this._whenAckReady ??= new PromiseSource<void>());
-        await whenAckReady;
-        if (this._whenAckReady === whenAckReady)
-            this._whenAckReady = null;
+    private async _waitSignal(): Promise<void> {
+        await (this._whenSignaled ??= new PromiseSource<void>());
     }
 
     // One RTT sample per ack: time from sending the newest acked item to the
@@ -644,10 +659,7 @@ export class RpcStreamSender<T> implements IRpcObject {
         if (!this._started.isCompleted) {
             this._started.resolve();
         }
-        if (this._whenAckReady) {
-            this._whenAckReady.resolve();
-            this._whenAckReady = null;
-        }
+        this._signal();
         this.peer.sharedObjects.unregister(this);
 
         // Iterator force-close policy:
@@ -688,9 +700,24 @@ type _StreamItem<T> =
 /** Singleton "source exhausted" marker (matches .NET's `NoMoreItemsTag`). */
 const _endItem: _StreamItem<never> = { kind: 'end' };
 
-/** Shared mutable state between writeFrom and its per-mode pump. */
-interface _PumpState {
-    iteratorDone: boolean;
+/** An `iterator.next()` call: `item` is null until it settles. */
+interface _Move<T> {
+    item: _StreamItem<T> | null;
+}
+
+function _errorItem(error: unknown): _StreamItem<never> {
+    return { kind: 'error', error: _toError(error) };
+}
+
+function _toError(error: unknown): Error {
+    if (error instanceof Error)
+        return error;
+
+    try {
+        return new Error(String(error));
+    } catch {
+        return new Error('Unknown error.'); // E.g. String(Object.create(null)) throws
+    }
 }
 
 function _clamp(value: number, min: number, max: number): number {

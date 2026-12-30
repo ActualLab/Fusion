@@ -48,6 +48,31 @@ public class RpcMessageSerializerSizeTest(ITestOutputHelper @out) : TestBase(@ou
     }
 
     [Fact]
+    public void OverLimitHeaderShouldFailOnWrite()
+    {
+        // arrange
+        var maxValue = new string('\u00E9', RpcByteMessageSerializer.MaxHeaderSize / 2); // 2 bytes per char
+        foreach (var format in RpcTestFormats.Catalog) {
+            var (peer, services) = NewPeer(format);
+            using var _ = services;
+            var methodDef = OkMethodDef(services);
+
+            // act
+            var (_, maxValueError) = WriteAndRead(peer, methodDef, [new RpcHeader("h", maxValue)]);
+            var write = () => {
+                using var buffer = new ArrayPoolBuffer<byte>(ArrayPools.SharedBytePool, 4096, mustClear: false);
+                RpcHeader[] headers = [new("h", maxValue + "v")];
+                peer.MessageSerializer.WriteFunc.Invoke(buffer, new RpcOutboundMessage(
+                    new RpcOutboundContext(peer), methodDef, 1, false, headers, "args"u8.ToArray()));
+            };
+
+            // assert
+            maxValueError.Should().BeNull($"{format.Key} must accept a header value of the max. size");
+            write.Should().Throw<FormatException>($"{format.Key} must not send what the other side rejects");
+        }
+    }
+
+    [Fact]
     public void MethodRefAtLimitRoundTripsInEveryFormat()
     {
         // arrange

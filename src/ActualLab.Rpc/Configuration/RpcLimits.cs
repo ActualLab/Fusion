@@ -16,6 +16,9 @@ public record RpcLimits
     public TimeSpan HandshakeTimeout { get; init; } = TimeSpan.FromSeconds(10);
     // If the connection was alive for less than this, graceful close still bumps ConnectionAttemptIndex
     public TimeSpan PrematureDisconnectTimeout { get; init; } = TimeSpan.FromSeconds(15);
+    // When $sys.Reconnect takes longer, every in-flight call is handled as one the remote peer doesn't know.
+    // Exceeds KeepAliveTimeout, so a server stall the connection survives doesn't trigger it.
+    public TimeSpan ReconnectCallTimeout { get; init; } = TimeSpan.FromSeconds(30);
     // The period peer sends "keep-alive" message, which also tells which of remote objects are still alive
     public TimeSpan KeepAlivePeriod { get; init; } = TimeSpan.FromSeconds(10);
     // When "keep-alive" isn't received during this period, the connection gets dropped -> reconnect starts.
@@ -45,6 +48,12 @@ public record RpcLimits
     // ObjectReleaseTimeout of silence, so a peer abandoning streams stays near the cap
     // (and thus gets reset) roughly once per that timeout.
     public int ObjectCountLimit { get; init; } = 65536;
+    // The largest RpcStream.AckAdvance a peer can send or accept. The sender chooses AckAdvance,
+    // so this is what limits the number of items it can make the receiver buffer.
+    public int MaxAckAdvance { get; init; } = 2048;
+    // The largest RpcStream.AckPeriod a peer can send; it can't exceed AckAdvance as well.
+    // The receiver of a stream that breaks these limits acks more often instead of rejecting it.
+    public int MaxAckPeriod { get; init; } = 1024;
     // Call timeout check period
     public RandomTimeSpan CallTimeoutCheckPeriod { get; init; } = TimeSpan.FromSeconds(5).ToRandom(0.2);
     // How often a disconnected peer wakes up when nothing else did. Registering a call and
@@ -67,5 +76,6 @@ public record RpcLimits
         HandshakeTimeout = TimeSpan.FromSeconds(60);
         KeepAlivePeriod = TimeSpan.FromSeconds(300);
         KeepAliveTimeout = TimeSpan.FromSeconds(1000);
+        ReconnectCallTimeout = TimeSpan.FromSeconds(1200);
     }
 }

@@ -50,9 +50,22 @@ public sealed class RpcMethodAttribute : Attribute
 
     /// <summary>
     /// Controls outbound call behavior for connection waiting, reconnection, and resending.
-    /// Default is <see cref="RpcRemoteExecutionMode.Default"/> (all flags set).
+    /// When it isn't set, the method uses the service's mode, which is
+    /// <see cref="RpcRemoteExecutionMode.Default"/> (all flags set) by default.
     /// NoWait methods always use <c>0</c> regardless of this setting.
     /// Compute methods must use <see cref="RpcRemoteExecutionMode.Default"/>.
     /// </summary>
-    public RpcRemoteExecutionMode RemoteExecutionMode { get; set; } = RpcRemoteExecutionMode.Default;
+    public RpcRemoteExecutionMode RemoteExecutionMode {
+        get;
+        set {
+            field = value;
+            HasRemoteExecutionMode = true;
+        }
+    } = RpcRemoteExecutionMode.Default;
+
+    /// <summary>
+    /// Indicates whether <see cref="RemoteExecutionMode"/> is set explicitly.
+    /// When it isn't, the method uses the service's mode.
+    /// </summary>
+    public bool HasRemoteExecutionMode { get; private set; }
 }

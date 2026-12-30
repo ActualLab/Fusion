@@ -41,6 +41,23 @@ public class RpcRemoteExecutionModeTest(ITestOutputHelper @out) : RpcLocalTestBa
     }
 
     [Fact]
+    public async Task AttributeWithoutModeShouldNotResetServiceMode()
+    {
+        // arrange
+        await using var services = CreateServices(s => {
+            s.AddRpc().AddServerAndClient<ITestDelayActionService, TestDelayActionService>();
+            s.AddRpc().Configure<ITestDelayActionService>()
+                .HasRemoteExecutionMode(RpcRemoteExecutionMode.AwaitForConnection);
+        });
+        var serviceDef = services.RpcHub().ServiceRegistry[typeof(ITestDelayActionService)];
+
+        // act + assert
+        serviceDef["AbortOnDelay:2"].Attribute.Should().NotBeNull();
+        serviceDef["AbortOnDelay:2"].RemoteExecutionMode.Should().Be(RpcRemoteExecutionMode.AwaitForConnection);
+        serviceDef["DefaultDelay:2"].RemoteExecutionMode.Should().Be(RpcRemoteExecutionMode.AwaitForConnection);
+    }
+
+    [Fact]
     public async Task NoneMode_WorksWhenConnected()
     {
         // arrange
@@ -159,9 +176,13 @@ public class RpcRemoteExecutionModeTest(ITestOutputHelper @out) : RpcLocalTestBa
         await client.DefaultDelay(TimeSpan.FromMilliseconds(1)); // Warm up
 
         // act
-        // Start a slow call, then disconnect and reconnect (same peer)
-        var task = client.ReconnectDelay(TimeSpan.FromMilliseconds(200));
-        await Delay(0.02);
+        // Start a slow call, then disconnect and reconnect (same peer).
+        // It can't be resent, so the server must get it before the disconnect and complete it after the reconnect
+        var duration = TimeSpan.FromSeconds(1);
+        var task = client.ReconnectDelay(duration);
+        await TestExt.When(
+            () => connection.ServerPeer.InboundCalls.Count.Should().Be(1),
+            TimeSpan.FromSeconds(5));
         await connection.Disconnect();
         await Delay(0.02);
         await connection.Connect();
@@ -169,7 +190,7 @@ public class RpcRemoteExecutionModeTest(ITestOutputHelper @out) : RpcLocalTestBa
         // assert
         // Should succeed — AllowReconnect is set
         var result = await task;
-        result.Should().Be(TimeSpan.FromMilliseconds(200));
+        result.Should().Be(duration);
         await AssertNoCalls(clientPeer, Out);
     }
 

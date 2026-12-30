@@ -27,6 +27,21 @@ public class RpcWireFormatConfigurationTest(ITestOutputHelper @out) : TestBase(@
     }
 
     [Fact]
+    public void CompressedVariantsShouldInheritBackendOnlyRestriction()
+    {
+        // arrange
+        var f = new RpcWireFormatConfiguration {
+            BackendOnlyFormatKeys = ImmutableHashSet.Create("msgpack6"),
+        };
+
+        // act
+        f.AddCompressedVariants("lz4", LZ4ByteCodec.Default);
+
+        // assert
+        f.BackendOnlyFormatKeys.Should().BeEquivalentTo("msgpack6", "msgpack6-lz4");
+    }
+
+    [Fact]
     public void RepeatedAddCompressedVariantsShouldFailTest()
     {
         // arrange

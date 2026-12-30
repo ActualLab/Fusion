@@ -63,6 +63,31 @@ public class RpcRouteLocalExecutionTest(ITestOutputHelper @out) : RpcLocalTestBa
             () => route.PrepareLocalExecution(methodDef, addDependency: false, CancellationToken.None));
     }
 
+    [Theory]
+    [InlineData("Run:2", false)] // Constrained
+    [InlineData("Run:2", true)]
+    [InlineData("RunEntry:2", false)] // ConstrainedEntry
+    [InlineData("RunEntry:2", true)]
+    public async Task RouteChangedByTheEndOfAwaiterShouldReroute(string methodName, bool isAsync)
+    {
+        // arrange
+        await using var services = CreateServices();
+        var methodDef = services.RpcHub().ServiceRegistry[typeof(ITestLocalExecService)][methodName];
+        var route = _rpcRef.Route;
+        _rpcRef.LocalExecutionAwaiter = async () => {
+            if (isAsync)
+                await Task.Yield();
+            route.MarkChanged();
+        };
+
+        // act
+        var prepare = async () => await route.PrepareLocalExecution(
+            methodDef, addDependency: false, CancellationToken.None);
+
+        // assert
+        await prepare.Should().ThrowAsync<RpcRerouteException>();
+    }
+
     [Fact]
     public async Task ConstrainedCallIsAbortedOnRouteChangeTest()
     {
@@ -89,6 +114,9 @@ public class RpcRouteLocalExecutionTest(ITestOutputHelper @out) : RpcLocalTestBa
 
     private sealed class TestLocalExecRef : RpcRef
     {
+        // Always ready by default => PrepareLocalExecution takes its synchronous fast path
+        public Func<ValueTask> LocalExecutionAwaiter { get; set; } = static () => default;
+
         public TestLocalExecRef()
         {
             HostInfo = "test-local-exec-ref";
@@ -99,8 +127,7 @@ public class RpcRouteLocalExecutionTest(ITestOutputHelper @out) : RpcLocalTestBa
         protected override RpcRoute CreateRoute()
             => new(this) {
                 ConnectionKind = RpcPeerConnectionKind.Local,
-                // Always ready => PrepareLocalExecution takes its synchronous fast path
-                LocalExecutionAwaiter = static (_, _) => default,
+                LocalExecutionAwaiter = (_, _) => LocalExecutionAwaiter.Invoke(),
             };
     }
 }

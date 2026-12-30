@@ -34,15 +34,22 @@ export class RpcRemoteObjectTracker {
             this._objects.delete(localId);
     }
 
-    disconnectAll(): void {
-        for (const obj of this._objects.values()) {
-            obj.disconnect();
-        }
-        this._objects.clear();
+    getAll(): IRpcObject[] {
+        return [...this._objects.values()];
     }
 
-    reconnectAll(): void {
-        for (const obj of this._objects.values()) {
+    disconnectAll(objects = this.getAll()): void {
+        for (const obj of objects) {
+            obj.disconnect();
+            this.unregister(obj);
+        }
+    }
+
+    reconnectAll(objects = this.getAll()): void {
+        for (const obj of objects) {
+            if (this._objects.get(obj.id.localId) !== obj)
+                continue; // Removed or replaced meanwhile
+
             try {
                 if (obj.allowReconnect) obj.reconnect();
                 else obj.disconnect();

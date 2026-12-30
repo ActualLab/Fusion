@@ -19,8 +19,15 @@ public static class RpcActivityInjector
     {
         var (traceParent, traceState) = activityContext.Format();
         var traceParentHeader = new RpcHeader(WellKnownRpcHeaders.W3CTraceParent, traceParent);
-        var traceStateHeader = new RpcHeader(WellKnownRpcHeaders.W3CTraceState, traceState);
-        return headers.WithReplaced(traceParentHeader, traceStateHeader);
+        if (traceState.Length is > 0 and <= MaxTraceStateLength) {
+            var traceStateHeader = new RpcHeader(WellKnownRpcHeaders.W3CTraceState, traceState);
+            return headers.WithReplaced(traceParentHeader, traceStateHeader);
+        }
+
+        // The existing tracestate, if any, belongs to another traceparent
+        if (headers.IndexOf(WellKnownRpcHeaders.W3CTraceState) >= 0)
+            headers = headers!.Where(h => h.Key != WellKnownRpcHeaders.W3CTraceState).ToArray();
+        return headers.WithReplaced(traceParentHeader);
     }
 
     public static bool TryExtract(RpcHeader[]? headers, out ActivityContext activityContext)

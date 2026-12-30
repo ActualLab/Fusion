@@ -245,7 +245,7 @@ public abstract class RemoteComputeMethodFunction(
         // read the same here. The call is NOT abandoned then: it stays registered, still carrying the
         // entry's hash, and ApplyRpcResult applies its eventual response to the value served here.
         if (existingCacheEntry is not null && !sendTask.IsCompleted) {
-            var sendTaskAsTask = sendTask.AsTask();
+            var sendTaskAsTask = sendTask.AsTaskSafely();
             var winner = await Task.WhenAny(sendTaskAsTask, cacheInfoCapture!.WhenCacheFallback).ConfigureAwait(false);
             if (winner != sendTaskAsTask) {
                 // The operation tag keeps telling the two apart: a call that never left because the
@@ -258,8 +258,6 @@ public abstract class RemoteComputeMethodFunction(
                     () => ApplyRpcResult(input, cache!, staleComputed, sendTaskAsTask.ToValueTask(), cacheInfoCapture));
                 return staleComputed;
             }
-            // Assign the completed task back to sendTask, coz we "unwrapped" the old one
-            sendTask = sendTaskAsTask.ToValueTask();
         }
 
         var (result, call) = await sendTask.ConfigureAwait(false);

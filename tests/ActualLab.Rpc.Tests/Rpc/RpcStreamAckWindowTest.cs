@@ -57,24 +57,16 @@ public class RpcStreamAckWindowTest(ITestOutputHelper @out) : RpcLocalTestBase(@
         var client = services.RpcHub().GetClient<IAckWindowTestService>();
         using var cts = new CancellationTokenSource(Timeout);
 
-        var stream = await client.GetIdleStream(AckPeriod, AckAdvance);
-        var enumerator = stream.GetAsyncEnumerator(cts.Token);
-        await using var _ = enumerator.ConfigureAwait(false);
+        // A real sender is needed here: it rejects the acks of items it has never sent
+        const int count = AckAdvance * 20;
+        var stream = await client.GetStream(count, AckPeriod, AckAdvance);
 
-        // act + assert
-        // Feeding and draining a full window at a time must never trip the check,
-        // no matter how many windows pass - otherwise no long stream could survive.
-        var index = 0;
-        for (var round = 0; round < 20; round++) {
-            for (var i = 0; i < AckAdvance; i++)
-                OnItem(stream, index + i, index + i);
+        // act
+        var items = await stream.ToListAsync(cts.Token);
 
-            for (var i = 0; i < AckAdvance; i++) {
-                (await enumerator.MoveNextAsync()).Should().BeTrue();
-                enumerator.Current.Should().Be(index + i);
-            }
-            index += AckAdvance;
-        }
+        // assert
+        // The check must never be tripped, no matter how many windows pass - otherwise no long stream could survive
+        items.Should().Equal(Enumerable.Range(0, count));
     }
 
     [Fact]
@@ -203,7 +195,7 @@ public class RpcStreamAckWindowTest(ITestOutputHelper @out) : RpcLocalTestBase(@
         using var cts = new CancellationTokenSource(Timeout);
 
         // The ack window is wide enough to admit this batch, so only the batch size cap can reject it
-        var stream = await client.GetIdleStream(ackPeriod: 100_000, ackAdvance: 1_000_000);
+        var stream = await client.GetIdleStream(ackPeriod: 100, ackAdvance: RpcStream.MaxBatchSize);
         var enumerator = stream.GetAsyncEnumerator(cts.Token);
         await using var _ = enumerator.ConfigureAwait(false);
 
@@ -223,7 +215,7 @@ public class RpcStreamAckWindowTest(ITestOutputHelper @out) : RpcLocalTestBase(@
         var client = services.RpcHub().GetClient<IAckWindowTestService>();
         using var cts = new CancellationTokenSource(Timeout);
 
-        var stream = await client.GetIdleStream(ackPeriod: 100_000, ackAdvance: 1_000_000);
+        var stream = await client.GetIdleStream(ackPeriod: 100, ackAdvance: RpcStream.MaxBatchSize);
         var enumerator = stream.GetAsyncEnumerator(cts.Token);
         await using var _ = enumerator.ConfigureAwait(false);
 

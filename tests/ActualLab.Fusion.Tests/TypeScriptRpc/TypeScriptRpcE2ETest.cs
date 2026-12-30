@@ -108,6 +108,28 @@ public class TypeScriptRpcE2ETest(ITestOutputHelper @out) : RpcTestBase(@out)
     [InlineData("json5")]
     [InlineData("msgpack6")]
     [InlineData("msgpack6c")]
+    public async Task ServerStreamPump(string format)
+    {
+        WireFormat = format;
+        await using var _ = await WebHost.Serve();
+        await RunScenario("server-stream-pump", format);
+    }
+
+    [Theory]
+    [InlineData("json5")]
+    [InlineData("msgpack6")]
+    [InlineData("msgpack6c")]
+    public async Task ClientStreamPump(string format)
+    {
+        WireFormat = format;
+        await using var _ = await WebHost.Serve();
+        await RunScenario("client-stream-pump", format);
+    }
+
+    [Theory]
+    [InlineData("json5")]
+    [InlineData("msgpack6")]
+    [InlineData("msgpack6c")]
     [Stress]
     public async Task AutoReconnection(string format)
     {

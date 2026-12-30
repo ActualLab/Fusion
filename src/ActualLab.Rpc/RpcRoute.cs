@@ -101,16 +101,14 @@ public class RpcRoute : IEquatable<RpcRoute>
 
         var whenReadyTask = localExecutionAwaiter.Invoke(addDependency, cancellationToken);
         if (whenReadyTask.IsCompletedSuccessfully) {
+            RerouteIfChanged();
             // This is the steady-state path, so Constrained must mint its linked token source
             // here as well - otherwise it silently degrades to ConstrainedEntry, and a call
             // in flight when the route changes keeps running on the stale target.
-            if (methodDef.LocalExecutionMode == RpcLocalExecutionMode.ConstrainedEntry) {
-                RerouteIfChanged();
+            if (methodDef.LocalExecutionMode == RpcLocalExecutionMode.ConstrainedEntry)
                 return default;
-            }
 
-            return new ValueTask<CancellationTokenSource?>(
-                CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, ChangedToken));
+            return new ValueTask<CancellationTokenSource?>(cancellationToken.LinkWith(ChangedToken));
         }
 
         return CompleteAsync(this, methodDef, whenReadyTask, cancellationToken);
@@ -120,12 +118,10 @@ public class RpcRoute : IEquatable<RpcRoute>
             CancellationToken cancellationToken)
         {
             await whenReadyTask.ConfigureAwait(false);
-            if (methodDef.LocalExecutionMode == RpcLocalExecutionMode.ConstrainedEntry) {
-                route.RerouteIfChanged();
-                return null;
-            }
-
-            return CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, route.ChangedToken);
+            route.RerouteIfChanged();
+            return methodDef.LocalExecutionMode == RpcLocalExecutionMode.ConstrainedEntry
+                ? null
+                : cancellationToken.LinkWith(route.ChangedToken);
         }
     }
 

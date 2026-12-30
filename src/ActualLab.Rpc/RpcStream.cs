@@ -136,6 +136,9 @@ public sealed partial class RpcStream<T> : RpcStream, IAsyncEnumerable<T>
     private Channel<ItemOrBatch>? _remoteChannel;
     private long _nextIndex;
     private long _consumedIndex;
+    private int _effectiveAckPeriod;
+    // Written under _lock, but the enumerator reads it off-lock
+    private int _isResetPending;
     private bool _isRegistered;
     private bool _isDisconnected;
 
@@ -148,9 +151,13 @@ public sealed partial class RpcStream<T> : RpcStream, IAsyncEnumerable<T>
                 if (!Id.IsNone) // Already registered
                     return Id;
 
-                Peer ??= RpcOutboundContext.Current?.Peer
+                var peer = Peer
+                    ?? RpcOutboundContext.Current?.Peer
                     ?? RpcInboundContext.GetCurrent().Peer
                     ?? throw Errors.InternalError($"Cannot serialize {GetType().GetName()}: no RPC context available.");
+                // Must go before any change, otherwise the next attempt would return Id of a stream nobody shares
+                RequireValidAckSettings(peer);
+                Peer = peer;
                 var sharedObjects = Peer.SharedObjects;
                 Id = sharedObjects.NextId(); // NOTE: Id changes on serialization!
                 var sharedStream = new RpcSharedStream<T>(this);
@@ -187,14 +194,6 @@ public sealed partial class RpcStream<T> : RpcStream, IAsyncEnumerable<T>
     public RpcStream(IAsyncEnumerable<T> localSource)
         => _localSource = localSource;
 
-    ~RpcStream()
-    {
-        if (_localSource is null) {
-            // Only complete local channel - don't send network messages from finalizer
-            _remoteChannel?.Writer.TryComplete(Errors.AlreadyDisposed(GetType()));
-        }
-    }
-
     public override void Disconnect()
     {
         lock (_lock) {
@@ -218,8 +217,15 @@ public sealed partial class RpcStream<T> : RpcStream, IAsyncEnumerable<T>
                 throw Errors.InternalError("RpcStream.Peer is null.");
 
             _remoteChannel = Channel.CreateUnbounded<ItemOrBatch>(RemoteChannelOptions);
-            if (_nextIndex == long.MaxValue) // Marked as missing
+            // AckPeriod is chosen by the sender, and it's a part of the ack window, so it must be limited too.
+            // More frequent acks are always fine, and a sender can't go past AckAdvance items without one.
+            var limits = Peer.Hub.Limits;
+            var maxAckAdvance = limits.MaxAckAdvance;
+            _effectiveAckPeriod = Math.Min(AckPeriod, Math.Min(AckAdvance, limits.MaxAckPeriod));
+            if (_isDisconnected || _nextIndex == long.MaxValue) // Disconnected or marked as missing
                 _remoteChannel.Writer.TryComplete(Internal.Errors.RpcStreamNotFoundOrDisconnected());
+            else if (AckAdvance > maxAckAdvance)
+                FailFromLock(Internal.Errors.RpcStreamAckAdvanceTooLarge(AckAdvance, maxAckAdvance));
             else {
                 try {
                     _isRegistered = true;
@@ -299,11 +305,11 @@ public sealed partial class RpcStream<T> : RpcStream, IAsyncEnumerable<T>
             if (_remoteChannel is null)
                 return;
             if (index < _nextIndex) {
-                MaybeSendAckFromLock(index);
+                OnDuplicateFromLock(index);
                 return;
             }
             if (index > _nextIndex) {
-                SendResetFromLock(_nextIndex);
+                RequestResetFromLock();
                 return;
             }
 
@@ -325,11 +331,11 @@ public sealed partial class RpcStream<T> : RpcStream, IAsyncEnumerable<T>
             if (_remoteChannel is null)
                 return;
             if (index < _nextIndex) {
-                MaybeSendAckFromLock(index);
+                OnDuplicateFromLock(index);
                 return;
             }
             if (index > _nextIndex) {
-                SendResetFromLock(_nextIndex);
+                RequestResetFromLock();
                 return;
             }
 
@@ -358,11 +364,11 @@ public sealed partial class RpcStream<T> : RpcStream, IAsyncEnumerable<T>
             if (_remoteChannel is null)
                 return;
             if (index < _nextIndex) {
-                MaybeSendAckFromLock(index);
+                OnDuplicateFromLock(index);
                 return;
             }
             if (index > _nextIndex) {
-                SendResetFromLock(_nextIndex);
+                RequestResetFromLock();
                 return;
             }
 
@@ -385,7 +391,7 @@ public sealed partial class RpcStream<T> : RpcStream, IAsyncEnumerable<T>
         lock (_lock) {
             if (_remoteChannel is not null && !_isDisconnected) {
                 if (AllowReconnect)
-                    SendResetFromLock(_nextIndex);
+                    RequestResetFromLock();
                 else {
                     // Same order constraint as in Disconnect(): close (and thus
                     // send $sys.AckEnd) BEFORE flipping _isDisconnected.
@@ -399,6 +405,17 @@ public sealed partial class RpcStream<T> : RpcStream, IAsyncEnumerable<T>
 
     // Private methods
 
+    private void RequireValidAckSettings(RpcPeer peer)
+    {
+        var limits = peer.Hub.Limits;
+        if (AckAdvance > limits.MaxAckAdvance)
+            throw Internal.Errors.RpcStreamAckAdvanceTooLarge(AckAdvance, limits.MaxAckAdvance);
+        if (AckPeriod > limits.MaxAckPeriod)
+            throw Internal.Errors.RpcStreamAckPeriodTooLarge(AckPeriod, limits.MaxAckPeriod);
+        if (AckPeriod > AckAdvance)
+            throw Internal.Errors.RpcStreamAckPeriodExceedsAckAdvance(AckPeriod, AckAdvance);
+    }
+
     private void Close(Exception? error)
     {
         lock (_lock)
@@ -407,6 +424,7 @@ public sealed partial class RpcStream<T> : RpcStream, IAsyncEnumerable<T>
 
     private void CloseFromLock(Exception? error)
     {
+        Volatile.Write(ref _isResetPending, 0);
         if (_remoteChannel is not null) {
             if (_nextIndex != long.MaxValue)
                 SendCloseFromLock();
@@ -425,22 +443,62 @@ public sealed partial class RpcStream<T> : RpcStream, IAsyncEnumerable<T>
         Peer!.Hub.SystemCallSender.AckEnd(Peer, Id.LocalId, Id.HostId);
     }
 
-    private void SendResetFromLock(long index)
-        => SendAckFromLock(index, mustReset: true);
-
     private void OnItemConsumed(long consumedIndex)
     {
         // The ack window is credited by consumption only. Crediting it from any sender-supplied
         // index - a reset (which re-bases to what we've received) or a duplicate - would let a
         // flooding peer ratchet up its own limit by forcing gaps.
         InterlockedExt.ExchangeIfGreater(ref _consumedIndex, consumedIndex);
+        if (Volatile.Read(ref _isResetPending) != 0 && TrySendPendingReset())
+            return; // The reset acknowledges a later position than consumedIndex
+
         MaybeSendAckFromLock(consumedIndex);
     }
 
+    // Acknowledges only what's consumed: a received position would extend the sender's window
+    private void OnDuplicateFromLock(long index)
+        => MaybeSendAckFromLock(Math.Min(index, InterlockedExt.VolatileRead(ref _consumedIndex)));
+
     private void MaybeSendAckFromLock(long index)
     {
-        if (index % AckPeriod == 0 && index > 0)
+        if (index % _effectiveAckPeriod == 0 && index > 0)
             SendAckFromLock(index);
+    }
+
+    // A reset lets the sender run AckAdvance items past _nextIndex no matter how many items are still unread.
+    // So if there are too many of them, e.g. after a few reconnects in a row, the reset waits for the consumer.
+    private void RequestResetFromLock()
+    {
+        if (!CanSendResetFromLock()) {
+            // The full fence pairs with the one in OnItemConsumed: either we see the consumer's progress,
+            // or the consumer sees the flag
+            Interlocked.Exchange(ref _isResetPending, 1);
+            if (!CanSendResetFromLock())
+                return;
+        }
+
+        SendResetFromLock(_nextIndex);
+    }
+
+    private bool TrySendPendingReset()
+    {
+        lock (_lock) {
+            if (_isResetPending == 0 || !CanSendResetFromLock())
+                return false;
+
+            SendResetFromLock(_nextIndex);
+            return true;
+        }
+    }
+
+    private bool CanSendResetFromLock()
+        => _nextIndex == long.MaxValue
+            || _nextIndex - InterlockedExt.VolatileRead(ref _consumedIndex) <= AckAdvance;
+
+    private void SendResetFromLock(long index)
+    {
+        Volatile.Write(ref _isResetPending, 0);
+        SendAckFromLock(index, mustReset: true);
     }
 
     private void SendAckFromLock(long index, bool mustReset = false)
@@ -464,10 +522,10 @@ public sealed partial class RpcStream<T> : RpcStream, IAsyncEnumerable<T>
     private bool IsBeyondAckWindow(long nextIndex)
     {
         // A conforming sender runs at most AckAdvance past the index we last acknowledged, and a
-        // reset re-bases it to what we've already received - hence twice AckAdvance. AckPeriod
+        // reset re-bases it to what we've already received - hence twice AckAdvance. The ack period
         // covers the lag of _consumedIndex behind actual consumption: it's written off-lock by
         // the enumerator, and acks themselves only go out once per AckPeriod items.
-        var window = (2L * AckAdvance) + AckPeriod;
+        var window = (2L * AckAdvance) + _effectiveAckPeriod;
         var consumedIndex = InterlockedExt.VolatileRead(ref _consumedIndex);
         return consumedIndex < long.MaxValue - window && nextIndex > consumedIndex + window;
     }

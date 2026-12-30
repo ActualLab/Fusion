@@ -38,9 +38,9 @@ export class RpcLimits {
     /** Max time to wait for the server's handshake response after WS opens. */
     handshakeTimeoutMs = 10_000;
 
-    /** Max time to wait for the `$sys.Reconnect` reply. When it's exceeded, the client
-     *  treats every call as unknown to the server, as if the reconciliation failed. */
-    reconnectCallTimeoutMs = 10_000;
+    /** When `$sys.Reconnect` takes longer, every in-flight call is handled as one the server doesn't know.
+     *  Exceeds `keepAliveTimeoutMs`, so a server stall the connection survives doesn't trigger it. */
+    reconnectCallTimeoutMs = 30_000;
 
     /** If a connection lived less than this before dropping, a graceful close
      *  still counts as a failed attempt — the client keeps its growing
@@ -56,6 +56,14 @@ export class RpcLimits {
      *  `$sys.Reconnect` fails, so completed calls are retained — bounded by
      *  this limit (oldest evicted first) to cap memory on long-lived connections. */
     completedInboundCallsLimit = 1000;
+
+    /** The largest `ackAdvance` of a stream this hub can send or accept. The sender chooses `ackAdvance`,
+     *  so this is what limits the number of items it can make the receiver buffer. */
+    maxAckAdvance = 2048;
+
+    /** The largest `ackPeriod` of a stream this hub can send; it can't exceed `ackAdvance` as well.
+     *  The receiver of a stream that breaks these limits acks more often instead of rejecting it. */
+    maxAckPeriod = 1024;
 
     /** How often each peer's maintenance loop scans outbound calls for
      *  timeouts (R12). Mirrors .NET `RpcLimits.CallTimeoutCheckPeriod`. */
@@ -83,4 +91,9 @@ export class RpcLimits {
     constructor(overrides?: Partial<RpcLimits>) {
         if (overrides) Object.assign(this, overrides);
     }
+}
+
+/** @internal */
+export function isValidAckSetting(value: number): boolean {
+    return Number.isSafeInteger(value) && value > 0;
 }

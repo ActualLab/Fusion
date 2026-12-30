@@ -21,4 +21,10 @@ public interface ITypeScriptTestService : IRpcService
     Task<int> GetSlowEchoInvocationCount();
     /// <summary>Reset the invocation counter. Called at the start of each scenario.</summary>
     Task ResetSlowEchoCounter();
+
+    Task<RpcStream<int>> StreamThenThrow(int count, bool isRealTime);
+    Task<RpcStream<int>> StreamPushed(string key);
+    Task PushToStream(string key, int[] items, int delayMs);
+    Task<bool> IsPushedStreamStopped(string key);
+    Task<string> ConsumeStream(RpcStream<int> stream, int delayMs);
 }

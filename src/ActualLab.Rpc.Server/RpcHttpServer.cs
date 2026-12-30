@@ -72,6 +72,8 @@ public class RpcHttpServer(RpcHttpServerOptions options, IServiceProvider servic
             return;
         }
 
+        CancellationTokenSource? stopTokenSource = null;
+        RpcTransport? transport = null;
         RpcConnection? connection = null;
         RpcRef? rpcRef = null;
         try {
@@ -113,8 +115,7 @@ public class RpcHttpServer(RpcHttpServerOptions options, IServiceProvider servic
             var properties = PropertyBag.Empty
                 .KeylessSet((RpcPeer)peer)
                 .KeylessSet(context);
-            var stopTokenSource = cancellationToken.CreateLinkedTokenSource();
-            RpcTransport transport;
+            stopTokenSource = cancellationToken.CreateLinkedTokenSource();
             Task whenClosed;
             if (Options.UsePipes) {
                 var pipeOptions = HttpClientOptions.PipeTransportOptionsFactory.Invoke(peer, properties);
@@ -159,6 +160,14 @@ public class RpcHttpServer(RpcHttpServerOptions options, IServiceProvider servic
             catch {
                 // Intended
             }
+        }
+        finally {
+            // Normally it's closed by now, unless the connection was never handed to the peer.
+            // It must not use the request's body and response once this method returns.
+            if (transport is not null)
+                await transport.DisposeAsync().ConfigureAwait(false);
+            else
+                stopTokenSource?.Dispose();
         }
     }
 

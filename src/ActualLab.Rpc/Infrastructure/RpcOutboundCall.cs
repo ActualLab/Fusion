@@ -151,11 +151,32 @@ public abstract class RpcOutboundCall(RpcOutboundContext context)
         if (!Peer.OutboundCalls.Register(this))
             return false;
 
-        if (CancellationHandler == default)
-            CancellationHandler = Context.CancellationToken.Register(static state => {
-                var call = (RpcOutboundCall)state!;
-                call.Cancel(call.Context.CancellationToken);
-            }, this, useSynchronizationContext: false);
+        var cancellationToken = Context.CancellationToken;
+        if (!cancellationToken.CanBeCanceled)
+            return true;
+
+        if (cancellationToken.IsCancellationRequested) {
+            Cancel(cancellationToken);
+            return false;
+        }
+
+        // The call may be completed by another thread already, and its completion disposes the handler
+        // under this Lock: it must see either the complete handler, or no handler will be registered
+        lock (Lock) {
+            if (ResultTask.IsCompleted)
+                return false;
+
+            if (CancellationHandler == default)
+                CancellationHandler = cancellationToken.Register(static state => {
+                    var call = (RpcOutboundCall)state!;
+#if NETSTANDARD
+                    // Unregister() waits for this callback there, and it's called under the Lock Cancel() needs
+                    _ = Task.Run(() => call.Cancel(call.Context.CancellationToken), CancellationToken.None);
+#else
+                    call.Cancel(call.Context.CancellationToken);
+#endif
+                }, this, useSynchronizationContext: false);
+        }
         return true;
     }
 
@@ -187,9 +208,7 @@ public abstract class RpcOutboundCall(RpcOutboundContext context)
         // so no Context.Activate() call here.
         // Use lazy CreateOutboundMessage - serialization happens in transport.
         var message = CreateOutboundMessage(Context.RelatedId, needsPolymorphism, sendHandler);
-        if (Peer.CallLogger.IsLogged(this))
-            Peer.CallLogger.LogOutbound(this, message);
-        Peer.Transport?.Send(message, Peer.StopToken);
+        SendNoWait(message);
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -197,7 +216,10 @@ public abstract class RpcOutboundCall(RpcOutboundContext context)
     {
         if (Peer.CallLogger.IsLogged(this))
             Peer.CallLogger.LogOutbound(this, message);
-        Peer.Transport?.Send(message, Peer.StopToken);
+        if (Peer.Transport is { } transport)
+            transport.Send(message, Peer.StopToken);
+        else
+            RpcSendHandlers.CompleteInboundCallTrace(message, error: null); // SendHandler won't be called
     }
 
     // The first send only: two senders race for a queued call (see Invoke), and a resend on
@@ -213,6 +235,8 @@ public abstract class RpcOutboundCall(RpcOutboundContext context)
             return false; // Just failed: Transport.IsOwnHub & the call expects otherwise
         if (IsSent)
             return false; // Already sent
+        if (Context.CancellationToken.IsCancellationRequested)
+            return false; // Register or CancellationHandler completes it
 
         // Must precede the send: Maintain may time the call out as soon as SendUnsent sees it as sent
         if (!ReferenceEquals(transport, transportOnRegister))
@@ -220,7 +244,11 @@ public abstract class RpcOutboundCall(RpcOutboundContext context)
         if (Interlocked.Exchange(ref _isSent, 1) != 0)
             return false; // Already sent
 
-        SendRegisteredImpl(transport);
+        // A completion sends $sys.Cancel only if it sees IsSent, so one that didn't see it must be seen here
+        if (ResultTask.IsCompleted)
+            return false;
+
+        SendRegistered(transport, isFirstAttempt: true);
         return true;
     }
 
@@ -237,7 +265,7 @@ public abstract class RpcOutboundCall(RpcOutboundContext context)
         // via AllowReconnect and $sys.Reconnect. It deliberately does not mean "the peer got it":
         // erring that way is what keeps a call that may have executed from being silently resent.
         Volatile.Write(ref _isSent, 1);
-        SendRegisteredImpl(transport);
+        SendRegistered(transport, isFirstAttempt: false);
     }
 
     public RpcOutboundMessage CreateOutboundMessage(
@@ -255,26 +283,7 @@ public abstract class RpcOutboundCall(RpcOutboundContext context)
 
     public RpcOutboundMessage CreateOutboundMessageWithArgumentData(
         long relatedId, bool needsPolymorphism, string? hash = null)
-    {
-        var oldOutboundContext = RpcOutboundContext.Current;
-        RpcOutboundContext.Current = Context;
-        try {
-            var arguments = Context.Arguments!;
-            var buffer = ArgumentListSerializer.GetWriteBuffer();
-            Peer.ArgumentListSerializer.Serialize(arguments, needsPolymorphism, buffer);
-            var argumentData = ArgumentListSerializer.GetWriteBufferMemory(buffer);
-            var headers = Context.Headers;
-            if (hash is not null)
-                headers = headers.With(new(WellKnownRpcHeaders.Hash, hash));
-            var activityContext = Context.Trace?.ActivityContext ?? Context.ParentActivityContext;
-            if (activityContext != default)
-                headers = RpcActivityInjector.Inject(headers, activityContext);
-            return new RpcOutboundMessage(Context, MethodDef, relatedId, needsPolymorphism, headers, argumentData);
-        }
-        finally {
-            RpcOutboundContext.Current = oldOutboundContext;
-        }
-    }
+        => CreateOutboundMessageWithArgumentData(relatedId, needsPolymorphism, sendHandler: null, hash);
 
     public (RpcOutboundMessage Message, string Hash) CreateOutboundMessageWithHashHeader(
         long relatedId, bool needsPolymorphism, RpcTransportSendHandler? sendHandler)
@@ -414,7 +423,7 @@ public abstract class RpcOutboundCall(RpcOutboundContext context)
             trace?.CompleteMetrics(this);
         }
 
-        if (notifyCancelled)
+        if (notifyCancelled && IsSent)
             NotifyCancelled();
     }
 
@@ -441,8 +450,17 @@ public abstract class RpcOutboundCall(RpcOutboundContext context)
             // but since this is a public method, we need to check it here as well.
             return false;
         }
+        if (MethodDef.IsSystem)
+            return false; // System calls belong to their peer and can't be routed
 
-        return peer != MethodDef.RouteOutboundCall(Context.Arguments!);
+        try {
+            // Not RouteOutboundCall: it retries until the router succeeds, and this runs on the thread
+            // that changes the route
+            return peer != peer.Hub.GetPeer(MethodDef.GetOutboundCallRoute(Context.Arguments!));
+        }
+        catch (RpcRerouteException) {
+            return true;
+        }
     }
 
     public void SetMustRerouteError()
@@ -459,7 +477,19 @@ public abstract class RpcOutboundCall(RpcOutboundContext context)
         SetError(error, context: null, assumeCancelled: false);
     }
 
-    // Protected methods
+    // Protected/internal methods
+
+    // Only the preparation of the message can throw: RpcTransport.Send reports its errors to SendHandler
+    protected void SendRegistered(RpcTransport transport, bool isFirstAttempt)
+    {
+        try {
+            SendRegisteredImpl(transport);
+        }
+        catch (Exception e) {
+            Peer.Log.LogError(e, "Failed to send call {Call}", this);
+            SetError(e, context: null, assumeCancelled: isFirstAttempt);
+        }
+    }
 
     protected void SendRegisteredImpl(RpcTransport transport)
     {
@@ -468,19 +498,47 @@ public abstract class RpcOutboundCall(RpcOutboundContext context)
         var context = Context;
         var cacheInfoCapture = context.CacheInfoCapture;
         var hash = cacheInfoCapture?.CacheEntry?.Value.Hash;
-        var message = CreateOutboundMessage(
-            Id, MethodDef.HasPolymorphicArguments, RpcSendHandlers.PropagateToCall, hash);
-
-        // For cache key capture, we need serialized data
-        if (cacheInfoCapture is not null) {
-            var dataMessage = CreateOutboundMessageWithArgumentData(Id, MethodDef.HasPolymorphicArguments, hash);
-            cacheInfoCapture.CaptureKey(context, dataMessage);
-            message = dataMessage; // Use pre-serialized message
+        RpcOutboundMessage message;
+        if (cacheInfoCapture is null)
+            message = CreateOutboundMessage(
+                Id, MethodDef.HasPolymorphicArguments, RpcSendHandlers.PropagateToCall, hash);
+        else {
+            // For cache key capture, we need serialized data
+            message = CreateOutboundMessageWithArgumentData(
+                Id, MethodDef.HasPolymorphicArguments, RpcSendHandlers.PropagateToCall, hash);
+            cacheInfoCapture.CaptureKey(context, message);
         }
 
         if (Peer.CallLogger.IsLogged(this))
             Peer.CallLogger.LogOutbound(this, message);
         transport.Send(message, Peer.StopToken);
+    }
+
+    // Not public: a call passing null as the 3rd argument would be ambiguous
+    internal RpcOutboundMessage CreateOutboundMessageWithArgumentData(
+        long relatedId, bool needsPolymorphism, RpcTransportSendHandler? sendHandler, string? hash = null)
+    {
+        var oldOutboundContext = RpcOutboundContext.Current;
+        RpcOutboundContext.Current = Context;
+        try {
+            var arguments = Context.Arguments!;
+            var buffer = ArgumentListSerializer.GetWriteBuffer();
+            Peer.ArgumentListSerializer.Serialize(arguments, needsPolymorphism, buffer);
+            var argumentData = ArgumentListSerializer.GetWriteBufferMemory(buffer);
+            var headers = Context.Headers;
+            if (hash is not null)
+                headers = headers.With(new(WellKnownRpcHeaders.Hash, hash));
+            var activityContext = Context.Trace?.ActivityContext ?? Context.ParentActivityContext;
+            if (activityContext != default)
+                headers = RpcActivityInjector.Inject(headers, activityContext);
+
+            return new RpcOutboundMessage(
+                Context, MethodDef, relatedId, needsPolymorphism,
+                headers, argumentData, sendHandler);
+        }
+        finally {
+            RpcOutboundContext.Current = oldOutboundContext;
+        }
     }
 
     protected void NotifyCancelled()

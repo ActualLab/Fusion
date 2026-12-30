@@ -29,6 +29,7 @@ Defines timeout and periodic limits for RPC connections, keep-alive, and object 
 | `ConnectTimeout` | `TimeSpan` | `10s` | Timeout for establishing a connection; reconnect starts if exceeded |
 | `HandshakeTimeout` | `TimeSpan` | `10s` | Timeout for completing handshake; reconnect starts if exceeded |
 | `PrematureDisconnectTimeout` | `TimeSpan` | `15s` | If a connection was alive for less than this duration, a graceful close is still treated as an error — bumping `ConnectionAttemptIndex` and applying reconnect backoff delay. This prevents rapid connect-disconnect cycles from resetting the backoff. |
+| `ReconnectCallTimeout` | `TimeSpan` | `30s` | How long a reconnected client waits for the `$sys.Reconnect` reply. When it's exceeded, every in-flight call is handled as one the server doesn't know: it's resent, or fails if its method doesn't have `AllowResend` |
 | `KeepAlivePeriod` | `TimeSpan` | `10s` | Interval at which a peer sends keep-alive messages (which also report which remote objects are still alive) |
 | `KeepAliveTimeout` | `TimeSpan` | `25s` | If no keep-alive is received within this period, the connection is dropped and reconnect starts. Sized to tolerate a ~15s server stall plus most of one keepalive cycle — the worst-case age of `LastKeepAliveAt` is `KeepAlivePeriod + stall_duration`. |
 | `ObjectReleasePeriod` | `TimeSpan` | `10s` | Cycle time for checking `KeepAliveTimeout` and `ObjectReleaseTimeout` |
@@ -37,10 +38,12 @@ Defines timeout and periodic limits for RPC connections, keep-alive, and object 
 | `ObjectAbortCyclePeriod` | `TimeSpan` | `1s` | Duration of a single object abort cycle |
 | `CallCountLimit` | `int` | `int.MaxValue` | Backstop cap on `InboundCalls.Count + OutboundCalls.Count` per peer; the peer is reset when it's exceeded |
 | `ObjectCountLimit` | `int` | `65536` | Backstop cap on `SharedObjects.Count + RemoteObjects.Count` per peer; the peer is reset when it's exceeded |
+| `MaxAckAdvance` | `int` | `2048` | The largest `RpcStream.AckAdvance` a peer can send or accept. It limits how many items the sender can make the receiver buffer |
+| `MaxAckPeriod` | `int` | `1024` | The largest `RpcStream.AckPeriod` a peer can send. The receiver of a stream that breaks this limit sends its acks more often instead of rejecting the stream |
 | `CallTimeoutCheckPeriod` | `RandomTimeSpan` | `5s ±20%` | How often call timeouts are checked |
 | `DisconnectCheckPeriod` | `RandomTimeSpan` | `1s ±20%` | Safety-poll period of the per-outage disconnect watcher (`RpcOutboundCallTracker.HandleDisconnect`), which runs only while the peer is disconnected. Registering a call, a deadline it computed, and a rescheduled reconnect each wake it directly, so this tick is a backstop |
 
-When a debugger is attached, the defaults for `HandshakeTimeout` (60s), `KeepAlivePeriod` (300s), and `KeepAliveTimeout` (1000s) are relaxed to avoid false timeouts during debugging.
+When a debugger is attached, the defaults for `HandshakeTimeout` (60s), `KeepAlivePeriod` (300s), `KeepAliveTimeout` (1000s), and `ReconnectCallTimeout` (1200s) are relaxed to avoid false timeouts during debugging.
 
 ### Example
 

@@ -3,6 +3,7 @@ import { PromiseSource } from '@actuallab/core';
 import { getLogs } from './logging.js';
 import type { RpcObjectId, IRpcObject } from './rpc-object.js';
 import { RpcObjectKind } from './rpc-object.js';
+import { isValidAckSetting } from './rpc-limits.js';
 import type { RpcPeer } from './rpc-peer.js';
 import { RpcStreamSender } from './rpc-stream-sender.js';
 
@@ -81,8 +82,8 @@ export function parseStreamRef(value: unknown): RpcStreamRef | null {
         const rawHostId = serializedId[0];
         const hostId = String(rawHostId);
         const localId = Number(serializedId[1]);
-        const ackPeriod = Number(obj.AckPeriod ?? 256);
-        const ackAdvance = Number(obj.AckAdvance ?? 128);
+        const ackPeriod = Number(obj.AckPeriod ?? DEFAULT_ACK_PERIOD);
+        const ackAdvance = Number(obj.AckAdvance ?? DEFAULT_ACK_ADVANCE);
         const allowReconnect = obj.AllowReconnect !== false;
         const isRealTime = obj.IsRealTime === true;
         return { hostId, localId, ackPeriod, ackAdvance, allowReconnect, isRealTime };
@@ -147,6 +148,10 @@ export class RpcStream<T> implements AsyncIterable<T>, IRpcObject {
     private _started = false;
     private _iterating = false;
     private _ackSentUpTo = 0;
+    // ackPeriod is chosen by the sender, and it's a part of the ack window, so it must be limited too.
+    // More frequent acks are always fine, and a sender can't go past ackAdvance items without one.
+    private readonly _effectiveAckPeriod: number = 0;
+    private _isResetPending = false;
     private _nextConsumedIndex = 0;
 
     /** Create a local (origin-side) stream wrapping an async iterable or source factory with optional configuration. */
@@ -181,6 +186,7 @@ export class RpcStream<T> implements AsyncIterable<T>, IRpcObject {
             this.canSkipTo = () => true; // not serialized
             this.ackPeriod = ref.ackPeriod;
             this.ackAdvance = ref.ackAdvance;
+            this._effectiveAckPeriod = Math.min(ref.ackPeriod, ref.ackAdvance, peer.hub.limits.maxAckPeriod);
             // bufferSize is local-only; not present on the wire ref
         }
     }
@@ -210,7 +216,7 @@ export class RpcStream<T> implements AsyncIterable<T>, IRpcObject {
      * stream reference.
      *
      * For binary peers the ref is a MessagePack-compatible object
-     * (`{ SerializedId, AckPeriod, AckAdvance, AllowReconnect }`);
+     * (`{ SerializedId, AckPeriod, AckAdvance, AllowReconnect, IsRealTime }`);
      * for text peers it is a comma-separated string.
      *
      * Can only be called once per stream.
@@ -234,10 +240,20 @@ export class RpcStream<T> implements AsyncIterable<T>, IRpcObject {
         peer.sharedObjects.register(sender);
         this._sender = sender;
 
-        // Resolve source: if it's a factory, call it with the sender's AbortSignal
-        const source = isFactory
-            ? (this.localSource as (s: AbortSignal) => AsyncIterable<T>)(sender.abortSignal)
-            : this.localSource as AsyncIterable<T>;
+        // Resolve source: if it's a factory, call it with the sender's AbortSignal.
+        // Its error must reach the consumer as $sys.End(error), like any other error of the source.
+        let source: AsyncIterable<T>;
+        try {
+            source = isFactory
+                ? (this.localSource as (s: AbortSignal) => AsyncIterable<T>)(sender.abortSignal)
+                : this.localSource as AsyncIterable<T>;
+        } catch (e) {
+            source = {
+                [Symbol.asyncIterator]: () => {
+                    throw e;
+                },
+            };
+        }
 
         // Start pumping in background (writeFrom awaits the initial Ack)
         this._whenSent = sender.writeFrom(source);
@@ -249,6 +265,7 @@ export class RpcStream<T> implements AsyncIterable<T>, IRpcObject {
                 AckPeriod: sender.ackPeriod,
                 AckAdvance: sender.ackAdvance,
                 AllowReconnect: sender.allowReconnect,
+                IsRealTime: sender.isRealTime,
             }
             : sender.toRef();
         return this._toRefValue;
@@ -268,7 +285,7 @@ export class RpcStream<T> implements AsyncIterable<T>, IRpcObject {
                 this._complete(this._gapError(index));
                 return;
             }
-            this._sendAck(this._nextExpectedIndex, true);
+            this._requestReset();
             return;
         }
         if (index < this._nextExpectedIndex) {
@@ -304,7 +321,7 @@ export class RpcStream<T> implements AsyncIterable<T>, IRpcObject {
                 this._complete(this._gapError(index));
                 return;
             }
-            this._sendAck(this._nextExpectedIndex, true);
+            this._requestReset();
             return;
         }
         if (index < this._nextExpectedIndex) {
@@ -335,7 +352,7 @@ export class RpcStream<T> implements AsyncIterable<T>, IRpcObject {
                 this._complete(this._gapError(index));
                 return;
             }
-            this._sendAck(this._nextExpectedIndex, true);
+            this._requestReset();
             return;
         }
         if (index < this._nextExpectedIndex) {
@@ -352,7 +369,7 @@ export class RpcStream<T> implements AsyncIterable<T>, IRpcObject {
     reconnect(): void {
         if (this.kind === RpcObjectKind.Local) return; // no-op for local streams
         if (this.allowReconnect) {
-            this._sendAck(this._nextExpectedIndex, true);
+            this._requestReset();
         } else {
             this.disconnect();
         }
@@ -366,6 +383,7 @@ export class RpcStream<T> implements AsyncIterable<T>, IRpcObject {
         }
         if (this._completed) return;
         this._completed = true;
+        this._isResetPending = false;
         this._completionError = new Error('Peer disconnected.');
         this._notifyConsumer();
     }
@@ -393,10 +411,12 @@ export class RpcStream<T> implements AsyncIterable<T>, IRpcObject {
                 // create no lease on either peer (RpcStream.GetAsyncEnumerator parity).
                 if (!this._started) {
                     this._started = true;
-                    this.peer.remoteObjects.register(this);
-                    this._sendAck(0, true);
+                    this._start();
                 }
-                this._maybeSendAck(this._nextConsumedIndex);
+                if (this._isResetPending && this._canSendReset())
+                    this._sendAck(this._nextExpectedIndex, true);
+                else if (!this._completed)
+                    this._maybeSendAck(this._nextConsumedIndex);
 
                 // Read from buffer or wait for new data
                 for (;;) {
@@ -437,6 +457,7 @@ export class RpcStream<T> implements AsyncIterable<T>, IRpcObject {
         if (this._disposed) return;
         this._disposed = true;
         this._completed = true;
+        this._isResetPending = false;
         if (this.kind === RpcObjectKind.Remote) {
             this.peer.remoteObjects.unregister(this);
         }
@@ -445,11 +466,46 @@ export class RpcStream<T> implements AsyncIterable<T>, IRpcObject {
 
     // -- Private --
 
+    private _start(): void {
+        if (this._completed)
+            return; // Disconnected before the iteration started, so there is nothing to ask the sender for
+
+        const { ackAdvance, ackPeriod } = this;
+        const { maxAckAdvance } = this.peer.hub.limits;
+        if (!isValidAckSetting(ackAdvance) || !isValidAckSetting(ackPeriod)) {
+            this._failProtocol(`invalid ackPeriod/ackAdvance: ${ackPeriod}/${ackAdvance}`);
+            return;
+        }
+
+        if (ackAdvance > maxAckAdvance) {
+            this._failProtocol(
+                `Stream's ackAdvance is too large: ${ackAdvance} > ${maxAckAdvance} (RpcLimits.maxAckAdvance)`);
+            return;
+        }
+
+        this.peer.remoteObjects.register(this);
+        this._sendAck(0, true);
+    }
+
+    // A reset lets the sender run ackAdvance items past _nextExpectedIndex no matter how many items are still
+    // unread. So if there are too many of them, e.g. after a few reconnects in a row, it waits for the consumer.
+    private _requestReset(): void {
+        if (this._canSendReset())
+            this._sendAck(this._nextExpectedIndex, true);
+        else
+            this._isResetPending = true;
+    }
+
+    private _canSendReset(): boolean {
+        return this._nextExpectedIndex - this._nextConsumedIndex <= this.ackAdvance;
+    }
+
     // Mirrors .NET RpcStream.CloseFromLock: acknowledge the end to the sender
     // (so its RpcSharedStream is released) and unregister immediately.
     private _complete(error: Error | null): void {
         if (this._completed) return;
         this._completed = true;
+        this._isResetPending = false;
         this._completionError = error;
         this._sendAckEnd();
         if (this.kind === RpcObjectKind.Remote)
@@ -475,16 +531,13 @@ export class RpcStream<T> implements AsyncIterable<T>, IRpcObject {
     // its own limit up by alternating "fill the window" with a forced gap.
     // Twice ackAdvance is what a conforming sender can leave buffered (ackAdvance
     // in steady state, plus ackAdvance more after a reset re-bases it), and
-    // ackPeriod covers the lag of acks behind consumption.
+    // the ack period covers the lag of acks behind consumption.
     private _isBeyondAckWindow(nextExpectedIndex: number): boolean {
-        if (this.ackAdvance <= 0)
-            return false;
-
         return nextExpectedIndex > this._nextConsumedIndex + this._ackWindowSize();
     }
 
     private _ackWindowSize(): number {
-        return 2 * this.ackAdvance + this.ackPeriod;
+        return 2 * this.ackAdvance + this._effectiveAckPeriod;
     }
 
     private _ackWindowError(nextExpectedIndex: number): string {
@@ -506,8 +559,7 @@ export class RpcStream<T> implements AsyncIterable<T>, IRpcObject {
     }
 
     private _maybeSendAck(nextIndex: number): void {
-        if (this.ackPeriod <= 0) return;
-        const threshold = this._ackSentUpTo + this.ackPeriod;
+        const threshold = this._ackSentUpTo + this._effectiveAckPeriod;
         if (nextIndex >= threshold) {
             this._sendAck(nextIndex, false);
         }
@@ -517,6 +569,8 @@ export class RpcStream<T> implements AsyncIterable<T>, IRpcObject {
 
     private _sendAck(nextIndex: number, mustReset: boolean): void {
         this._ackSentUpTo = nextIndex;
+        if (mustReset)
+            this._isResetPending = false;
         // A dropped ack is recovered by the reset ack `reconnect()` sends once
         // connected — see `RpcPeer.wireConnection` for why this is gated.
         const conn = this.peer.wireConnection;

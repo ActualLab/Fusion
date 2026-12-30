@@ -14,9 +14,12 @@ import {
     RpcClientPeer,
     RpcError,
     RpcRefBuilder,
+    RpcStream,
     RpcSystemCalls,
     defineRpcService,
     type RpcConnectionState,
+    type RpcStreamOptions,
+    type RpcStreamSource,
     type WebSocketLike,
 } from '@actuallab/rpc';
 import { Computed, ComputedState, FixedDelayer } from '@actuallab/fusion';
@@ -201,6 +204,10 @@ async function run(): Promise<void> {
             await testStreamNoReconnect(hub, peer);
         if (scenario === 'stream-unwritable-item' || scenario === 'all')
             await testStreamUnwritableItem(hub, peer);
+        if (scenario === 'server-stream-pump' || scenario === 'all')
+            await testServerStreamPump(hub, peer);
+        if (scenario === 'client-stream-pump' || scenario === 'all')
+            await testClientStreamPump(hub, peer);
         if (scenario === 'reconnection-torture')
             await testReconnectionTorture(hub, peer);
         if (scenario === 'server-restart')
@@ -418,6 +425,147 @@ async function testStreamUnwritableItem(hub: FusionHub, peer: RpcClientPeer): Pr
     assert(items.length <= 2, `StreamUnwritable(5) expected at most 2 items before the failure, got ${items.length}`);
 
     console.log('  stream-unwritable-item: PASSED');
+}
+
+// ---------------------------------------------------------------------------
+// Test: server-stream-pump — .NET sender, TypeScript receiver
+// ---------------------------------------------------------------------------
+
+async function consume(stream: RpcStream<number>): Promise<string> {
+    const items: number[] = [];
+    let error = '';
+    try {
+        for await (const item of stream)
+            items.push(item);
+    } catch (e) {
+        error = (e as Error).message;
+    }
+    return `${items.join(',')}|${error}`;
+}
+
+async function reconnect(peer: RpcClientPeer): Promise<void> {
+    const whenConnected = whenNextConnected(peer);
+    peer.connection?.close();
+    await Promise.race([whenConnected, timeout(10_000, 'Auto-reconnection timeout')]);
+}
+
+async function testServerStreamPump(hub: FusionHub, peer: RpcClientPeer): Promise<void> {
+    const svc = hub.addClient<ITypeScriptTestService>(peer, TestServiceDef);
+    peer.hub.reconnectDelayer.delays = RetryDelaySeq.fixed(200);
+    const pumpTimeout = (label: string): Promise<never> => timeout(5_000, `Timeout: ${label}`);
+
+    // 1. An error of the source reaches the consumer
+    for (const isRealTime of [false, true])
+        for (const [count, expected] of [[0, ''], [3, '0,1,2']] as const) {
+            const result = await Promise.race([
+                consume(await svc.StreamThenThrow(count, isRealTime)),
+                pumpTimeout('StreamThenThrow'),
+            ]);
+            assert(result === `${expected}|The source failed.`,
+                `StreamThenThrow(${count}, ${isRealTime}) returned '${result}'`);
+        }
+
+    // 2. Items sent while there is no connection are resent, even though the source has nothing else
+    const key = `${Date.now()}`;
+    const iterator = (await svc.StreamPushed(key))[Symbol.asyncIterator]();
+    await svc.PushToStream(key, [0], 0);
+    const first = await Promise.race([iterator.next(), pumpTimeout('the first item')]);
+    assert(first.value === 0, `StreamPushed: expected 0, got ${first.value}`);
+    for (let i = 1; i < 7; i += 2) {
+        await svc.PushToStream(key, [i, i + 1], 50);
+        await reconnect(peer);
+        for (const expected of [i, i + 1]) {
+            const next = await Promise.race([iterator.next(), pumpTimeout(`item ${expected}`)]);
+            assert(next.value === expected, `StreamPushed: expected ${expected}, got ${next.value}`);
+        }
+    }
+
+    // 3. The pending source stops once the consumer is done
+    assert(!await svc.IsPushedStreamStopped(key), 'The source must not stop before the consumer does');
+    await iterator.return?.();
+    let isStopped = false;
+    for (let i = 0; i < 50 && !isStopped; i++) {
+        await delay(50);
+        isStopped = await svc.IsPushedStreamStopped(key);
+    }
+    assert(isStopped, 'The source must stop once the consumer is done');
+
+    console.log('  server-stream-pump: PASSED');
+}
+
+// ---------------------------------------------------------------------------
+// Test: client-stream-pump — TypeScript sender, .NET receiver
+// ---------------------------------------------------------------------------
+
+async function testClientStreamPump(hub: FusionHub, peer: RpcClientPeer): Promise<void> {
+    const svc = hub.addClient<ITypeScriptTestService>(peer, TestServiceDef);
+    peer.hub.reconnectDelayer.delays = RetryDelaySeq.fixed(200);
+
+    const upload = async (
+        source: RpcStreamSource<number>, delayMs = 0, options?: RpcStreamOptions<number>,
+    ): Promise<string> => {
+        const ref = new RpcStream<number>(source, options).toRef(peer) as RpcStream<number>;
+        return Promise.race([svc.ConsumeStream(ref, delayMs), timeout(10_000, 'Timeout: ConsumeStream')]);
+    };
+    const count = 300;
+    const range = [...Array(count).keys()].join(',');
+
+    async function* counter(error?: string): AsyncGenerator<number> {
+        for (let i = 0; i < count; i++) {
+            yield i;
+
+            if (i % 50 === 0)
+                await delay(1);
+        }
+        if (error !== undefined)
+            throw new Error(error);
+    }
+
+    // 1. Regular completion and errors of the source
+    const completed = await upload(counter());
+    assert(completed === `${range}|`, `Expected all items, got '${completed}'`);
+    const failed = await upload(counter('The source failed.'));
+    assert(failed === `${range}|Error: The source failed.`, `Expected all items and an error, got '${failed}'`);
+    const failedAtOnce = await upload(() => {
+        throw new Error('The factory failed.');
+    });
+    assert(failedAtOnce === '|Error: The factory failed.', `Expected the factory's error, got '${failedAtOnce}'`);
+
+    // 2. Items sent while there is no connection are resent, even though the source has nothing else
+    let resolveDone: () => void = () => undefined;
+    const whenDone = new Promise<void>(resolve => { resolveDone = resolve; });
+    let resolveLost: () => void = () => undefined;
+    const whenLost = new Promise<void>(resolve => { resolveLost = resolve; });
+    async function* gated(): AsyncGenerator<number> {
+        yield 0;
+
+        await whenLost;
+        yield 1;
+        yield 2;
+
+        await whenDone;
+    }
+    const whenGated = upload(gated());
+    await delay(200);
+    const whenReconnected = reconnect(peer);
+    await delay(50);
+    resolveLost();
+    await whenReconnected;
+    await delay(200);
+    resolveDone();
+    const gatedResult = await whenGated;
+    assert(gatedResult === '0,1,2|', `Expected '0,1,2|', got '${gatedResult}'`);
+
+    // 3. A slow consumer survives several reconnects in a row
+    const whenSlow = upload(counter(), 5, { ackPeriod: 3, ackAdvance: 5 });
+    for (let i = 0; i < 3; i++) {
+        await delay(100);
+        await reconnect(peer);
+    }
+    const slowResult = await whenSlow;
+    assert(slowResult === `${range}|`, `Expected all items from the slow consumer, got '${slowResult}'`);
+
+    console.log('  client-stream-pump: PASSED');
 }
 
 // ---------------------------------------------------------------------------

@@ -167,6 +167,15 @@ public static class Errors
         => new RpcResourceLimitExceededException(
             $"RpcStream sender ran past its ack window: reached {index}, "
             + $"acknowledged {ackedIndex}, AckAdvance is {ackAdvance}.");
+    public static Exception RpcStreamAckAdvanceTooLarge(int ackAdvance, int maxAckAdvance)
+        => new RpcResourceLimitExceededException(
+            $"RpcStream.AckAdvance is too large: {ackAdvance} > {maxAckAdvance} (RpcLimits.MaxAckAdvance).");
+    public static Exception RpcStreamAckPeriodTooLarge(int ackPeriod, int maxAckPeriod)
+        => new RpcResourceLimitExceededException(
+            $"RpcStream.AckPeriod is too large: {ackPeriod} > {maxAckPeriod} (RpcLimits.MaxAckPeriod).");
+    public static Exception RpcStreamAckPeriodExceedsAckAdvance(int ackPeriod, int ackAdvance)
+        => new InvalidOperationException(
+            $"RpcStream.AckPeriod must not exceed AckAdvance, but {ackPeriod} > {ackAdvance}.");
     public static Exception RpcStreamBatchTooLarge(int size)
         => new RpcResourceLimitExceededException(
             $"RpcStream batch is too large: {size} > {RpcStream.MaxBatchSize}.");
@@ -192,5 +201,5 @@ public static class Errors
         => new InvalidOperationException("System calls must be prerouted.");
 
     public static Exception InvalidRpcRefAddress(string id)
-        => new ArgumentException($"Invalid {nameof(RpcRef)}.{nameof(RpcRef.Address)}: \"{id}\".", id);
+        => new ArgumentException($"Invalid {nameof(RpcRef)}.{nameof(RpcRef.Address)}: \"{id}\".", nameof(id));
 }

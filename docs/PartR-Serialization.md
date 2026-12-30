@@ -514,8 +514,10 @@ maximum-size frame would push its receive buffer into the next (32 MiB) bucket.
 the worst-case envelope of the most expensive registered format and the frame delimiter must
 all fit one frame.
 
-An over-limit header, method reference or payload is rejected while reading, and the message is
-dropped **without an error reply** &mdash; the remote peer sees the call as never answered.
+Every format rejects an over-limit header on write as well, so a call or a response with such a header
+fails with an error on the side that sends it. Any other over-limit header, method reference or payload
+is rejected while reading, and the message is dropped **without an error reply** &mdash; the remote peer
+sees the call as never answered.
 Raise `MaxArgumentDataSize` (on both serializer base classes) if you genuinely move payloads
 this large, but keep the frame ceiling in mind: `RpcWebSocketTransportSizeTest` pins that a
 maximum-size message still fits a maximum-size frame in every registered format.

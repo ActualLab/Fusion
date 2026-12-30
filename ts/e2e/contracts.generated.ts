@@ -41,6 +41,11 @@ export interface ITypeScriptTestService {
     SlowEcho(marker: string, delayMs: number): Promise<string>;
     GetSlowEchoInvocationCount(): Promise<number>;
     ResetSlowEchoCounter(): Promise<void>;
+    StreamThenThrow(count: number, isRealTime: boolean): Promise<RpcStream<number>>;
+    StreamPushed(key: string): Promise<RpcStream<number>>;
+    PushToStream(key: string, items: number[], delayMs: number): Promise<void>;
+    IsPushedStreamStopped(key: string): Promise<boolean>;
+    ConsumeStream(stream: RpcStream<number>, delayMs: number): Promise<string>;
 }
 
 export const TypeScriptTestServiceDef = defineRpcService('ITypeScriptTestService', {
@@ -54,6 +59,11 @@ export const TypeScriptTestServiceDef = defineRpcService('ITypeScriptTestService
     SlowEcho: { args: ['', 0], wireArgCount: 2 },
     GetSlowEchoInvocationCount: { args: [], wireArgCount: 0 },
     ResetSlowEchoCounter: { args: [], wireArgCount: 0 },
+    StreamThenThrow: { args: [0, false], returns: RpcType.stream, wireArgCount: 2 },
+    StreamPushed: { args: [''], returns: RpcType.stream, wireArgCount: 1 },
+    PushToStream: { args: ['', 0, 0], wireArgCount: 3 },
+    IsPushedStreamStopped: { args: [''], wireArgCount: 1 },
+    ConsumeStream: { args: [{}, 0], wireArgCount: 2 },
 });
 
 export interface UnwritableItem {

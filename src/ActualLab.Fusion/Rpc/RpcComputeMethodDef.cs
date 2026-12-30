@@ -15,6 +15,8 @@ public class RpcComputeMethodDef : RpcMethodDef
     public RpcComputeMethodDef(RpcServiceDef service, MethodInfo methodInfo, ComputedOptions computedOptions)
         : base(service, methodInfo)
     {
+        if (Attribute is { HasRemoteExecutionMode: false })
+            RemoteExecutionMode = RpcRemoteExecutionMode.Default; // The service's mode doesn't apply here
         if (RemoteExecutionMode != RpcRemoteExecutionMode.Default)
             throw new InvalidOperationException(
                 $"Compute method '{FullName}' must use "

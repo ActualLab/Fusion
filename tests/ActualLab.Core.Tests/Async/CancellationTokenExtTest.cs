@@ -21,4 +21,23 @@ public class CancellationTokenExtTest
         linked.IsCancellationRequested.Should().BeTrue();
         parent.IsCancellationRequested.Should().BeTrue();
     }
+
+    [Fact]
+    public void InfiniteDelayShouldNeverCancel()
+    {
+        // arrange
+        using var parent = new CancellationTokenSource();
+        using var other = new CancellationTokenSource();
+
+        // act
+        using var cts1 = parent.Token.CreateLinkedTokenSource(TimeSpanExt.Infinite);
+        using var cts2 = parent.Token.LinkWith(other.Token, TimeSpan.MaxValue);
+
+        // assert
+        cts1.IsCancellationRequested.Should().BeFalse();
+        cts2.IsCancellationRequested.Should().BeFalse();
+        parent.Cancel();
+        cts1.IsCancellationRequested.Should().BeTrue();
+        cts2.IsCancellationRequested.Should().BeTrue();
+    }
 }

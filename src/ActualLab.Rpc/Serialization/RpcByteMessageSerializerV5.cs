@@ -289,6 +289,9 @@ public class RpcByteMessageSerializerV5(RpcPeer peer) : RpcByteMessageSerializer
                 var key = h.Key.Utf8Name;
                 encoder.Convert(h.Value.AsSpan(), encodeBuffer);
                 var valueSpan = encodeBuffer.WrittenSpan;
+                // The reader rejects such a message, so the call would never complete
+                if (valueSpan.Length > MaxHeaderSize)
+                    throw Errors.SizeLimitExceeded("Header");
 
                 var writer = new SpanWriter(buffer.GetSpan(8 + key.Length + valueSpan.Length));
                 writer.WriteL1Span(key.Span);

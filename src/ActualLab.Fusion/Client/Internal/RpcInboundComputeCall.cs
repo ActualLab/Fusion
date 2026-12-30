@@ -12,6 +12,9 @@ namespace ActualLab.Fusion.Client.Internal;
 /// </summary>
 public abstract class RpcInboundComputeCall : RpcInboundCall
 {
+    // The token of the last ProcessStage1Plus call, always accessed under Lock
+    private CancellationToken _processingToken;
+
     /// <summary>
     /// True when the caller requested a Regular call type for this compute method —
     /// we then return the result immediately and skip invalidation tracking.
@@ -34,20 +37,23 @@ public abstract class RpcInboundComputeCall : RpcInboundCall
             throw Errors.InternalError($"{GetType().GetName()} is incompatible with NoWait option.");
     }
 
-    // Protected & private methods
+    // Protected methods
 
     public override Task? TryReprocess(int completedStage, CancellationToken cancellationToken)
     {
+        if (IsRegularCall)
+            return base.TryReprocess(completedStage, cancellationToken);
+
         lock (Lock) {
             var existingCall = Context.Peer.InboundCalls.Get(Id);
             if (existingCall != this || ResultTask is null)
                 return null;
 
-            if (IsRegularCall)
-                return WhenProcessed = completedStage switch {
-                    >= 1 => Task.CompletedTask,
-                    _ => ProcessStage1Plus(cancellationToken)
-                };
+            // The result isn't sent yet, and the current connection's completion is going to send it
+            if (!ResultTask.IsCompleted
+                && WhenProcessed is { IsCompleted: false } whenProcessed
+                && !_processingToken.IsCancellationRequested)
+                return whenProcessed;
 
             return WhenProcessed = completedStage switch {
                 >= 2 => Task.CompletedTask,
@@ -57,7 +63,41 @@ public abstract class RpcInboundComputeCall : RpcInboundCall
         }
     }
 
-    protected override async Task ProcessStage1Plus(CancellationToken cancellationToken)
+    protected override Task ProcessStage1Plus(CancellationToken cancellationToken)
+    {
+        if (IsRegularCall)
+            return base.ProcessStage1Plus(cancellationToken);
+
+        _processingToken = cancellationToken;
+        return ProcessComputeStage1Plus(cancellationToken);
+    }
+
+    protected async Task ProcessStage2(CancellationToken cancellationToken)
+    {
+        var mustSendInvalidation = true;
+        try {
+            if (UntypedComputed is { } computed) {
+                using var commonCts = cancellationToken.LinkWith(CallCancelToken);
+                await computed.WhenInvalidated(commonCts.Token).ConfigureAwait(false);
+            }
+            else
+                await TickSource.Default
+                    .WhenNextTick()
+                    .ConfigureAwait(false); // A bit of extra delay in case there is no computed
+        }
+        catch (OperationCanceledException) when (CallCancelToken.IsCancellationRequested) {
+            // The call is cancelled by the remote party
+            mustSendInvalidation = false;
+        }
+        if (Unregister() && mustSendInvalidation) {
+            var computeSystemCallSender = Hub.Services.GetRequiredService<RpcComputeSystemCallSender>();
+            computeSystemCallSender.Invalidate(Context.Peer, Id, ResultHeaders);
+        }
+    }
+
+    // Private methods
+
+    private async Task ProcessComputeStage1Plus(CancellationToken cancellationToken)
     {
         await ResultTask!.SilentAwait(false);
         var isCancelled = false;
@@ -72,6 +112,11 @@ public abstract class RpcInboundComputeCall : RpcInboundCall
             CompleteTrace(null);
             return;
         }
+        if (cancellationToken.IsCancellationRequested) {
+            // The connection is gone, and the call stays registered: TryReprocess sends the result on reconnect
+            CompleteTrace(null);
+            return;
+        }
 
         try {
             SendResult();
@@ -79,10 +124,6 @@ public abstract class RpcInboundComputeCall : RpcInboundCall
         catch (Exception error) {
             CompleteTrace(error);
             throw;
-        }
-        if (IsRegularCall) {
-            Unregister();
-            return;
         }
 
         // TODO(AY): Obsolete as of 2026-10-24, to be removed in ~6mo.
@@ -93,30 +134,6 @@ public abstract class RpcInboundComputeCall : RpcInboundCall
         // cancellation results: Unregister() and return, as for a regular call. Note that the TypeScript
         // client recognizes only the known cancellation types (see rpc-error.ts), so check it before that.
         await ProcessStage2(cancellationToken).ConfigureAwait(false);
-    }
-
-    protected async Task ProcessStage2(CancellationToken cancellationToken)
-    {
-        var mustSendInvalidation = true;
-        try {
-            if (UntypedComputed is { } computed) {
-                using var commonCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, CallCancelToken);
-                await computed.WhenInvalidated(commonCts.Token).ConfigureAwait(false);
-            }
-            else
-                await TickSource.Default
-                    .WhenNextTick()
-                    .ConfigureAwait(false); // A bit of extra delay in case there is no computed
-        }
-        catch (OperationCanceledException) when (CallCancelToken.IsCancellationRequested) {
-            // The call is cancelled by the remote party
-            mustSendInvalidation = false;
-        }
-        Unregister();
-        if (mustSendInvalidation) {
-            var computeSystemCallSender = Hub.Services.GetRequiredService<RpcComputeSystemCallSender>();
-            computeSystemCallSender.Invalidate(Context.Peer, Id, ResultHeaders);
-        }
     }
 }
 

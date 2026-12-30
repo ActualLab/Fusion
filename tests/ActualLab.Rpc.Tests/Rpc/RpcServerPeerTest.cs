@@ -189,6 +189,33 @@ public class RpcServerPeerTest
         await transport.WhenReaderDisposed.WaitAsync(Timeout);
     }
 
+    [Fact]
+    public async Task ConnectionReplacedBeforeItsHandshakeShouldBeDisposed()
+    {
+        // arrange
+        await using var services = NewServices(new(), o => o with {
+            PeerFactory = (hub, route) => new SlowServerPeer(hub, route),
+        });
+        var peer = (SlowServerPeer)services.RpcHub().GetServerPeer(RpcRef.NewServer("short"));
+        var transports = Enumerable.Range(0, 3).Select(_ => new TestTransport(peer)).ToArray();
+        await peer.SetNextConnection(new RpcConnection(transports[0]));
+        await peer.WhenDequeuedSource.Task.WaitAsync(Timeout);
+
+        // act
+        // The peer took the first connection from the queue, but didn't expose it yet
+        await peer.SetNextConnection(new RpcConnection(transports[1]));
+        await peer.SetNextConnection(new RpcConnection(transports[2]));
+        peer.WhenResumedSource.TrySetResult(default);
+
+        // assert
+        await transports[0].WhenCompleted.WaitAsync(Timeout);
+        await transports[1].WhenCompleted.WaitAsync(Timeout);
+        await TestExt.When(
+            () => (peer.ConnectionState.Value.Connection?.Transport).Should().BeSameAs(transports[2]), Timeout);
+        transports[0].WhenReaderDisposed.IsCompleted.Should().BeFalse("its handshake must not start");
+        transports[2].WhenCompleted.IsCompleted.Should().BeFalse();
+    }
+
     // Private methods
 
     private static ServiceProvider NewServices(
@@ -212,6 +239,22 @@ public class RpcServerPeerTest
     {
         public override bool IsLongLiving(RpcServerPeer peer)
             => peer.Ref.HostInfo.StartsWith("long", StringComparison.Ordinal);
+    }
+
+    // Pauses after it takes the first connection from the queue
+    private sealed class SlowServerPeer(RpcHub hub, RpcRoute route) : RpcServerPeer(hub, route)
+    {
+        public readonly TaskCompletionSource<Unit> WhenDequeuedSource = TaskCompletionSourceExt.New<Unit>();
+        public readonly TaskCompletionSource<Unit> WhenResumedSource = TaskCompletionSourceExt.New<Unit>();
+
+        protected override async Task<RpcConnection> GetConnection(
+            RpcPeerConnectionState connectionState, CancellationToken cancellationToken)
+        {
+            var connection = await base.GetConnection(connectionState, cancellationToken).ConfigureAwait(false);
+            WhenDequeuedSource.TrySetResult(default);
+            await WhenResumedSource.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
+            return connection;
+        }
     }
 
     private sealed class TestTransport(RpcPeer peer, RpcInboundMessage? message = null) : RpcTransport(peer, null)

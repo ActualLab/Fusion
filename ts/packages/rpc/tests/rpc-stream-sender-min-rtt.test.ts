@@ -34,7 +34,7 @@ describe('RpcStreamSender min-RTT', () => {
         const sender = new RpcStreamSender<number>(clientPeer, 2, 4);
         clientPeer.sharedObjects.register(sender);
         // Initial connect ack (mustReset, hostId === our hostId) starts the stream.
-        sender.onAck(0, clientHub.hubId);
+        sender.onAck(0, sender.id.hostId);
         return sender;
     }
 
@@ -59,7 +59,7 @@ describe('RpcStreamSender min-RTT', () => {
         sender.sendItem(10);
         await delay(10);
         // Reset ack (hostId set) drops in-flight timing; still no sample.
-        sender.onAck(1, clientHub.hubId);
+        sender.onAck(1, sender.id.hostId);
         expect(sender.minRttMs).toBe(-1);
     });
 });

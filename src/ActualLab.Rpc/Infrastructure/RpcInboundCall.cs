@@ -183,10 +183,11 @@ public abstract class RpcInboundCall : RpcCall
             if (existingCall != this || ResultTask is null)
                 return null;
 
-            return WhenProcessed = completedStage switch {
-                >= 1 => Task.CompletedTask,
-                _ => ProcessStage1Plus(cancellationToken)
-            };
+            // The pending completion sends the result to whatever connection is current by that moment,
+            // so another one would only send it twice
+            return completedStage >= 1
+                ? Task.CompletedTask
+                : WhenProcessed ??= ProcessStage1Plus(cancellationToken);
         }
     }
 
@@ -238,10 +239,10 @@ public abstract class RpcInboundCall : RpcCall
         }
 
         void Complete() {
+            bool isUnregistered;
             lock (Lock)
-                UnregisterFromLock();
-
-            if (CallCancelToken.IsCancellationRequested) {
+                isUnregistered = UnregisterFromLock();
+            if (!isUnregistered || CallCancelToken.IsCancellationRequested) { // Aborted or cancelled
                 CompleteTrace(null);
                 return;
             }

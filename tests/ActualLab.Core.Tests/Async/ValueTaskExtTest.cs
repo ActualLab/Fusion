@@ -1,3 +1,5 @@
+using System.Threading.Tasks.Sources;
+
 namespace ActualLab.Tests.Async;
 
 public class ValueTaskExtTest
@@ -59,5 +61,56 @@ public class ValueTaskExtTest
         failure.Error.Should().BeSameAs(error);
         untypedSuccess.HasError.Should().BeFalse();
         untypedFailure.Error.Should().BeSameAs(error);
+    }
+
+    [Fact]
+    public async Task AsTaskSafelyShouldKeepValueTaskUsable()
+    {
+        // arrange
+        // A channel reader's pooled source throws when its result is requested twice
+        var channel = Channel.CreateUnbounded<int>(new UnboundedChannelOptions { SingleReader = true });
+        var valueTask = channel.Reader.WaitToReadAsync();
+        var untypedSource = new ManualSource();
+        var untypedValueTask = new ValueTask(untypedSource, 0);
+
+        // act
+        var task = valueTask.AsTaskSafely();
+        var untypedTask = untypedValueTask.AsTaskSafely();
+        await channel.Writer.WriteAsync(1);
+        untypedSource.Complete();
+
+        // assert
+        (await task).Should().BeTrue();
+        (await valueTask).Should().BeTrue();
+        valueTask.AsTask().Should().BeSameAs(task);
+        await untypedTask;
+        await untypedValueTask;
+        untypedValueTask.AsTask().Should().BeSameAs(untypedTask);
+        untypedSource.GetResultCount.Should().Be(1);
+    }
+
+    // Nested types
+
+    private sealed class ManualSource : IValueTaskSource
+    {
+        private ManualResetValueTaskSourceCore<Unit> _core;
+
+        public int GetResultCount { get; private set; }
+
+        public void Complete()
+            => _core.SetResult(default);
+
+        public ValueTaskSourceStatus GetStatus(short token)
+            => _core.GetStatus(token);
+
+        public void OnCompleted(
+            Action<object?> continuation, object? state, short token, ValueTaskSourceOnCompletedFlags flags)
+            => _core.OnCompleted(continuation, state, token, flags);
+
+        public void GetResult(short token)
+        {
+            GetResultCount++;
+            _core.GetResult(token);
+        }
     }
 }
