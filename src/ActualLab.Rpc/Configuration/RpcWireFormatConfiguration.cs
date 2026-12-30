@@ -129,6 +129,7 @@ public sealed class RpcWireFormatConfiguration : IReadOnlyDictionary<string, Rpc
 
         var compressionFormats = new List<RpcCompressionFormat>();
         var variants = new List<RpcWireFormat>();
+        var backendOnlyFormatKeys = BackendOnlyFormatKeys;
         foreach (var format in _formats.Values) {
             if (format.CompressionFormat is not null || format.DataFormat != DataFormat.Bytes)
                 continue;
@@ -146,8 +147,11 @@ public sealed class RpcWireFormatConfiguration : IReadOnlyDictionary<string, Rpc
                 throw new InvalidOperationException($"Format '{variant.Key}' is already added.");
 
             variants.Add(variant);
+            if (backendOnlyFormatKeys.Contains(format.Key))
+                backendOnlyFormatKeys = backendOnlyFormatKeys.Add(variant.Key);
         }
         Add(variants);
+        BackendOnlyFormatKeys = backendOnlyFormatKeys;
     }
 
     // Adds "msgpack6k" and "msgpack6ck" (keyed MessagePack, see RpcDefaultWireFormats.MessagePackV6K)

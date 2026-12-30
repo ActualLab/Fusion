@@ -30,7 +30,7 @@ public static class CancellationTokenExt
     public static CancellationTokenSource LinkWith(this CancellationToken token1, CancellationToken token2, TimeSpan cancelAfter)
     {
         var cts = CancellationTokenSource.CreateLinkedTokenSource(token1, token2);
-        cts.CancelAfter(cancelAfter);
+        CancelAfterUnlessInfinite(cts, cancelAfter);
         return cts;
     }
 
@@ -47,7 +47,7 @@ public static class CancellationTokenExt
     public static CancellationTokenSource CreateLinkedTokenSource(this CancellationToken cancellationToken, TimeSpan cancelAfter)
     {
         var cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        cts.CancelAfter(cancelAfter);
+        CancelAfterUnlessInfinite(cts, cancelAfter);
         return cts;
     }
 
@@ -129,6 +129,16 @@ public static class CancellationTokenExt
         return tcs.Task;
     }
 
+    // Private methods
+
+    // CancelAfter throws on TimeSpanExt.Infinite
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static void CancelAfterUnlessInfinite(CancellationTokenSource cancellationTokenSource, TimeSpan delay)
+    {
+        if (delay != TimeSpanExt.Infinite)
+            cancellationTokenSource.CancelAfter(delay);
+    }
+
     // Nested types
 
     /// <summary>
@@ -146,7 +156,7 @@ public static class CancellationTokenExt
             _cancellationDelay = cancellationDelay;
             _registration = cancellationToken.Register(static state => {
                 var self = (DelayedCancellationTokenSource)state!;
-                self.CancelAfter(self._cancellationDelay);
+                CancelAfterUnlessInfinite(self, self._cancellationDelay);
             }, this);
         }
 

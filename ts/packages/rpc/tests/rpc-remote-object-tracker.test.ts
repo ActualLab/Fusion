@@ -58,6 +58,37 @@ describe('RpcRemoteObjectTracker.reconnectAll', () => {
         expect(last.disconnectCount).toBe(0);
     });
 
+    it('processes only the given objects', () => {
+        const tracker = new RpcRemoteObjectTracker();
+        const old = new StubObject(1, false);
+        register(tracker, old);
+        const objects = tracker.getAll();
+        const added = new StubObject(2, false);
+        register(tracker, added);
+
+        tracker.reconnectAll(objects);
+
+        expect(old.disconnectCount).toBe(1);
+        expect(added.disconnectCount).toBe(0);
+    });
+
+    it('skips objects removed or replaced after the snapshot', () => {
+        const tracker = new RpcRemoteObjectTracker();
+        const removed = new StubObject(1, true);
+        const replaced = new StubObject(2, true);
+        register(tracker, removed, replaced);
+        const objects = tracker.getAll();
+        tracker.unregister(removed as unknown as IRpcObject);
+        const replacement = new StubObject(2, true);
+        register(tracker, replacement);
+
+        tracker.reconnectAll(objects);
+
+        expect(removed.reconnectCount).toBe(0);
+        expect(replaced.reconnectCount).toBe(0);
+        expect(replacement.reconnectCount).toBe(0);
+    });
+
     function register(tracker: RpcRemoteObjectTracker, ...objects: StubObject[]): void {
         for (const obj of objects)
             tracker.register(obj as unknown as IRpcObject);

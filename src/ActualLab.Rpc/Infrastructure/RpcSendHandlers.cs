@@ -70,7 +70,11 @@ public static class RpcSendHandlers
             if (error is null || IsAutoHandledError(error))
                 return;
 
-            transport.Peer.Log.LogError(error, "Failed to send response for call #{CallId}", message.RelatedId);
+            // The client still waits for the response, see PropagateToInboundCall.
+            // This one has no headers and uses the default handler, so it can't get here again.
+            var peer = transport.Peer;
+            peer.Hub.SystemCallSender.Error(peer, message.RelatedId, error);
+            peer.Log.LogError(error, "Failed to send response for call #{CallId}", message.RelatedId);
         };
 
     // Helper methods

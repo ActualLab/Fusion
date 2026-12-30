@@ -257,7 +257,7 @@ Search for `<Using>` to get the full list. Avoid adding explicit usings for glob
 - **Any razor code**: opening brace on **same line** (K&R style).
 
 So in particular, the opening brace must be on **same line** (K&R style) for the following:
-- Properties, accessors, local methods, anonymous methods
+- Properties, accessors, local functions, anonymous methods
 - If blocks, case blocks, and all other blocks that could be used inside method bodies
 
 Example:
@@ -278,6 +278,11 @@ public string PropertyName {
 var action = () => {
     // body
 };
+
+// Local function - brace on same line
+void LocalFunction() {
+    // body
+}
 ```
 
 ### Blank Lines
@@ -762,6 +767,20 @@ public override async Task Require(CancellationToken cancellationToken)
         .ToList();
     ```
 
+11. **Do not call `CancellationTokenSource.CreateLinkedTokenSource(...)`** directly.
+    Use the `CancellationTokenExt` methods instead; both have overloads with a timeout:
+    ```csharp
+    // Wrong
+    using var cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, StopToken);
+
+    // Correct: two tokens
+    using var cts = cancellationToken.LinkWith(StopToken);
+    using var cts = cancellationToken.LinkWith(StopToken, timeout);
+
+    // Correct: one token
+    using var cts = cancellationToken.CreateLinkedTokenSource();
+    using var cts = cancellationToken.CreateLinkedTokenSource(timeout);
+    ```
 
 ### Test Conventions
 

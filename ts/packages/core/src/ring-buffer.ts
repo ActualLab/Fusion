@@ -65,6 +65,18 @@ export class RingBuffer<T> {
         return head;
     }
 
+    /** Remove the tail item. Throws if the buffer is empty. */
+    pullTail(): T {
+        if (this._count === 0)
+            throw new Error('RingBuffer is empty.');
+
+        this._end = (this._end + this.capacity - 1) % this.capacity;
+        const tail = this._buffer[this._end] as T;
+        this._buffer[this._end] = undefined;
+        this._count--;
+        return tail;
+    }
+
     /**
      * Advance the head by `skipCount` slots, releasing references to skipped
      * items so they can be garbage-collected.

@@ -115,7 +115,7 @@ describe('R11 — RpcStreamSender.onAck guards', () => {
 
     function newSender(pair: Pair, allowReconnect = true): RpcStreamSender<string> {
         const sender = new RpcStreamSender<string>(
-            pair.serverPeer, 256, 128, allowReconnect);
+            pair.serverPeer, 30, 61, allowReconnect);
         pair.serverPeer.sharedObjects.register(sender);
         return sender;
     }

@@ -5,6 +5,7 @@ import {
     RpcRemoteExecutionMode,
     defineRpcService,
     IncreasingSeqCompressor,
+    RpcSystemCalls,
 } from '../src/index.js';
 import { RpcTestConnection } from './rpc-test-connection.js';
 import { FORMATS } from './rpc-test-helpers.js';
@@ -185,40 +186,67 @@ describe.each(FORMATS)('RPC $sys.Reconnect protocol [%s]', (wireFormatKey) => {
         expect(invocationCounter.n).toBe(1);
     });
 
-    it('Test 3.6 — a call without AllowResend stays pending when the reconciliation fails', async () => {
-        serverHub.addService(NoResendServiceDef, {
-            delayed: async (msArg: unknown, marker: unknown) => {
-                invocationCounter.n++;
-                await delay(msArg as number);
-                return `${String(marker)}:done`;
-            },
+    // isLost: the server doesn't know the calls any more, so nothing but the client can complete them
+    it.each([
+        ['error', false], ['malformed', false], ['silent', false],
+        ['error', true], ['malformed', true], ['silent', true],
+    ] as const)(
+        'should resend or fail calls on a failed reconciliation: %s, isLost=%s', async (reply, isLost) => {
+            // arrange
+            for (const serviceDef of [SlowServiceDef, NoResendServiceDef])
+                serverHub.addService(serviceDef, {
+                    delayed: async (msArg: unknown, marker: unknown) => {
+                        invocationCounter.n++;
+                        await delay(msArg as number);
+                        return `${String(marker)}:done`;
+                    },
+                });
+            const cancelledIds = overrideReconnect(serverHub, reply);
+            conn.clientPeer.reconnectCallTimeoutMs = 50;
+            const resendable = clientHub.addClient<ISlowService>(conn.clientPeer, SlowServiceDef).delayed(200, 'a');
+            const other = clientHub.addClient<ISlowService>(conn.clientPeer, NoResendServiceDef).delayed(200, 'b');
+            let otherError: unknown;
+            other.catch((e: unknown) => { otherError = e; });
+            await delay(20);
+            const otherId = Math.max(...conn.clientPeer.outboundCalls.activeCallIds());
+
+            // act
+            await conn.disconnect(/* releaseServerPeer */ isLost);
+            await conn.connect(/* isPeerChanged */ false);
+            await delay(80);
+
+            // assert
+            expect(String(otherError)).toContain('AllowResend is not set');
+            // The timed out $sys.Reconnect itself isn't cancelled: the server completed it, as far as we know
+            expect(cancelledIds).toEqual([otherId]);
+            expect(await resendable).toBe('a:done');
+            expect(invocationCounter.n).toBe(isLost ? 3 : 2);
+            expect(conn.clientPeer.outboundCalls.size).toBe(0);
         });
-        const client = clientHub.addClient<ISlowService>(conn.clientPeer, NoResendServiceDef);
-
-        // The server may still know the call, but we can't find that out
-        (conn.clientPeer as unknown as { _reconcileReconnect(): Promise<null> })
-            ._reconcileReconnect = () => Promise.resolve(null);
-
-        const promise = client.delayed(300, 'unsure');
-        let isSettled = false;
-        const outcome = promise.then(
-            (v: string) => { isSettled = true; return v; },
-            () => { isSettled = true; return 'rejected'; });
-
-        await delay(20);
-        expect(invocationCounter.n).toBe(1);
-
-        await conn.disconnect(/* releaseServerPeer */ true);
-        await conn.connect(/* isPeerChanged */ false);
-        await delay(100);
-
-        expect(isSettled).toBe(false);
-        expect(invocationCounter.n).toBe(1);
-        serverHub.close();
-        clientHub.close();
-        await outcome;
-    });
 });
+
+/** Makes the server reply to `$sys.Reconnect` in a wrong way. Returns the ids of the calls it's told to cancel. */
+function overrideReconnect(hub: RpcHub, reply: 'error' | 'malformed' | 'silent'): number[] {
+    const cancelledIds: number[] = [];
+    const handler = hub.systemCallHandler;
+    const handle = handler.handle.bind(handler);
+    handler.handle = (message, args, peer) => {
+        const id = message.RelatedId ?? 0;
+        if (message.Method === RpcSystemCalls.cancel)
+            cancelledIds.push(id);
+        if (message.Method !== RpcSystemCalls.reconnect) {
+            handle(message, args, peer);
+            return;
+        }
+
+        const connection = peer.connection!;
+        if (reply === 'error')
+            hub.systemCallSender.error(connection, peer.wireFormat, id, new Error('Too late'));
+        else if (reply === 'malformed')
+            hub.systemCallSender.ok(connection, peer.wireFormat, id, { a: 1 });
+    };
+    return cancelledIds;
+}
 
 describe('IncreasingSeqCompressor sanity-check for the reconnect wire format', () => {
     it('round-trips a sorted call-ID set', () => {

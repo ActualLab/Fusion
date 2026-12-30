@@ -203,6 +203,10 @@ This is useful for hierarchical data like tables with rows, where each row has i
 
 These defaults work well for most scenarios. Adjust them if you need different throughput/latency tradeoffs.
 
+`AckAdvance` can't exceed `RpcLimits.MaxAckAdvance` (2048), and `AckPeriod` can exceed neither
+`RpcLimits.MaxAckPeriod` (1024) nor `AckAdvance`: the producer stops after `AckAdvance` items, so a consumer
+that acks less often would never send its first ack. Sending a stream with other values fails with an error.
+
 ::: tip AckAdvance vs BufferSize
 `AckAdvance` is the **wire-level flow-control window**: the producer can have at most `AckAdvance` items in flight (sent but not yet acknowledged). `BufferSize` is a **local-only** hint controlling the sender's in-memory ring buffer. When `BufferSize > AckAdvance`, real-time streams pre-buffer items past the in-flight window so a freshly arrived ACK can be served from RAM instead of waiting on the source. `BufferSize` smaller than `AckAdvance` (and non-zero) is clamped up to `AckAdvance` and logs a warning.
 :::

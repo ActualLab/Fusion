@@ -51,6 +51,22 @@ describe('RingBuffer', () => {
         expect(() => rb.pullHead()).toThrow();
     });
 
+    it('pullTail returns items LIFO and keeps the buffer usable after a wrap-around', () => {
+        const rb = new RingBuffer<number>(3);
+        for (let i = 0; i < 3; i++) rb.pushTail(i);
+        rb.moveHead(2);
+        rb.pushTail(3);
+
+        expect(rb.pullTail()).toBe(3);
+        expect(rb.pullTail()).toBe(2);
+        expect(rb.isEmpty).toBe(true);
+        expect(() => rb.pullTail()).toThrow();
+
+        rb.pushTail(4);
+        rb.pushTail(5);
+        expect(rb.toArray()).toEqual([4, 5]);
+    });
+
     it('moveHead advances past multiple items', () => {
         const rb = new RingBuffer<number>(5);
         for (let i = 0; i < 5; i++) rb.pushTail(i);

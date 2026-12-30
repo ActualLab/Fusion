@@ -49,7 +49,43 @@ public class RpcActivityInjectorTest(ITestOutputHelper @out) : TestBase(@out)
         activityContext.Should().Be(default(ActivityContext));
     }
 
+    [Theory]
+    [InlineData(0)]
+    [InlineData(RpcActivityInjector.MaxTraceStateLength + 1)]
+    public void EmptyOrOverLimitTraceStateShouldNotBeInjected(int traceStateLength)
+    {
+        // arrange
+        var context = NewContext(NewTraceState(traceStateLength));
+        // The old trace state belongs to another trace parent
+        var oldHeaders = NewHeaders(TraceParent, "old=1").With(new RpcHeader("h", "1"));
+
+        // act
+        var headers = RpcActivityInjector.Inject(null, context);
+        var replacedHeaders = RpcActivityInjector.Inject(oldHeaders, context);
+
+        // assert
+        headers.Select(x => x.Key).Should().Equal(WellKnownRpcHeaders.W3CTraceParent);
+        replacedHeaders.Select(x => x.Key).Should().BeEquivalentTo(
+            [WellKnownRpcHeaders.W3CTraceParent, new RpcHeader("h", "").Key]);
+    }
+
+    [Fact]
+    public void TraceStateAtLimitShouldBeInjected()
+    {
+        // arrange
+        var traceState = NewTraceState(RpcActivityInjector.MaxTraceStateLength);
+
+        // act
+        var headers = RpcActivityInjector.Inject(null, NewContext(traceState));
+
+        // assert
+        headers.TryGet(WellKnownRpcHeaders.W3CTraceState).Should().Be(traceState);
+    }
+
     // Private methods
+
+    private static ActivityContext NewContext(string traceState)
+        => new(ActivityTraceId.CreateRandom(), ActivitySpanId.CreateRandom(), ActivityTraceFlags.Recorded, traceState);
 
     private static RpcHeader[] NewHeaders(string traceParent, string? traceState)
     {

@@ -72,8 +72,8 @@ describe('parseStreamRef', () => {
             expect(ref).not.toBeNull();
             expect(ref!.hostId).toBe('host-def');
             expect(ref!.localId).toBe(7);
-            expect(ref!.ackPeriod).toBe(256);
-            expect(ref!.ackAdvance).toBe(128);
+            expect(ref!.ackPeriod).toBe(30);
+            expect(ref!.ackAdvance).toBe(61);
             expect(ref!.allowReconnect).toBe(true);
         });
 
@@ -1036,7 +1036,7 @@ describe('RpcStreamRef wire format', () => {
             BufferSize: 999,
         });
         expect(refLegacy).not.toBeNull();
-        expect(refLegacy!.ackAdvance).toBe(128); // default — BufferSize key is unrecognized
+        expect(refLegacy!.ackAdvance).toBe(61); // default — BufferSize key is unrecognized
 
         const refNew = parseStreamRef({
             SerializedId: ['h', 7],

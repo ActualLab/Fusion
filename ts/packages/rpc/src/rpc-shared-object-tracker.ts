@@ -30,10 +30,14 @@ export class RpcSharedObjectTracker {
             this._objects.delete(localId);
     }
 
-    disconnectAll(): void {
-        for (const obj of this._objects.values()) {
+    getAll(): IRpcObject[] {
+        return [...this._objects.values()];
+    }
+
+    disconnectAll(objects = this.getAll()): void {
+        for (const obj of objects) {
             obj.disconnect();
+            this.unregister(obj);
         }
-        this._objects.clear();
     }
 }

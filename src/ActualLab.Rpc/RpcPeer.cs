@@ -333,6 +333,8 @@ public abstract class RpcPeer : WorkerBase, IHasId<Guid>
                     connectionState = SetConnectionState(
                         connectionState.Value.NextHandshaking(connection, readerTokenSource),
                         connectionState).RequireNonFinal();
+                    if (IsConnectionSuperseded(connection))
+                        continue; // The next iteration disposes it
 
                     // Get inbound message reader from the connection
                     reader = connection.InboundMessages.GetAsyncEnumerator(readerToken);
@@ -431,10 +433,11 @@ public abstract class RpcPeer : WorkerBase, IHasId<Guid>
                     if (connectionUptimeHistogram is not null)
                         connectionUptimeStartedAt = Hub.CpuClock.Now;
                     connectedAt = Hub.CpuClock.Now;
+                    var objectsToReconnect = RemoteObjects.GetObjectsToReconnect();
                     maintainTask = Task.Run(async () => {
                         var tasks = new List<Task> {
                             SharedObjects.Maintain(connectionStateValue, readerToken),
-                            RemoteObjects.Maintain(connectionStateValue, readerToken),
+                            RemoteObjects.Maintain(connectionStateValue, objectsToReconnect, readerToken),
                             OutboundCalls.Maintain(connectionStateValue, readerToken)
                         };
                         if (sentCalls is not null) {
@@ -633,6 +636,10 @@ public abstract class RpcPeer : WorkerBase, IHasId<Guid>
     protected virtual bool IsTerminalError(Exception error)
         => Options.TerminalErrorDetector.Invoke(this, error);
 
+    // Called once the connection is exposed via ConnectionState, but before its handshake
+    protected virtual bool IsConnectionSuperseded(RpcConnection connection)
+        => false;
+
     protected virtual RpcHandshake CreateHandshake(int index)
         => new(Id, Versions, Hub.Id, RpcHandshake.CurrentProtocolVersion, index);
 
@@ -659,16 +666,16 @@ public abstract class RpcPeer : WorkerBase, IHasId<Guid>
 
     private void OnRouteChanged()
     {
-        // Rerouting must happen here, synchronously - i.e. before RpcHub's own WhenChanged
-        // continuation can dispose this peer. It's the last moment the connection is still
-        // usable, and thus the only chance for the $sys.Cancel-s of the rerouted calls to
-        // reach the remote peer and stop the executions this peer is about to abandon.
+        // Rerouting must happen here, synchronously, i.e. before the disposal below. It's the last
+        // moment the connection is still usable, and thus the only chance for the $sys.Cancel-s of
+        // the rerouted calls to reach the remote peer and stop the executions this peer is about to abandon.
         try {
             OutboundCalls.TryReroute();
         }
         catch (Exception e) {
             Log.LogWarning(e, "'{Route}': failed to reroute outbound calls on route change", Route);
         }
+        Log.LogWarning("'{Route}': Route is changed, disposing the peer", Route);
         _ = Task.Run(DisposeAsync, CancellationToken.None);
     }
 

@@ -71,6 +71,27 @@ public class RpcDelayActionTest(ITestOutputHelper @out) : RpcLocalTestBase(@out)
         timeout.TimeoutKind.Should().Be(RpcTimeoutKind.Delay);
     }
 
+    [Fact]
+    public async Task FailingDelayHandlerShouldNotAffectOtherCalls()
+    {
+        // arrange
+        await using var services = CreateServices(s => s.AddSingleton(_ => RpcOutboundCallOptions.Default with {
+            DelayHandler = (call, _) => call.MethodDef.Name == "IgnoreDelay:2"
+                ? throw new InvalidOperationException("Failed.")
+                : RpcDelayedCallAction.Abort,
+        }));
+        var client = services.RpcHub().GetClient<ITestDelayActionService>();
+        await client.DefaultDelay(TimeSpan.FromMilliseconds(1)); // Warm up
+
+        // act
+        var failingHandlerCallTask = client.IgnoreDelay(TimeSpan.FromSeconds(2));
+        await Assert.ThrowsAsync<RpcTimeoutException>(() => client.AbortOnDelay(TimeSpan.FromSeconds(30)));
+        await Assert.ThrowsAsync<RpcTimeoutException>(() => client.AbortOnDelay(TimeSpan.FromSeconds(30)));
+
+        // assert
+        (await failingHandlerCallTask).Should().Be(TimeSpan.FromSeconds(2));
+    }
+
     // Private methods
 
     private static async Task<RpcOutboundCall> WaitForCall(RpcPeer peer, string methodName)

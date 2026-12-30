@@ -9,6 +9,7 @@ public class RpcRerouteCancellationTest(ITestOutputHelper @out) : RpcLocalTestBa
     private readonly TestReroutableRef _clientRef = new();
     private readonly RpcRef _serverRef = RpcRef.NewServer("test-reroutable", RpcTestBase.DefaultWireFormat);
     private RpcRef? _rerouteTarget;
+    private int _routerFailureCount;
 
     protected override void ConfigureServices(ServiceCollection services)
     {
@@ -17,7 +18,9 @@ public class RpcRerouteCancellationTest(ITestOutputHelper @out) : RpcLocalTestBa
         rpc.AddServerAndClient<ITestRerouteService, TestRerouteService>();
         services.AddSingleton<TestRerouteState>();
         services.AddSingleton<RpcOutboundCallOptions>(_ => RpcOutboundCallOptions.Default with {
-            RouterFactory = _ => _ => Volatile.Read(ref _rerouteTarget) ?? _clientRef,
+            RouterFactory = _ => _ => Interlocked.Decrement(ref _routerFailureCount) >= 0
+                ? throw new InvalidOperationException("The router failed.")
+                : Volatile.Read(ref _rerouteTarget) ?? _clientRef,
         });
     }
 
@@ -50,6 +53,27 @@ public class RpcRerouteCancellationTest(ITestOutputHelper @out) : RpcLocalTestBa
             () => state.CancelCount.Should().Be(1),
             TimeSpan.FromSeconds(5));
         state.StartCount.Should().Be(1);
+    }
+
+    [Fact]
+    public async Task FailingRouterShouldNotKeepCallsOnTheOldPeer()
+    {
+        // arrange
+        await using var services = CreateServices();
+        var state = services.GetRequiredService<TestRerouteState>();
+        var client = services.RpcHub().GetClient<ITestRerouteService>();
+        for (var i = 0; i < 3; i++)
+            _ = client.Run(i, CancellationToken.None);
+        await TestExt.When(() => state.StartCount.Should().Be(3), TimeSpan.FromSeconds(5));
+
+        // act
+        Volatile.Write(ref _rerouteTarget, RpcRef.NewClient("test-reroute-nowhere"));
+        Volatile.Write(ref _routerFailureCount, 1);
+        _clientRef.Reset();
+
+        // assert
+        await TestExt.When(() => state.CancelCount.Should().Be(3), TimeSpan.FromSeconds(5));
+        state.StartCount.Should().Be(3);
     }
 
     // Nested types

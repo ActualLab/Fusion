@@ -84,13 +84,113 @@ public class RpcStreamMessagePackFormatterTest(ITestOutputHelper @out) : TestBas
         }
     }
 
+    [Fact]
+    public async Task ReceivedStreamShouldFailWhenItsAckAdvanceExceedsLimit()
+    {
+        // arrange
+        await using var senderServices = NewServices(RpcLimits.Default with { MaxAckAdvance = 5000 });
+        await using var services = NewServices();
+        var peer = NewPeer(services);
+        var data = Write(senderServices, new RpcStream<int>(AsyncEnumerable.Empty<int>()) { AckAdvance = 2049 });
+        var stream = Read(services, peer, data);
+
+        // act
+        var enumerate = async () => await stream.ToListAsync();
+
+        // assert
+        await enumerate.Should().ThrowAsync<RpcResourceLimitExceededException>();
+        peer.RemoteObjects.Get(stream.Id.LocalId).Should().BeNull();
+    }
+
+#if NET8_0_OR_GREATER
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void NerdbankShouldReadAndWriteTheSameLayout(bool isRealTime, bool allowReconnect)
+    {
+        // arrange
+        using var services = NewServices();
+        var peer = NewPeer(services);
+        var stream = new RpcStream<int>(AsyncEnumerable.Empty<int>()) {
+            AckPeriod = 7,
+            AckAdvance = 300,
+            IsRealTime = isRealTime,
+            AllowReconnect = allowReconnect,
+        };
+
+        // act
+        var data = Write(services, stream);
+        var nerdbankData = Write(services, stream, NerdbankMessagePackByteSerializer.Default);
+        var read = Read(services, peer, data, NerdbankMessagePackByteSerializer.Default);
+
+        // assert
+        nerdbankData.Should().Equal(data);
+        read.Id.Should().Be(stream.Id);
+        read.AckPeriod.Should().Be(7);
+        read.AckAdvance.Should().Be(300);
+        read.IsRealTime.Should().Be(isRealTime);
+        read.AllowReconnect.Should().Be(allowReconnect);
+    }
+
+    [Fact]
+    public void NerdbankShouldReadStreamsWithoutFlags()
+    {
+        // arrange
+        // Older Nerdbank converters wrote just the first 3 keys
+        using var services = NewServices();
+        var peer = NewPeer(services);
+        var stream = new RpcStream<int>(AsyncEnumerable.Empty<int>()) { AckPeriod = 7, AckAdvance = 9 };
+        var data = Write(services, stream);
+        var allowReconnectKey = new List<byte>();
+        AddKey(allowReconnectKey, "AllowReconnect");
+        data[0] = 0x83;
+        data = data[..data.AsSpan().IndexOf(allowReconnectKey.ToArray())];
+
+        // act
+        var read = Read(services, peer, data, NerdbankMessagePackByteSerializer.Default);
+
+        // assert
+        read.Id.Should().Be(stream.Id);
+        read.AckPeriod.Should().Be(7);
+        read.AckAdvance.Should().Be(9);
+        read.IsRealTime.Should().BeFalse();
+        read.AllowReconnect.Should().BeTrue();
+    }
+#endif
+
     // Private methods
 
-    private static ServiceProvider NewServices()
-        => new ServiceCollection()
+    private static byte[] Write(ServiceProvider services, RpcStream<int> stream, IByteSerializer? serializer = null)
+    {
+        using var _ = new RpcOutboundContext(NewPeer(services)).Activate();
+        using var buffer = (serializer ?? MessagePackByteSerializer.Default).Write(stream);
+        return buffer.WrittenMemory.ToArray();
+    }
+
+    private static RpcStream<int> Read(
+        ServiceProvider services, RpcPeer peer, ReadOnlyMemory<byte> data, IByteSerializer? serializer = null)
+    {
+        var previousContext = RpcInboundContext.Current;
+        RpcInboundContext.Current = NewInboundContext(services, peer);
+        try {
+            return (serializer ?? MessagePackByteSerializer.Default).Read<RpcStream<int>>(ref data);
+        }
+        finally {
+            RpcInboundContext.Current = previousContext;
+        }
+    }
+
+    private static ServiceProvider NewServices(RpcLimits? limits = null)
+    {
+        var services = new ServiceCollection()
             .AddLogging(b => b.SetMinimumLevel(LogLevel.Warning))
-            .AddRpc().Services
-            .BuildServiceProvider();
+            .AddRpc().Services;
+        if (limits is not null)
+            services.AddSingleton(limits);
+        return services.BuildServiceProvider();
+    }
 
     private static RpcClientPeer NewPeer(ServiceProvider services)
         => new(services.RpcHub(), RpcRef.NewClient("stream-formatter-test").Route);

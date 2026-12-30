@@ -118,16 +118,8 @@ public sealed class RpcSystemCallSender : RpcServiceBase
         RpcPeer peer, long callId, Exception error,
         RpcHeader[]? headers = null)
     {
-        if (peer.StopToken.IsCancellationRequested) {
-            // The peer is stopping, we may omit sending the call result here
-            var stopMode = RpcPeerStopModeExt.ComputeFor(peer);
-            if (stopMode == RpcPeerStopMode.KeepInboundCallsIncomplete) {
-                // We must keep all inbound calls incomplete - assuming they're getting aborted with
-                // either OperationCanceledException or ObjectDisposedException.
-                if (error is OperationCanceledException || error.IsServiceProviderDisposedException())
-                    return;
-            }
-        }
+        if (MustOmitError(peer, error))
+            return;
 
         var context = new RpcOutboundContext(peer, callId, headers);
         var call = context.PrepareCallForSendNoWait(ErrorMethodDef, ArgumentList.New(error.ToExceptionInfo()))!;
@@ -141,6 +133,11 @@ public sealed class RpcSystemCallSender : RpcServiceBase
         RpcHeader[]? headers,
         Exception? traceError)
     {
+        if (MustOmitError(peer, error)) {
+            inboundCall.CompleteTrace(traceError);
+            return;
+        }
+
         var context = new RpcOutboundContext(peer, inboundCall.Id, headers) {
             InboundCall = inboundCall.TryPrepareTraceCompletion(traceError) ? inboundCall : null,
         };
@@ -233,4 +230,14 @@ public sealed class RpcSystemCallSender : RpcServiceBase
         var call = context.PrepareCallForSendNoWait(EndMethodDef, ArgumentList.New(index, error.ToExceptionInfo()))!;
         call.SendNoWait(needsPolymorphism: false);
     }
+
+    // Private methods
+
+    // A stopping peer in KeepInboundCallsIncomplete mode doesn't report the errors its stop causes: the client
+    // resends these calls on reconnect. RpcRerouteException is an actual response telling it to reroute.
+    private static bool MustOmitError(RpcPeer peer, Exception error)
+        => peer.StopToken.IsCancellationRequested
+            && error is not RpcRerouteException
+            && (error is OperationCanceledException || error.IsServiceProviderDisposedException())
+            && RpcPeerStopModeExt.ComputeFor(peer) == RpcPeerStopMode.KeepInboundCallsIncomplete;
 }

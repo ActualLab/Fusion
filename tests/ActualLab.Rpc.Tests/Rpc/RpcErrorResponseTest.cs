@@ -3,6 +3,7 @@ using ActualLab.Internal;
 using ActualLab.Reflection;
 using ActualLab.Resilience;
 using ActualLab.Rpc;
+using ActualLab.Rpc.Diagnostics;
 using ActualLab.Rpc.Infrastructure;
 using ActualLab.Rpc.Internal;
 using ActualLab.Rpc.Testing;
@@ -126,6 +127,27 @@ public class RpcErrorResponseTest(ITestOutputHelper @out) : RpcLocalTestBase(@ou
         await Assert.ThrowsAsync<RpcException>(() => callTask.WaitAsync(TimeSpan.FromSeconds(10)));
     }
 
+    [Theory]
+    [InlineData(typeof(RpcRerouteException), true)]
+    [InlineData(typeof(TaskCanceledException), false)]
+    public async Task StoppedServerPeerShouldOmitOnlyItsOwnCancellation(Type errorType, bool isSent)
+    {
+        // arrange
+        var outboundCalls = new ConcurrentQueue<string>();
+        await using var services = CreateServices(s => s.AddSingleton(_ => RpcDiagnosticsOptions.Default with {
+            CallLoggerFactory = (peer, _, _) => new CallRecorder(peer, outboundCalls),
+        }));
+        var peer = new RpcServerPeer(services.RpcHub(), RpcRef.NewServer("stopped").Route);
+        await peer.DisposeAsync();
+        var error = (Exception)errorType.CreateInstance();
+
+        // act
+        services.GetRequiredService<RpcSystemCallSender>().Error(peer, 1, error);
+
+        // assert
+        outboundCalls.Count(x => x == "Error:1").Should().Be(isSent ? 1 : 0);
+    }
+
     // Private methods
 
     private static ExceptionInfo ToExceptionInfo<TException>()
@@ -148,5 +170,14 @@ public class RpcErrorResponseTest(ITestOutputHelper @out) : RpcLocalTestBase(@ou
             await Task.Delay(25);
         }
         throw new TimeoutException("No outbound call was registered.");
+    }
+
+    // Nested types
+
+    private sealed class CallRecorder(RpcPeer peer, ConcurrentQueue<string> outboundCalls)
+        : RpcCallLogger(peer, peer.Hub.Services.LogFor<CallRecorder>(), LogLevel.Error)
+    {
+        public override void LogOutbound(RpcOutboundCall call, RpcOutboundMessage message)
+            => outboundCalls.Enqueue(call.MethodDef.Name);
     }
 }

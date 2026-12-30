@@ -351,9 +351,13 @@ public readonly struct RpcBuilder
         if (mustValidate && !typeof(IRpcMiddleware).IsAssignableFrom(middlewareType))
             throw ActualLab.Internal.Errors.MustBeAssignableTo<IRpcMiddleware>(middlewareType, nameof(middlewareType));
 
-        Services.RemoveAll(d =>
-            d.ImplementationType == middlewareType
-            && d.ServiceType == typeof(IRpcMiddleware));
+        Services.RemoveAll(d => d.ServiceType == typeof(IRpcMiddleware) && GetMiddlewareType(d) == middlewareType);
         return this;
+
+        // The return type of a factory delegate is all we can tell without invoking it
+        static Type? GetMiddlewareType(ServiceDescriptor d)
+            => d.ImplementationType
+                ?? d.ImplementationInstance?.GetType()
+                ?? d.ImplementationFactory?.GetType().GenericTypeArguments[1];
     }
 }

@@ -111,14 +111,21 @@ public class RpcRemoteObjectTracker : RpcObjectTracker, IEnumerable<IRpcObject>
         return _storage.TryRemove(localId, weakRef);
     }
 
-    public async Task Maintain(RpcPeerConnectionState connectionState, CancellationToken cancellationToken)
+    public Task Maintain(RpcPeerConnectionState connectionState, CancellationToken cancellationToken)
+        => Maintain(connectionState, GetObjectsToReconnect(), cancellationToken);
+
+    internal async Task Maintain(
+        RpcPeerConnectionState connectionState,
+        ICollection<WeakReference<IRpcObject>> objectsToReconnect,
+        CancellationToken cancellationToken)
     {
         try {
             var remotePeerId = connectionState.Handshake!.RemotePeerId;
-            foreach (var (_, weakRef) in _storage)
+            foreach (var weakRef in objectsToReconnect)
                 if (weakRef.TryGetTarget(out var target)) {
+                    // The synchronous part of Reconnect still runs before the first keep-alive
                     if (target.Id.HostId == remotePeerId)
-                        _ = Reconnect(target, cancellationToken); // Its synchronous part still runs before the first keep-alive
+                        _ = Reconnect(target, cancellationToken);
                     else
                         target.Disconnect();
                 }
@@ -163,6 +170,13 @@ public class RpcRemoteObjectTracker : RpcObjectTracker, IEnumerable<IRpcObject>
         foreach (var obj in objects)
             obj?.Disconnect();
     }
+
+    // Protected/internal methods
+
+    // Must be called before the first message of a new connection is processed: any object registered after that
+    // may belong to this connection, so there is nothing to reconnect
+    internal ICollection<WeakReference<IRpcObject>> GetObjectsToReconnect()
+        => _storage.Values; // It's a snapshot
 
     // Private methods
 

@@ -70,6 +70,8 @@ public class RpcWebSocketServer : RpcServiceBase
         }
 
         WebSocket? webSocket = null;
+        CancellationTokenSource? stopTokenSource = null;
+        RpcWebSocketTransport? transport = null;
         RpcConnection? connection = null;
         RpcRef? rpcRef = null;
         try {
@@ -136,8 +138,8 @@ public class RpcWebSocketServer : RpcServiceBase
                 .KeylessSet(webSocket);
             var webSocketOwner = new WebSocketOwner(peer.Route.ToString(), webSocket, Services);
             var transportOptions = WebSocketClientOptions.WebSocketTransportOptionsFactory.Invoke(peer, properties);
-            var stopTokenSource = cancellationToken.CreateLinkedTokenSource();
-            var transport = new RpcWebSocketTransport(transportOptions, peer, webSocketOwner, stopTokenSource) {
+            stopTokenSource = cancellationToken.CreateLinkedTokenSource();
+            transport = new RpcWebSocketTransport(transportOptions, peer, webSocketOwner, stopTokenSource) {
                 OwnsWebSocketOwner = false,
             };
             connection = await PeerOptions.ServerConnectionFactory
@@ -173,6 +175,11 @@ public class RpcWebSocketServer : RpcServiceBase
             }
         }
         finally {
+            // Normally it's closed by now, unless the connection was never handed to the peer
+            if (transport is not null)
+                await transport.DisposeAsync().ConfigureAwait(false);
+            else
+                stopTokenSource?.Dispose();
             webSocket?.Dispose();
         }
     }

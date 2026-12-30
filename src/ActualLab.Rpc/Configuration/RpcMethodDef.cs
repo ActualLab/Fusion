@@ -137,7 +137,8 @@ public partial class RpcMethodDef : MethodDef
         LocalExecutionMode = (Attribute?.LocalExecutionMode ?? RpcLocalExecutionMode.Default)
             .Or(Service.LocalExecutionMode);
         RemoteExecutionMode = NoWait ? 0
-            : Attribute?.RemoteExecutionMode ?? Service.RemoteExecutionMode;
+            : Attribute is { HasRemoteExecutionMode: true } ? Attribute.RemoteExecutionMode
+            : Service.RemoteExecutionMode;
         LegacyNames = new LegacyNames(MethodInfo, $":{ParameterTypes.Length}");
 
         // Call tracing

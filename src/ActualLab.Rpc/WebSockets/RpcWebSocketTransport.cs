@@ -163,7 +163,6 @@ public sealed class RpcWebSocketTransport : RpcFrameBasedTransport
                     throw Errors.InvalidWebSocketMessageType(messageType, MessageType);
 
                 buffer.Advance(count);
-                Meters.IncomingFrameSizeHistogram.Record(count);
                 if (!endOfMessage) {
                     // The message continues, but there is no room left for it: reject it now rather than
                     // after another read, so its buffer isn't held for as long as the peer stays silent
@@ -175,6 +174,7 @@ public sealed class RpcWebSocketTransport : RpcFrameBasedTransport
                     continue; // Continue reading into the same buffer
                 }
 
+                Meters.IncomingFrameSizeHistogram.Record(buffer.WrittenCount);
                 // The peer's encoder prepends the header's most significant byte - see WriteFrame
                 var header = 0;
                 var frameStart = 0;

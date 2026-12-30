@@ -118,7 +118,8 @@ the .NET client's do. On reconnect, what happens to each call depends on the ser
 
 Regular (non-compute) in-flight calls follow the same rules, so a server that still runs one doesn't
 get it twice. If `$sys.Reconnect` fails or gets no reply within `RpcLimits.reconnectCallTimeoutMs`,
-every call is handled as one the server doesn't know.
+every call is handled as one the server doesn't know: it's re-sent, or fails if its method doesn't have
+`AllowResend`.
 
 Keeping results relies on the server unregistering a compute call once its invalidation is due, so
 that a call invalidated during the outage is reported as unknown. .NET servers do; a TS-hosted

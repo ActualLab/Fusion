@@ -62,7 +62,7 @@ public class RpcRefAddressTest(ITestOutputHelper @out) : TestBase(@out)
 
         // assert
         rpcRef.Should().BeNull();
-        parse.Should().Throw<ArgumentException>();
+        parse.Should().Throw<ArgumentException>().Which.ParamName.Should().Be("id");
     }
 
     [Fact]

@@ -88,6 +88,25 @@ public static partial class ValueTaskExt
         }
     }
 
+    // AsTaskSafely
+
+    // A ValueTask can be consumed only once, and AsTask consumes it, so these methods also replace
+    // the original one with a ValueTask wrapping the resulting Task, which can be used any number of times
+
+    public static Task AsTaskSafely(this ref ValueTask task)
+    {
+        var result = task.AsTask();
+        task = new ValueTask(result);
+        return result;
+    }
+
+    public static Task<T> AsTaskSafely<T>(this ref ValueTask<T> task)
+    {
+        var result = task.AsTask();
+        task = new ValueTask<T>(result);
+        return result;
+    }
+
     // ToUnitTask
 
     public static Task<Unit> ToUnitTask(this ValueTask source)

@@ -3,6 +3,7 @@ import { RetryDelaySeq } from '@actuallab/core';
 import {
     RpcHub,
     RpcClientPeer,
+    RpcStreamSender,
     RpcSystemCalls,
     IncreasingSeqCompressor,
     createRpcClient,
@@ -224,6 +225,27 @@ describe.each<Casing>(['PascalCase', 'camelCase'])('handshake JSON casing [%s]',
 
         // Keyed off RemotePeerId (C# GetPeerChangeKind parity).
         expect(peerChanged).toBe(true);
+    });
+
+    it('keeps a stream sender created by a peerChanged handler', async () => {
+        const state = newState();
+        const { peer, closeWs } = setupClient(state);
+        await peer.whenConnected();
+        await waitFor(() => state.handshakeIndex === 1);
+        const oldSender = new RpcStreamSender<number>(peer);
+        peer.sharedObjects.register(oldSender);
+        let newSender: RpcStreamSender<number> | undefined;
+        peer.peerChanged.add(() => {
+            newSender = new RpcStreamSender<number>(peer);
+            peer.sharedObjects.register(newSender);
+        });
+
+        state.peerId = crypto.randomUUID();
+        closeWs();
+        await waitFor(() => state.handshakeIndex === 2 && oldSender.abortSignal.aborted);
+
+        expect(newSender?.abortSignal.aborted).toBe(false);
+        newSender?.disconnect();
     });
 
     it('propagates a server $sys.Error with message and type name', async () => {

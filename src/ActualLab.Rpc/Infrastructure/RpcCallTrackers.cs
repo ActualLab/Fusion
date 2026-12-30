@@ -264,9 +264,19 @@ public sealed class RpcOutboundCallTracker : RpcCallTracker<RpcOutboundCall>
         // supersedes a terminal error latched earlier - running on the new target beats failing.
         if (Volatile.Read(ref _finalError) is not RpcRerouteException)
             Volatile.Write(ref _finalError, RpcRerouteException.MustReroute());
-        foreach (var call in this)
-            if (call.IsPeerChanged())
+        foreach (var call in this) {
+            bool mustReroute;
+            try {
+                mustReroute = call.IsPeerChanged();
+            }
+            catch (Exception e) {
+                // The caller routes the call again, so it gets the router's error, if it persists
+                Peer.Log.LogError(e, "'{Route}': failed to route call {Call} on route change", Peer.Route, call);
+                mustReroute = true;
+            }
+            if (mustReroute)
                 call.SetMustRerouteError();
+        }
     }
 
     public async Task Maintain(RpcPeerConnectionState connectionState, CancellationToken cancellationToken)
@@ -284,115 +294,140 @@ public sealed class RpcOutboundCallTracker : RpcCallTracker<RpcOutboundCall>
             while (!cancellationToken.IsCancellationRequested) {
                 await Task.Delay(Limits.CallTimeoutCheckPeriod.Next(), cancellationToken).ConfigureAwait(false);
 
-                // When keep-alive is stale, disconnect is imminent (SharedObjects.Maintain handles it).
-                // Don't time out calls here — they'll be resent on reconnect.
-                // This prevents a race on mobile app resume where this loop could time out calls
-                // before the keep-alive disconnect fires and triggers reconnect.
-                if (Moment.CpuNow - Peer.LastKeepAliveAt > keepAliveTimeout)
-                    continue;
-
-                var callCount = 0;
-                var inProgressCallCount = 0;
-                var timeoutCallCount = 0;
-                var mustRefreshCallMetrics = _lastCallMetricsRefreshAt == default
-                    || _lastCallMetricsRefreshAt.Elapsed >= callMetricsPeriod;
-                var mustReportInboundCallMetrics = false;
-                var mustReportOutboundCallMetrics = false;
-                if (mustRefreshCallMetrics) {
-                    _lastCallMetricsRefreshAt = CpuTimestamp.Now;
-                    mustReportInboundCallMetrics = RpcInstruments.OpenInboundCallGauge.IfEnabled() is not null;
-                    mustReportOutboundCallMetrics = RpcInstruments.OpenOutboundCallGauge.IfEnabled() is not null;
+                try {
+                    CheckCalls();
                 }
-                var outboundCallCounts = default(RpcCallStageCounts);
-                delayedCalls.Clear();
-                callsToResend.Clear();
-                foreach (var call in this) {
-                    callCount++;
-                    if (mustReportOutboundCallMetrics)
-                        outboundCallCounts.Add(call.CompletedStage);
-                    if (call.ResultTask.IsCompleted)
-                        continue;
-
-                    inProgressCallCount++;
-                    var timeouts = call.MethodDef.OutboundCallTimeouts;
-                    var startedAt = call.StartedAt;
-                    if (startedAt == default)
-                        continue; // Something is off: call.StartedAt wasn't set
-
-                    var elapsed = Moment.CpuNow - startedAt;
-                    if (elapsed >= timeouts.RunTimeout) {
-                        timeoutCallCount++;
-                        var error = Internal.Errors.CallTimeout(Peer.Ref, timeouts.RunTimeout);
-                        call.SetError(error, context: null, assumeCancelled: false);
-                        Peer.Log.LogError(error,
-                            "'{Route}': call {Call} is timed out ({Elapsed} > {Timeout}), completed stage: {Stage}, routing mode: {RoutingMode}",
-                            Peer.Route, call,
-                            elapsed.ToShortString(), timeouts.RunTimeout.ToShortString(),
-                            call.CompletedStageName, call.Context.RoutingMode);
-                    }
-                    else if (elapsed >= timeouts.DelayTimeout) {
-                        delayedCalls.Add(call);
-                        var action = delayHandler.Invoke(call, Peer);
-
-                        if (action.HasFlag(RpcDelayedCallAction.Log) && delayedCalls.Count <= delayedCallLimit)
-                            Peer.Log.LogWarning(
-                                "'{Route}': call {Call} is delayed ({Elapsed} > {DelayTimeout}), completed stage: {Stage}, routing mode: {RoutingMode}",
-                                Peer.Route, call,
-                                elapsed.ToShortString(), timeouts.DelayTimeout.ToShortString(),
-                                call.CompletedStageName, call.Context.RoutingMode);
-
-                        if (action.HasFlag(RpcDelayedCallAction.Abort)) {
-                            var error = Internal.Errors.DelayTimeout(Peer.Ref, timeouts.DelayTimeout);
-                            call.SetError(error, context: null, assumeCancelled: false);
-                        }
-                        else if (action.HasFlag(RpcDelayedCallAction.Resend))
-                            callsToResend.Add(call);
-                    }
+                catch (Exception e) {
+                    Peer.Log.LogError(e, "'{Route}': outbound call check failed", Peer.Route);
                 }
-
-#if false // Ugly debugging piece
-                if (delayedCalls.Count > 0)
-                    WriteLine(
-                        $"--- {Peer.Route}: {Peer.ConnectionState.Value.Handshake}, "
-                        + $"delayed calls ({delayedCalls.Count}: "
-                        + $"{delayedCalls.Select(x => x.MethodDef).ToDelimitedString()}");
-#endif
-                if (delayedCalls.Count > delayedCallLimit) {
-                    Peer.Log.LogWarning(
-                        "'{Route}': {UnloggedDelayedCallCount} more delayed call(s) aren't logged",
-                        Peer.Route, delayedCalls.Count - delayedCallLimit);
-                }
-
-                // Resend delayed calls if requested by the handler
-                if (callsToResend.Count > 0) {
-                    foreach (var call in callsToResend)
-                        call.ResendRegistered();
-                }
-
-                RpcInstruments.RegisterClientCallEvents(
-                    delayedCalls.Count, callsToResend.Count, timeoutCallCount);
-
-                if (mustReportInboundCallMetrics || mustReportOutboundCallMetrics) {
-                    ReportCallMetrics(
-                        mustReportInboundCallMetrics,
-                        mustReportOutboundCallMetrics,
-                        outboundCallCounts);
-                }
-
-                if (lastSummaryReportAt.Elapsed > summaryLogSettings.Period
-                    && callCount > summaryLogSettings.MinCount) {
-                    lastSummaryReportAt = CpuTimestamp.Now;
-                    Peer.Log.LogInformation(
-                        "'{Route}': Tracking {CallCount} outbound calls (in progress: {InProgressCallCount}, delayed: {DelayedCallCount})",
-                        Peer.Route, callCount, inProgressCallCount, delayedCalls.Count);
-                }
-
-                delayedCalls.Clear();
-                callsToResend.Clear();
             }
         }
         catch {
             // Intended
+        }
+        return;
+
+        void CheckCalls() {
+            // When keep-alive is stale, disconnect is imminent (SharedObjects.Maintain handles it).
+            // Don't time out calls here — they'll be resent on reconnect.
+            // This prevents a race on mobile app resume where this loop could time out calls
+            // before the keep-alive disconnect fires and triggers reconnect.
+            if (Moment.CpuNow - Peer.LastKeepAliveAt > keepAliveTimeout)
+                return;
+
+            var callCount = 0;
+            var inProgressCallCount = 0;
+            var timeoutCallCount = 0;
+            var mustRefreshCallMetrics = _lastCallMetricsRefreshAt == default
+                || _lastCallMetricsRefreshAt.Elapsed >= callMetricsPeriod;
+            var mustReportInboundCallMetrics = false;
+            var mustReportOutboundCallMetrics = false;
+            if (mustRefreshCallMetrics) {
+                _lastCallMetricsRefreshAt = CpuTimestamp.Now;
+                mustReportInboundCallMetrics = RpcInstruments.OpenInboundCallGauge.IfEnabled() is not null;
+                mustReportOutboundCallMetrics = RpcInstruments.OpenOutboundCallGauge.IfEnabled() is not null;
+            }
+            var outboundCallCounts = default(RpcCallStageCounts);
+            delayedCalls.Clear();
+            callsToResend.Clear();
+            foreach (var call in this) {
+                callCount++;
+                if (mustReportOutboundCallMetrics)
+                    outboundCallCounts.Add(call.CompletedStage);
+                if (call.ResultTask.IsCompleted)
+                    continue;
+
+                inProgressCallCount++;
+                try {
+                    CheckCall(call);
+                }
+                catch (Exception e) {
+                    // E.g. DelayHandler failed: it must not cost every other call its deadlines
+                    Peer.Log.LogError(e, "'{Route}': check failed for call #{CallId}", Peer.Route, call.Id);
+                }
+            }
+
+#if false // Ugly debugging piece
+            if (delayedCalls.Count > 0)
+                WriteLine(
+                    $"--- {Peer.Route}: {Peer.ConnectionState.Value.Handshake}, "
+                    + $"delayed calls ({delayedCalls.Count}: "
+                    + $"{delayedCalls.Select(x => x.MethodDef).ToDelimitedString()}");
+#endif
+            if (delayedCalls.Count > delayedCallLimit) {
+                Peer.Log.LogWarning(
+                    "'{Route}': {UnloggedDelayedCallCount} more delayed call(s) aren't logged",
+                    Peer.Route, delayedCalls.Count - delayedCallLimit);
+            }
+
+            // Resend delayed calls if requested by the handler
+            if (callsToResend.Count > 0) {
+                foreach (var call in callsToResend)
+                    if (!call.ResultTask.IsCompleted)
+                        call.ResendRegistered();
+            }
+
+            RpcInstruments.RegisterClientCallEvents(
+                delayedCalls.Count, callsToResend.Count, timeoutCallCount);
+
+            if (mustReportInboundCallMetrics || mustReportOutboundCallMetrics) {
+                ReportCallMetrics(
+                    mustReportInboundCallMetrics,
+                    mustReportOutboundCallMetrics,
+                    outboundCallCounts);
+            }
+
+            if (lastSummaryReportAt.Elapsed > summaryLogSettings.Period
+                && callCount > summaryLogSettings.MinCount) {
+                lastSummaryReportAt = CpuTimestamp.Now;
+                Peer.Log.LogInformation(
+                    "'{Route}': Tracking {CallCount} outbound calls "
+                    + "(in progress: {InProgressCallCount}, delayed: {DelayedCallCount})",
+                    Peer.Route, callCount, inProgressCallCount, delayedCalls.Count);
+            }
+
+            delayedCalls.Clear();
+            callsToResend.Clear();
+            return;
+
+            void CheckCall(RpcOutboundCall call) {
+                var timeouts = call.MethodDef.OutboundCallTimeouts;
+                var startedAt = call.StartedAt;
+                if (startedAt == default)
+                    return; // Something is off: call.StartedAt wasn't set
+
+                var elapsed = Moment.CpuNow - startedAt;
+                if (elapsed >= timeouts.RunTimeout) {
+                    timeoutCallCount++;
+                    var error = Internal.Errors.CallTimeout(Peer.Ref, timeouts.RunTimeout);
+                    call.SetError(error, context: null, assumeCancelled: false);
+                    Peer.Log.LogError(error,
+                        "'{Route}': call {Call} is timed out ({Elapsed} > {Timeout}), "
+                        + "completed stage: {Stage}, routing mode: {RoutingMode}",
+                        Peer.Route, call,
+                        elapsed.ToShortString(), timeouts.RunTimeout.ToShortString(),
+                        call.CompletedStageName, call.Context.RoutingMode);
+                }
+                else if (elapsed >= timeouts.DelayTimeout) {
+                    delayedCalls.Add(call);
+                    var action = delayHandler.Invoke(call, Peer);
+
+                    if (action.HasFlag(RpcDelayedCallAction.Log) && delayedCalls.Count <= delayedCallLimit)
+                        Peer.Log.LogWarning(
+                            "'{Route}': call {Call} is delayed ({Elapsed} > {DelayTimeout}), "
+                            + "completed stage: {Stage}, routing mode: {RoutingMode}",
+                            Peer.Route, call,
+                            elapsed.ToShortString(), timeouts.DelayTimeout.ToShortString(),
+                            call.CompletedStageName, call.Context.RoutingMode);
+
+                    if (action.HasFlag(RpcDelayedCallAction.Abort)) {
+                        var error = Internal.Errors.DelayTimeout(Peer.Ref, timeouts.DelayTimeout);
+                        call.SetError(error, context: null, assumeCancelled: false);
+                    }
+                    else if (action.HasFlag(RpcDelayedCallAction.Resend))
+                        callsToResend.Add(call);
+                }
+            }
         }
     }
 
@@ -433,31 +468,25 @@ public sealed class RpcOutboundCallTracker : RpcCallTracker<RpcOutboundCall>
                 }
             }
 
-            if (isPeerChanged) {
-                Resend(sentCalls, isReconciled: false);
-                return;
+            var callsToResend = isPeerChanged
+                ? sentCalls
+                : await TryReconnect(sentCalls).ConfigureAwait(false);
+            foreach (var call in callsToResend) {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (call.GetReconnectStage(isPeerChanged: true) is not null)
+                    call.ResendRegistered();
+                else if (!call.MethodDef.RemoteExecutionMode.HasFlag(RpcRemoteExecutionMode.AllowResend))
+                    call.SetError(Internal.Errors.OutboundCallFailedUnknownAfterReconnect(connectionState.Error),
+                        context: null, assumeCancelled: false);
             }
-
-            var (failedCalls, isReconciled) = await TryReconnect(sentCalls).ConfigureAwait(false);
-            Resend(failedCalls, isReconciled);
         }
         catch {
             // Intended
         }
         return;
 
-        void Resend(List<RpcOutboundCall> calls, bool isReconciled) {
-            foreach (var call in calls) {
-                cancellationToken.ThrowIfCancellationRequested();
-                if (call.GetReconnectStage(isPeerChanged: true) is not null)
-                    call.ResendRegistered();
-                else if (isReconciled && !call.MethodDef.RemoteExecutionMode.HasFlag(RpcRemoteExecutionMode.AllowResend))
-                    call.SetError(Internal.Errors.OutboundCallFailedUnknownAfterReconnect(connectionState.Error),
-                        context: null, assumeCancelled: false);
-            }
-        }
-
-        async Task<(List<RpcOutboundCall> Calls, bool IsReconciled)> TryReconnect(List<RpcOutboundCall> calls) {
+        // Returns the calls the peer doesn't know, or every call if the peer can't tell which ones it knows
+        async Task<List<RpcOutboundCall>> TryReconnect(List<RpcOutboundCall> calls) {
             try {
                 var completedStages = calls
                     .Select(call => (
@@ -468,19 +497,25 @@ public sealed class RpcOutboundCallTracker : RpcCallTracker<RpcOutboundCall>
                     .OrderBy(g => g.Key)
                     .ToDictionary(g => g.Key, g => IncreasingSeqCompressor.Serialize(g.OrderBy(x => x)));
                 if (completedStages.Count == 0)
-                    return (calls, false); // All calls have to be re-sent
+                    return []; // Every call is completed already
 
+                using var timeoutCts = cancellationToken.CreateLinkedTokenSource(Limits.ReconnectCallTimeout);
                 Task<byte[]> reconnectTask;
                 using (new RpcOutboundCallSetup(Peer).Activate()) // No "await" inside this block!
                     reconnectTask = Peer.Hub.SystemCallSender.Client
-                        .Reconnect(connectionState.Handshake!.Index, completedStages, cancellationToken);
+                        .Reconnect(connectionState.Handshake!.Index, completedStages, timeoutCts.Token);
                 var failedCallData = await reconnectTask.ConfigureAwait(false);
                 var failedCallIds = IncreasingSeqCompressor.Deserialize(failedCallData).ToHashSet();
-                return (calls.Where(x => failedCallIds.Contains(x.Id)).ToList(), true);
+                return calls.Where(x => failedCallIds.Contains(x.Id)).ToList();
             }
-            catch {
-                // If something fails, we re-send every call
-                return (calls, false);
+            catch (Exception e) {
+                // The next connection or Abort handles these calls if this one is gone
+                cancellationToken.ThrowIfCancellationRequested();
+                if (Volatile.Read(ref _finalError) is not null)
+                    throw; // The peer is done, so Abort completes these calls with the right error
+
+                Peer.Log.LogWarning(e, "'{Route}': failed to reconcile calls on reconnect", Peer.Route);
+                return calls;
             }
         }
     }

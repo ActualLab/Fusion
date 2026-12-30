@@ -91,6 +91,14 @@ public sealed class RpcSharedStream<T> : RpcSharedStream
         LastKeepAliveAt = Moment.CpuNow;
         lock (Lock) {
             var whenRunning = WhenRunning;
+            if (nextIndex == long.MaxValue) { // The client is done w/ this stream
+                if (whenRunning is null)
+                    Release();
+                else
+                    _acks.Writer.TryWrite((nextIndex, mustReset));
+                return;
+            }
+
             if (whenRunning is null) {
                 if (mustReset && nextIndex == 0)
                     this.Start(); // Initial connect - always allowed
@@ -117,9 +125,6 @@ public sealed class RpcSharedStream<T> : RpcSharedStream
 
     protected override async Task OnRun(CancellationToken cancellationToken)
     {
-        var enumerator = Stream.GetLocalSource().GetAsyncEnumerator(cancellationToken);
-        await using var _ = enumerator.ConfigureAwait(false);
-
         var isRealTime = Stream.IsRealTime;
         var canSkipTo = isRealTime ? Stream.CanSkipTo : null;
         var isFullyBuffered = false;
@@ -127,166 +132,221 @@ public sealed class RpcSharedStream<T> : RpcSharedStream
         var buffer = new RingBuffer<Result<T>>(_bufferSize + 1);
         var bufferStart = 0L;
         var index = 0L;
-        var whenAckReady = ackReader.WaitToReadAsync(cancellationToken).AsTask();
-        var whenMovedNext = SafeMoveNext(enumerator);
-        var whenMovedNextAsTask = (Task<bool>?)null;
+        var maxSentIndex = 0L;
+        var ackedIndex = 0L;
         var mustReset = false;
-        while (true) {
-            nextAck:
-            // 1. Await for an acknowledgement & process accumulated acknowledgements
-            _batcher.Flush(index);
-            (long NextIndex, bool MustReset) ack = (-1L, false);
-            if (!whenAckReady.IsCompletedSuccessfully) {
-                // Debug.WriteLine($"{Id}: ?ACK");
-                await whenAckReady.ConfigureAwait(false);
+        var whenAckReady = ackReader.WaitToReadAsync(cancellationToken).AsTask();
+        var enumerator = (IAsyncEnumerator<T>?)null;
+        // Its result can be consumed just once, so mustConsumeMove is reset right before that
+        var whenMovedNext = default(ValueTask<bool>);
+        var whenMovedNextAsTask = (Task<bool>?)null;
+        var mustConsumeMove = false;
+        try {
+            try {
+                enumerator = Stream.GetLocalSource().GetAsyncEnumerator(cancellationToken);
+                whenMovedNext = SafeMoveNext(enumerator);
+                mustConsumeMove = true;
             }
-            while (ackReader.TryRead(out var nextAck)) {
-                ack = nextAck;
-                // Debug.WriteLine($"{Id}: +ACK: {ack}");
-                if (ack.NextIndex == long.MaxValue)
-                    return; // Client tells us it's done w/ this stream
-
-                // A reconnect's reset ack may be drained in one batch with regular
-                // consumption acks the client sends right after it, so the flag must
-                // stick for the whole batch - the last ack alone can't represent it
-                mustReset |= ack.MustReset;
-                if (ack.MustReset || index < ack.NextIndex)
-                    index = ack.NextIndex;
+            catch (Exception e) {
+                buffer.PushTail(NewErrorItem(e));
+                isFullyBuffered = true;
             }
-            if (ack.NextIndex < 0) {
-                Log.LogWarning("Something is off: couldn't read an acknowledgement");
-                return;
-            }
-            whenAckReady = ackReader.WaitToReadAsync(cancellationToken).AsTask();
-            if (whenAckReady.IsCompletedSuccessfully)
-                goto nextAck;
 
-            // 1.1. Reconnect: clear stale buffer and skip to next CanSkipTo item
-            if (isRealTime && mustReset && !isFullyBuffered) {
-                mustReset = false;
-                buffer.Clear();
-                bufferStart = index;
-                while (true) {
-                    // whenMovedNext may have been converted to Task (section 3.3),
-                    // so its ValueTask token is consumed — await the Task instead.
-                    if (!whenMovedNext.IsCompleted)
-                        await (whenMovedNextAsTask ??= whenMovedNext.AsTask()).ConfigureAwait(false);
+            while (true) {
+                nextAck:
+                // 1. Await for an acknowledgement & process accumulated acknowledgements
+                _batcher.Flush(index);
+                maxSentIndex = Math.Max(maxSentIndex, index);
+                if (!whenAckReady.IsCompletedSuccessfully) {
+                    // Debug.WriteLine($"{Id}: ?ACK");
+                    await whenAckReady.ConfigureAwait(false);
+                }
+                var hasAck = false;
+                while (ackReader.TryRead(out var ack)) {
+                    hasAck = true;
+                    // Debug.WriteLine($"{Id}: +ACK: {ack}");
+                    if (ack.NextIndex == long.MaxValue)
+                        return; // Client tells us it's done w/ this stream
 
-                    try {
-                        if (whenMovedNext.Result) {
-                            var candidate = enumerator.Current;
-                            whenMovedNext = SafeMoveNext(enumerator);
-                            whenMovedNextAsTask = null;
-                            if (canSkipTo!.Invoke(candidate)) {
-                                buffer.PushTail(candidate);
+                    if (ack.NextIndex < 0 || ack.NextIndex > maxSentIndex) {
+                        // The client can't acknowledge what we've never sent
+                        SendDisconnect();
+                        return;
+                    }
+
+                    // A reconnect's reset ack may be drained in one batch with regular
+                    // consumption acks the client sends right after it, so the flag must
+                    // stick for the whole batch - the last ack alone can't represent it
+                    mustReset |= ack.MustReset;
+                    // Only a reset may move the acknowledged position back
+                    if (ack.MustReset || ackedIndex < ack.NextIndex)
+                        ackedIndex = ack.NextIndex;
+                    if (ack.MustReset || index < ack.NextIndex)
+                        index = ack.NextIndex;
+                }
+                if (!hasAck) {
+                    Log.LogWarning("Something is off: couldn't read an acknowledgement");
+                    return;
+                }
+
+                whenAckReady = ackReader.WaitToReadAsync(cancellationToken).AsTask();
+                if (whenAckReady.IsCompletedSuccessfully)
+                    goto nextAck;
+
+                // 1.1. Reconnect: clear stale buffer and skip to next CanSkipTo item.
+                // mustReset is cleared only when it's found: an ack may interrupt the search,
+                // which must go on after it.
+                if (isRealTime && mustReset && !isFullyBuffered) {
+                    buffer.Clear();
+                    bufferStart = index;
+                    while (true) {
+                        if (whenAckReady.IsCompleted)
+                            goto nextAck;
+
+                        if (!whenMovedNext.IsCompleted) {
+                            whenMovedNextAsTask ??= whenMovedNext.AsTaskSafely();
+                            await Task.WhenAny(whenAckReady, whenMovedNextAsTask).ConfigureAwait(false);
+                            continue;
+                        }
+
+                        try {
+                            mustConsumeMove = false;
+                            if (whenMovedNext.Result) {
+                                var candidate = enumerator!.Current;
+                                whenMovedNext = SafeMoveNext(enumerator);
+                                whenMovedNextAsTask = null;
+                                mustConsumeMove = true;
+                                if (canSkipTo!.Invoke(candidate)) {
+                                    buffer.PushTail(candidate);
+                                    break;
+                                }
+                            }
+                            else {
+                                buffer.PushTail(Result.NewError<T>(NoMoreItemsTag));
+                                isFullyBuffered = true;
                                 break;
                             }
                         }
-                        else {
-                            buffer.PushTail(Result.NewError<T>(NoMoreItemsTag));
+                        catch (Exception e) {
+                            buffer.PushTail(NewErrorItem(e));
                             isFullyBuffered = true;
                             break;
                         }
                     }
-                    catch (Exception e) {
-                        buffer.PushTail(Result.NewError<T>(e.IsCancellationOf(cancellationToken)
-                            ? Errors.RpcStreamNotFoundOrDisconnected()
-                            : e));
-                        isFullyBuffered = true;
-                        break;
-                    }
                 }
-            }
+                mustReset = false;
 
-            // 2. Remove what's useless from buffer
-            {
-                var bufferShift = (int)(ack.NextIndex - bufferStart).Clamp(0, buffer.Count);
-                buffer.MoveHead(bufferShift);
-                bufferStart += bufferShift;
-            }
+                // 2. Remove what's useless from buffer
+                {
+                    var bufferShift = (int)(ackedIndex - bufferStart).Clamp(0, buffer.Count);
+                    buffer.MoveHead(bufferShift);
+                    bufferStart += bufferShift;
+                }
 
-            // 3. Recalculate the next range to send
-            if (index < bufferStart) {
-                // The requested item is somewhere before the buffer start position
-                SendInvalidPosition(index);
-                goto nextAck;
-            }
-            var bufferOffset = index - bufferStart;
-            if (bufferOffset > buffer.Count) {
-                SendInvalidPosition(index);
-                goto nextAck;
-            }
-            var bufferIndex = (int)bufferOffset;
+                // 3. Recalculate the next range to send
+                if (index < bufferStart) {
+                    // The requested item is somewhere before the buffer start position
+                    SendInvalidPosition(index);
+                    goto nextAck;
+                }
 
-            // 3. Send as much as we can
-            var maxIndex = GetMaxIndex(ack.NextIndex, Stream.AckAdvance);
-            while (index < maxIndex) {
-                Result<T> item;
+                var bufferOffset = index - bufferStart;
+                if (bufferOffset > buffer.Count) {
+                    SendInvalidPosition(index);
+                    goto nextAck;
+                }
 
-                // 3.1. Buffer as much as we can
-                while (buffer.HasRemainingCapacity && !isFullyBuffered) {
-                    if (!whenMovedNext.IsCompleted) {
-                        whenMovedNextAsTask ??= whenMovedNext.AsTask();
-                        break;
+                var bufferIndex = (int)bufferOffset;
+
+                // 3. Send as much as we can
+                var maxIndex = GetMaxIndex(ackedIndex, Stream.AckAdvance);
+                while (index < maxIndex) {
+                    Result<T> item;
+
+                    // 3.1. Buffer as much as we can
+                    while (buffer.HasRemainingCapacity && !isFullyBuffered) {
+                        if (!whenMovedNext.IsCompleted) {
+                            whenMovedNextAsTask ??= whenMovedNext.AsTaskSafely();
+                            break;
+                        }
+
+                        try {
+                            mustConsumeMove = false;
+                            if (whenMovedNext.Result) {
+                                item = enumerator!.Current;
+                                whenMovedNext = SafeMoveNext(enumerator);
+                                whenMovedNextAsTask = null;
+                                mustConsumeMove = true;
+                            }
+                            else {
+                                item = Result.NewError<T>(NoMoreItemsTag);
+                                isFullyBuffered = true;
+                            }
+                        }
+                        catch (Exception e) {
+                            item = NewErrorItem(e);
+                            isFullyBuffered = true;
+                        }
+                        buffer.PushTail(item);
                     }
 
-                    try {
-                        if (whenMovedNext.Result) {
-                            item = enumerator.Current;
-                            whenMovedNext = SafeMoveNext(enumerator);
-                            whenMovedNextAsTask = null; // Must go after SafeMoveNext call (which may fail)
+                    if (isRealTime && ackedIndex > 0) {
+                        try {
+                            CompactBufferedUnsentSuffix(canSkipTo!, ref buffer, bufferIndex);
                         }
-                        else {
-                            item = Result.NewError<T>(NoMoreItemsTag);
+                        catch (Exception e) {
+                            // The error replaces every unsent item, and the sent ones must stay available for resending
+                            while (buffer.Count > bufferIndex)
+                                buffer.PullTail();
+                            buffer.PushTail(NewErrorItem(e));
                             isFullyBuffered = true;
                         }
                     }
-                    catch (Exception e) {
-                        item = Result.NewError<T>(e.IsCancellationOf(cancellationToken)
-                            ? Errors.RpcStreamNotFoundOrDisconnected()
-                            : e);
-                        isFullyBuffered = true;
+
+                    // 3.2. Add all buffered items to the batcher
+                    while (index < maxIndex && bufferIndex < buffer.Count) {
+                        item = buffer[bufferIndex++];
+                        _batcher.Add(index++, item);
+                        if (item.HasError) {
+                            // It's the last item -> all we can do now is to wait for Ack;
+                            // Note that Batcher.Add automatically flushes on error.
+                            goto nextAck;
+                        }
                     }
-                    buffer.PushTail(item);
-                }
-
-                if (isRealTime && ack.NextIndex > 0)
-                    CompactBufferedUnsentSuffix(canSkipTo!, ref buffer, bufferIndex);
-
-                // 3.2. Add all buffered items to the batcher
-                while (index < maxIndex && bufferIndex < buffer.Count) {
-                    item = buffer[bufferIndex++];
-                    _batcher.Add(index++, item);
-                    if (item.HasError) {
-                        // It's the last item -> all we can do now is to wait for Ack;
-                        // Note that Batcher.Add automatically flushes on error.
+                    if (isFullyBuffered)
                         goto nextAck;
-                    }
-                }
-                if (isFullyBuffered)
-                    goto nextAck;
-                if (whenMovedNextAsTask is null)
-                    continue;
+                    if (whenMovedNextAsTask is null)
+                        continue;
 
-                // 3.3. Flush & wait. Real-time streams should process ACKs
-                // that arrive while the source is pending; non-real-time
-                // streams can simply wait for the source and apply backpressure.
-                _batcher.Flush(index);
-                if (isRealTime) {
-                    var completedTask = await Task
-                        .WhenAny(whenAckReady, whenMovedNextAsTask)
-                        .ConfigureAwait(false);
-                    if (completedTask == whenAckReady)
-                        goto nextAck; // Got Ack, must restart
+                    // 3.3. Flush & wait. An ack may arrive while the source is pending, and it must be
+                    // processed right away: the client may need a replay, or tell it's done w/ this stream.
+                    _batcher.Flush(index);
+                    await Task.WhenAny(whenAckReady, whenMovedNextAsTask).ConfigureAwait(false);
+                    if (whenAckReady.IsCompleted)
+                        goto nextAck;
                 }
-                else
-                    await whenMovedNextAsTask.ConfigureAwait(false);
+
+                // 4. Ceiling hit: wait for ACK. Real-time streams compact only the
+                // already-buffered unsent suffix; they don't pull ahead just to
+                // discover a future skip target.
             }
-
-            // 4. Ceiling hit: wait for ACK. Real-time streams compact only the
-            // already-buffered unsent suffix; they don't pull ahead just to
-            // discover a future skip target.
         }
+        finally {
+            if (enumerator is not null) {
+                // The source may ignore the cancellation, so nothing should wait for it from here
+                StopTokenSource.CancelAndDisposeSilently();
+                Peer.SharedObjects.Unregister(this);
+                // An enumerator can't be disposed while its MoveNextAsync is running
+                if (mustConsumeMove)
+                    await (whenMovedNextAsTask ?? whenMovedNext.AsTask()).SilentAwait(false);
+                await enumerator.DisposeAsync().ConfigureAwait(false);
+            }
+        }
+
+        Result<T> NewErrorItem(Exception error)
+            => Result.NewError<T>(error.IsCancellationOf(cancellationToken)
+                ? Errors.RpcStreamNotFoundOrDisconnected()
+                : error);
     }
 
     protected override Task OnStop()
@@ -298,7 +358,13 @@ public sealed class RpcSharedStream<T> : RpcSharedStream
     private void SendDisconnect()
     {
         _systemCallSender.Disconnect(Peer, [Id.LocalId]);
-        Dispose(); // Triggers OnStop -> Unregister
+        Release();
+    }
+
+    private void Release()
+    {
+        Peer.SharedObjects.Unregister(this); // OnStop isn't called for a stream that never started
+        Dispose();
     }
 
     private void SendInvalidPosition(long index)
@@ -392,6 +458,13 @@ public sealed class RpcSharedStream<T> : RpcSharedStream
             }
 
             if (_isPolymorphic) {
+                if (value is ValueType) {
+                    // An array of value types isn't a T[], so such items can't be sent as a batch
+                    Flush(index);
+                    _stream.Send(index, item);
+                    return;
+                }
+
                 var itemType = value?.GetType();
                 if (_items.Count >= _batchSize || (itemType is not null && itemType != _itemType))
                     Flush(index);
