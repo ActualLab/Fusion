@@ -2,7 +2,7 @@ using ActualLab.Tests.CommandR.Services;
 
 namespace ActualLab.Tests.CommandR;
 
-public class BasicTest(ITestOutputHelper @out) : CommandRTestBase(@out)
+public class BasicTest(ITestOutputHelper @out) : CommanderTestBase(@out)
 {
     [Fact]
     public async Task LogCommandTest()

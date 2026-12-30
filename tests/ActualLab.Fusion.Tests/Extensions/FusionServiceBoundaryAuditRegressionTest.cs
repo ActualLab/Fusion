@@ -166,6 +166,9 @@ public class FusionServiceBoundaryAuditRegressionTest
         urlHelper.Normalize("javascript:alert(1)", "/fallback").Should().Be("/fallback");
         // Protocol-relative: no scheme to parse, so it stays relative and IsLocalUrl rejects it
         urlHelper.Normalize("//evil.example/path", "/fallback").Should().Be("/fallback");
+        // Other schemes, including the "file" one a UNC path gets on Windows
+        urlHelper.Normalize("ftp://localhost/path", "/fallback").Should().Be("/fallback");
+        urlHelper.Normalize(@"\\evil.example\path", "/fallback").Should().Be("/fallback");
         urlHelper.Normalize("https://evil.example@localhost/path", "/fallback").Should().Be("/path");
         urlHelper.Normalize("https://localhost:5005/auth?a=1#f", "/fallback").Should().Be("/auth?a=1#f");
         urlHelper.Normalize(null, "/fallback").Should().Be("/fallback");

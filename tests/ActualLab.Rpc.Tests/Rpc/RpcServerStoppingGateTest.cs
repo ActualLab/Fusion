@@ -95,6 +95,27 @@ public class RpcServerStoppingGateTest
         context.Response.StatusCode.Should().Be(StatusCodes.Status426UpgradeRequired,
             "an HTTP/1.1 request must reach the regular checks");
     }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("text/plain")]
+    [InlineData("application/x-www-form-urlencoded")]
+    public async Task HttpServerShouldRejectOtherContentTypes(string? contentType)
+    {
+        // arrange
+        await using var services = NewServices(new FakeHostLifetime(), new RpcHttpServerOptions());
+        var server = services.GetRequiredService<RpcHttpServer>();
+
+        // act
+        var context = new DefaultHttpContext { RequestServices = services };
+        context.Request.Method = HttpMethods.Post;
+        context.Request.Protocol = "HTTP/2";
+        context.Request.ContentType = contentType;
+        await server.Invoke(context, isBackend: false);
+
+        // assert
+        context.Response.StatusCode.Should().Be(StatusCodes.Status415UnsupportedMediaType);
+    }
 #endif
 
     // Private methods

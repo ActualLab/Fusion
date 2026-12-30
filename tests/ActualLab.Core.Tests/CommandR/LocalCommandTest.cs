@@ -2,7 +2,7 @@ namespace ActualLab.Tests.CommandR;
 
 #pragma warning disable MA0012
 
-public class LocalCommandTest(ITestOutputHelper @out) : CommandRTestBase(@out)
+public class LocalCommandTest(ITestOutputHelper @out) : CommanderTestBase(@out)
 {
     [Fact]
     public async Task BasicTest()

@@ -75,6 +75,14 @@ public interface IBackendCommand<TResult> : ICommand<TResult>, IBackendCommand;
 > `IBackendCommand` from a non-backend peer will now be rejected. That's the point of the gate,
 > but it's a behavioural break: audit which of your commands carry the marker before upgrading.
 
+::: warning Methods that accept any command
+If you expose a command-shaped RPC method with an abstract command parameter, such as
+`Task<Unit> Run(ICommand<Unit> command, CancellationToken cancellationToken = default)`, the client chooses the actual command type, and `ICommander`
+runs it with whatever handler is registered for it &mdash; including handlers of services you never
+exposed via RPC. Fusion rejects only backend (including system) and local commands there. Declare concrete
+command types, or check the command type before running it.
+:::
+
 **When to use:**
 
 ```cs
@@ -178,7 +186,7 @@ public virtual async Task<BatchResult> ProcessBatch(
 Marks commands triggered as a consequence of another command.
 
 ```cs
-public interface ISystemCommand : ICommand<Unit>;
+public interface ISystemCommand : IBackendCommand<Unit>;
 ```
 
 **What happens when you implement it:**
@@ -194,6 +202,8 @@ public interface ISystemCommand : ICommand<Unit>;
    ```
 
    This allows system commands to be invoked with different command instances than what's in the current context.
+
+3. **Backend-Only via RPC**: it's an [`IBackendCommand`](#ibackendcommand), so non-backend peers can't send it.
 
 **When to use:** For framework-level commands like completion commands:
 
@@ -287,6 +297,9 @@ public interface ILocalCommand<T> : ICommand<T>, ILocalCommand;
 2. **No Handler Registration Needed**: The command itself contains the execution logic.
 
 3. **Still Goes Through Pipeline**: Other handlers (tracing, preparation, Operations Framework) still run.
+
+4. **Never Runs via RPC**: a command-shaped RPC method rejects any `ILocalCommand` it gets, even from
+   a backend peer and even if it declares this command type.
 
 **When to use:**
 
@@ -508,14 +521,13 @@ ICommand (base marker)
 │
 ├── IBackendCommand (server-only, checked by RPC layer)
 │   └── IBackendCommand<TResult>
+│       └── ISystemCommand : IBackendCommand<Unit> (relaxed interceptor checks)
 │
 ├── IOutermostCommand (forces new ServiceScope)
 │   └── IDelegatingCommand (orchestration, not reprocessed)
 │       └── IDelegatingCommand<TResult>
 │
 ├── IPreparedCommand (Prepare() called first)
-│
-├── ISystemCommand : ICommand<Unit> (relaxed interceptor checks)
 │
 ├── ILocalCommand (Run() called by LocalCommandRunner)
 │   └── ILocalCommand<T>

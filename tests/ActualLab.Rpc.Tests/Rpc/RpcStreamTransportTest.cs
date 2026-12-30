@@ -1,6 +1,8 @@
 using System.IO.Pipelines;
+using ActualLab.Compression;
 using ActualLab.Rpc;
 using ActualLab.Rpc.Infrastructure;
+using ActualLab.Rpc.Serialization;
 
 namespace ActualLab.Tests.Rpc;
 
@@ -98,6 +100,33 @@ public class RpcStreamTransportTest(ITestOutputHelper @out) : RpcLocalTestBase(@
 
         // assert
         await moveNext.Should().ThrowAsync<SerializationException>();
+    }
+
+    [Fact]
+    public async Task ReaderShouldLimitDecompressedSizeBeforeHandshake()
+    {
+        // arrange
+        await using var services = new ServiceCollection()
+            .AddRpc().AddTestFormats().Services
+            .BuildServiceProvider();
+        // The client decodes what the server compresses, and vice versa
+        var peer = new RpcClientPeer(services.RpcHub(), RpcRef.NewClient("stream-test", "msgpack6c-lz4").Route);
+        using var encoder = new LZ4ByteEncoder();
+        using var body = new ArrayPoolBuffer<byte>(4096, mustClear: false);
+        encoder.Encode(new byte[RpcFrameBasedTransport.DefaultMaxPreHandshakeFrameSize * 4], body);
+        body.WrittenCount.Should().BeLessThan(RpcFrameBasedTransport.DefaultMaxPreHandshakeFrameSize);
+        var header = RpcFrameCodec.CompressedFrameFlag | RpcFrameCodec.ContextResetFrameFlag | body.WrittenCount;
+        var readerStream = new MemoryStream([..BitConverter.GetBytes(header), ..body.WrittenSpan.ToArray()]);
+        var transport = new RpcStreamTransport(
+            RpcStreamTransport.Options.Default, peer, readerStream, new MemoryStream());
+        await using var _ = transport;
+        await using var reader = transport.GetAsyncEnumerator();
+
+        // act
+        var moveNext = () => reader.MoveNextAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(5));
+
+        // assert
+        (await moveNext.Should().ThrowAsync<Exception>()).Which.Message.Should().Contain("Decompressed frame");
     }
 
     // Nested types

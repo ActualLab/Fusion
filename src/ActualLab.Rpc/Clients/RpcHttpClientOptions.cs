@@ -1,7 +1,5 @@
-using System.Globalization;
 using System.Text.Encodings.Web;
 using ActualLab.Rpc.Infrastructure;
-using ActualLab.Rpc.Internal;
 
 namespace ActualLab.Rpc.Clients;
 
@@ -71,13 +69,6 @@ public record RpcHttpClientOptions
         var queryStart = url.IndexOf('?', StringComparison.Ordinal) < 0 ? '?' : '&';
         url = $"{url}{queryStart}{options.ClientIdParameterName}={UrlEncoder.Default.Encode(peer.ClientId)}"
             + $"&{options.WireFormatParameterName}={peer.WireFormat.Key}";
-        if (peer.ReconnectSecret is { } secret) {
-            // Neither value needs percent-encoding: the counter is decimal digits, the proof is base64url.
-            var counterText = peer.NextReconnectCounter().ToString(CultureInfo.InvariantCulture);
-            var proof = RpcReconnectProof.Compute(secret, peer.ClientId, counterText);
-            url += $"&{options.ReconnectProofCounterParameterName}={counterText}"
-                + $"&{options.ReconnectProofParameterName}={proof}";
-        }
         return new Uri(url, UriKind.Absolute);
     }
 

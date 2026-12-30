@@ -113,8 +113,11 @@ public sealed class RpcStreamTransport : RpcFrameBasedTransport
         var maxFrameSize = Math.Min(Settings.MaxPreHandshakeFrameSize, Settings.MaxFrameSize);
         // The buffer holds one length-prefixed frame plus whatever the last read appended past it
         var maxBufferCapacity = Int32Size + Settings.MaxFrameSize + bufferSize;
-        var buffer = new ArrayPoolBuffer<byte>(ArrayPools.SharedBytePool, bufferSize, mustClear: false);
+        if (!TryAcquireFrameDecoder())
+            yield break;
+
         try {
+            using var buffer = new ArrayPoolBuffer<byte>(ArrayPools.SharedBytePool, bufferSize, mustClear: false);
             while (true) {
                 // Read more bytes into the buffer (appending past WrittenCount)
                 buffer.EnsureCapacity(bufferSize, maxBufferCapacity); // ensures at least bufferSize free space
@@ -157,15 +160,17 @@ public sealed class RpcStreamTransport : RpcFrameBasedTransport
                     if (available < Int32Size + frameLength)
                         break; // need more bytes for the frame body
 
-                    // The first frame carries the handshake, so from here on the normal limit applies
                     Meters.IncomingFrameSizeHistogram.Record(frameLength);
-                    maxFrameSize = Settings.MaxFrameSize;
                     var bodyEnd = dataStart + Int32Size + frameLength;
-                    var (array, offset, end) = DecodeFrame(header, buffer.Array, dataStart + Int32Size, bodyEnd);
+                    var (array, offset, end) = DecodeFrame(
+                        header, buffer.Array, dataStart + Int32Size, bodyEnd, maxFrameSize);
                     while (offset < end) { // Zero-length frames are skipped here
                         var message = tryDeserialize(array, ref offset, end);
-                        if (message is not null)
+                        if (message is not null) {
                             yield return message;
+                            // The first message is the handshake, so from here on the normal limit applies
+                            maxFrameSize = Settings.MaxFrameSize;
+                        }
                     }
                     dataStart = bodyEnd;
                 }
@@ -185,7 +190,7 @@ public sealed class RpcStreamTransport : RpcFrameBasedTransport
             }
         }
         finally {
-            buffer.Dispose();
+            TryReleaseFrameDecoder();
             _ = DisposeAsync();
         }
     }

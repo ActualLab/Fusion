@@ -245,6 +245,9 @@ Search for `<Using>` to get the full list. Avoid adding explicit usings for glob
   is still needed — say, to read the service once before a loop — the local is the
   type name in camelCase (`commander`, `stateFactory`, `rpcHub`). Not `cmd`, `svc`,
   `hub`, `sf`: one service must have one name in every file.
+- **`CommandR`**: use it only in namespaces, and in the project, package and folder names that
+  match them. Everything else is named after `Commander`: `CommanderErrors`, `CommanderTestBase`,
+  not `CommandRErrors`.
 
 ### Braces and Formatting
 

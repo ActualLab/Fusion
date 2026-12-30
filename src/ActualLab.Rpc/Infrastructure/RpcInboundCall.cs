@@ -280,6 +280,9 @@ public abstract class RpcInboundCall : RpcCall
             }
         }
 
+        if (methodDef.HasAbstractParameters && !methodDef.IsSystem && !peer.Ref.IsBackend)
+            RequireNoBackendCommands(arguments);
+
         // Set CancellationToken
         var ctIndex = methodDef.CancellationTokenIndex;
         if (ctIndex >= 0)
@@ -405,6 +408,17 @@ public abstract class RpcInboundCall : RpcCall
     }
 
     // Private methods
+
+    // RpcMethodDef.IsBackend is computed from the declared parameter types, so an argument
+    // of an abstract type can still deliver a backend command to a method that isn't backend-only.
+    private void RequireNoBackendCommands(ArgumentList arguments)
+    {
+        foreach (var index in MethodDef.AbstractParameterIndexes)
+            if (arguments.GetUntyped(index) is { } argument
+                && RpcMethodDef.IsCommandType(argument.GetType(), out var isBackendCommand)
+                && isBackendCommand)
+                throw Errors.BackendCommandRequiresBackendPeer();
+    }
 
     private Task ProcessSystemNoWait()
     {

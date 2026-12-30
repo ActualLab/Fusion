@@ -111,6 +111,47 @@ public class RpcReconnectProofTest(ITestOutputHelper @out) : TestBase(@out)
     }
 
     [Fact]
+    public async Task NeverConnectedPeerNeedsNoProof()
+    {
+        // arrange
+        await using var services = NewServices();
+        var peer = new RpcServerPeer(services.RpcHub(), RpcRef.NewServer("test-client-id").Route);
+        var staleProof = RpcReconnectProof.Compute(RpcReconnectProof.NewSecret(), peer.Ref.HostInfo, "9");
+
+        // act + assert
+        peer.HasEverConnected.Should().BeFalse();
+        RpcReconnectProof.TryVerify(peer, peer.Ref.HostInfo, "9", staleProof, requireProof: true)
+            .Should().BeTrue("the proof can be made with the secret of the previous peer");
+        peer.LastSeenReconnectCounter.Should().Be(0);
+        RpcReconnectProof.TryVerify(peer, peer.Ref.HostInfo, "", "", requireProof: true)
+            .Should().BeTrue("the client has no secret until its first handshake");
+        peer.TryAdvanceReconnectCounter(1).Should().BeTrue();
+        RpcReconnectProof.TryVerify(peer, peer.Ref.HostInfo, "", "", requireProof: true)
+            .Should().BeFalse("the client has already proven that it has the secret");
+    }
+
+    [Fact]
+    public async Task ConcurrentReplayShouldFailForNeverConnectedPeer()
+    {
+        // arrange
+        await using var services = NewServices();
+        for (var i = 0; i < 200; i++) {
+            var peer = new RpcServerPeer(services.RpcHub(), RpcRef.NewServer("test-client-id").Route);
+            var proof = RpcReconnectProof.Compute(peer.ReconnectSecret, peer.Ref.HostInfo, "1");
+            var acceptedCount = 0;
+
+            // act
+            Parallel.For(0, 8, _ => {
+                if (RpcReconnectProof.TryVerify(peer, peer.Ref.HostInfo, "1", proof, requireProof: true))
+                    Interlocked.Increment(ref acceptedCount);
+            });
+
+            // assert
+            acceptedCount.Should().Be(1);
+        }
+    }
+
+    [Fact]
     public async Task LegacyRequestIsGatedByRequireReconnectProof()
     {
         // arrange
@@ -263,7 +304,7 @@ public class RpcReconnectProofTest(ITestOutputHelper @out) : TestBase(@out)
         var options = services.GetRequiredService<RpcWebSocketClientOptions>();
 
         // act
-        var url = options.ConnectionUriResolver.Invoke(peer)!.ToString();
+        var url = GetConnectUri(peer, options.ConnectionUriResolver.Invoke(peer)!).ToString();
         Out.WriteLine(url);
 
         // assert
@@ -283,7 +324,7 @@ public class RpcReconnectProofTest(ITestOutputHelper @out) : TestBase(@out)
 
         // act + assert
         for (var counter = 1; counter <= 3; counter++) {
-            var query = options.ConnectionUriResolver.Invoke(peer)!.Query;
+            var query = GetConnectUri(peer, options.ConnectionUriResolver.Invoke(peer)!).Query;
             Out.WriteLine(query);
             var counterText = counter.ToString(CultureInfo.InvariantCulture);
             query.Should().Contain($"&c={counterText}&p=");
@@ -291,6 +332,32 @@ public class RpcReconnectProofTest(ITestOutputHelper @out) : TestBase(@out)
             var proof = query[(query.IndexOf("&p=", StringComparison.Ordinal) + 3)..];
             RpcReconnectProof.Verify(secret, peer.ClientId, counterText, proof).Should().BeTrue();
         }
+    }
+
+    [Theory]
+    [InlineData("wss://test-host/rpc/ws?clientId={0}&f=x", true)]
+    [InlineData("wss://test-host/rpc/ws?a=b&clientId={0}", true)]
+    [InlineData("wss://test-host/rpc/ws?CLIENTID={0}&f=x", true)]
+    [InlineData("wss://test-host/rpc/ws?clientId={0}&a=x?c=1", true)] // "c" is a part of another value here
+    [InlineData("wss://test-host/rpc/ws?clientId=persistent-id&f=x", false)] // The secret isn't for this clientId
+    [InlineData("wss://test-host/rpc/ws?clientId={0}&c=1&p=x", false)] // The resolver has added the proof
+    [InlineData("wss://test-host/rpc/ws", false)]
+    public async Task CustomConnectUrlShouldGetTheProof(string urlFormat, bool mustAdd)
+    {
+        // arrange
+        await using var services = NewServices();
+        var peer = NewClientPeer(services);
+        peer.ApplyHandshake(RpcReconnectProof.NewSecret());
+        var uri = new Uri(string.Format(CultureInfo.InvariantCulture, urlFormat, peer.ClientId));
+
+        // act
+        var connectUri = GetConnectUri(peer, uri);
+
+        // assert
+        if (mustAdd)
+            connectUri.AbsoluteUri.Should().StartWith(uri.AbsoluteUri + "&c=1&p=");
+        else
+            connectUri.Should().Be(uri);
     }
 
     [Fact]
@@ -346,12 +413,29 @@ public class RpcReconnectProofTest(ITestOutputHelper @out) : TestBase(@out)
     }
 
     private static RpcServerPeer NewServerPeer(IServiceProvider services)
-        => new(services.RpcHub(), RpcRef.NewServer("test-client-id").Route);
+    {
+        var peer = new TestServerPeer(services.RpcHub(), RpcRef.NewServer("test-client-id").Route);
+        peer.ApplyHandshake();
+        return peer;
+    }
+
+    private static Uri GetConnectUri(RpcClientPeer peer, Uri uri)
+        => RpcReconnectProof.InjectInto(uri, peer, "clientId", "c", "p");
 
     private static TestClientPeer NewClientPeer(IServiceProvider services)
         => new(services.RpcHub(), RpcRef.NewClient("wss://test-host").Route);
 
     // Nested types
+
+    internal sealed class TestServerPeer(RpcHub hub, RpcRoute route) : RpcServerPeer(hub, route)
+    {
+        public void ApplyHandshake()
+            => OnHandshake(
+                new RpcHandshake(
+                    Guid.NewGuid(), VersionSet.Empty, Guid.NewGuid(),
+                    RpcHandshake.CurrentProtocolVersion, 1),
+                CreateHandshake(1));
+    }
 
     private sealed class TestClientPeer(RpcHub hub, RpcRoute route) : RpcClientPeer(hub, route)
     {

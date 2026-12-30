@@ -120,9 +120,13 @@ public sealed class RpcSimpleChannelTransport : RpcTransport
         var readFunc = MessageSerializer.ReadFunc;
         try {
             await foreach (var frame in _reader.ReadAllAsync(commonCts.Token).ConfigureAwait(false)) {
-                var message = readFunc(frame.Memory, out _);
-                yield return message;
-                frame.Dispose(); // It's safe to dispose frame only at this point
+                try {
+                    var message = readFunc(frame.Memory, out _);
+                    yield return message;
+                }
+                finally {
+                    frame.Dispose(); // It's safe to dispose frame only at this point
+                }
             }
         }
         finally {

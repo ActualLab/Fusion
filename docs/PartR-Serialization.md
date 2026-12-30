@@ -552,6 +552,33 @@ serializer &mdash; and the declared type is also the bound that a wire-supplied 
 checked against. Recursing into the element type keeps the declared type exact, so the accepted
 set equals the producible set.
 
+### Limiting the Types a Client Can Name
+
+The type name comes from the other side, and it is resolved before Fusion can check that the type fits
+the argument. .NET never unloads the types it loads this way, so an untrusted client can use up memory
+by naming new generic types. `PropertyBag` and other values declared as `object` accept any type at all.
+
+If untrusted clients can send such arguments, set `TypeRef.ResolveFilter` on startup. It gets every type
+name before the type is loaded; when it returns `false`, the type is treated as not found:
+
+```cs
+var allowedTypes = new HashSet<TypeRef> {
+    new TypeRef(typeof(ShapeCircle)).WithoutAssemblyVersions(),
+    new TypeRef(typeof(ShapeRect)).WithoutAssemblyVersions(),
+};
+TypeRef.ResolveFilter = typeRef => allowedTypes.Contains(typeRef);
+```
+
+- The filter is process-wide. It also applies to the operation log, serialized exceptions, and plugins,
+  so it must allow the types they use.
+- Compare the name as it is. Fusion writes type names without assembly versions, so the list above has
+  them in the same form; any other spelling is rejected. Don't call `WithoutAssemblyVersions()` on
+  the incoming name: it caches its results, so a client could fill that cache.
+- Compare whole names. `TypeRef.TypeName` ends at the first comma, so for a generic type it
+  doesn't include all of its arguments.
+- Allowed types are cached if they are named the way Fusion writes them, so the filter rarely runs. Rejected
+  names and other spellings aren't cached, so keep the filter cheap.
+
 ### Opting Out with `[RpcSerializable]`
 
 When the underlying serializer already handles polymorphism

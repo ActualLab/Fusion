@@ -73,12 +73,16 @@ public class RpcWebSocketServer : RpcServiceBase
         if (Hub.WireFormats.GetClientRejectionReason(rpcRef.WireFormat) is { } rejectionReason) {
             Log.LogWarning("'{PeerRef}': Rejected RPC connection: {Reason}", rpcRef, rejectionReason);
             var rejectAcceptOptions = Settings.ConfigureWebSocket.Invoke(this, context, rpcRef);
-            acceptToken(rejectAcceptOptions, wsEnv => {
+            acceptToken(rejectAcceptOptions, async wsEnv => {
                 var wsContext = (WebSocketContext)wsEnv["System.Net.WebSockets.WebSocketContext"];
-                return wsContext.WebSocket.CloseAsync(
+                using var webSocket = wsContext.WebSocket;
+                // The client may never answer the close, and it isn't authenticated
+                await webSocket.CloseSilently(
                     (WebSocketCloseStatus)RpcWebSocketCloseCode.UnsupportedFormat,
                     $"Unsupported RPC wire format: '{rpcRef.WireFormat}'",
-                    context.Request.CallCancelled);
+                    RpcWebSocketTransport.Options.Default.CloseTimeout,
+                    context.Request.CallCancelled
+                    ).ConfigureAwait(false);
             });
             return HttpStatusCode.SwitchingProtocols;
         }

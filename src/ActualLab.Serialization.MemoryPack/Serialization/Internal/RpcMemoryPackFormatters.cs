@@ -217,7 +217,7 @@ public sealed class RpcStreamMemoryPackFormatter<T> : MemoryPackFormatter<RpcStr
         var allowReconnect = deltas[3] != 0 && reader.ReadUnmanaged<bool>();
         var isRealTime = deltas[4] != 0 && reader.ReadUnmanaged<bool>();
         for (var i = 5; i < count; i++)
-            reader.Advance(deltas[i]);
+            reader.SkipMember(deltas[i]);
 
         value = new RpcStream<T>() {
             AckPeriod = ackPeriod,

@@ -4,7 +4,7 @@ using ActualLab.Tests.CommandR.Services;
 
 namespace ActualLab.Tests.CommandR;
 
-public class CommandMetricsTest(ITestOutputHelper @out) : CommandRTestBase(@out)
+public class CommandMetricsTest(ITestOutputHelper @out) : CommanderTestBase(@out)
 {
     [Fact]
     public async Task ExecutionDurationTest()

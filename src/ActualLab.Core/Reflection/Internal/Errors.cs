@@ -9,5 +9,7 @@ public static class Errors
         => new ArgumentException("PropertyInfo or FieldInfo expected.", paramName);
 
     public static Exception TypeNotFound(string assemblyQualifiedName)
-        => new KeyNotFoundException($"Type '{assemblyQualifiedName}' is not found.");
+        => new KeyNotFoundException(
+            $"Type '{assemblyQualifiedName}' is not found or is rejected by "
+            + $"{nameof(TypeRef)}.{nameof(TypeRef.ResolveFilter)}.");
 }

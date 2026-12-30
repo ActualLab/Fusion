@@ -20,9 +20,8 @@ public record RpcHttpServerOptions
     public string ReconnectProofParameterName { get; init; }
         = RpcHttpClientOptions.Default.ReconnectProofParameterName;
 
-    // See the same option on RpcWebSocketServerOptions for the caveats: it requires sticky
-    // routing and clients that all speak the reconnect proof protocol.
-    public bool RequireReconnectProof { get; init; } = false;
+    // See the same option on RpcWebSocketServerOptions
+    public bool RequireReconnectProof { get; init; } = true;
     // See the same option on RpcWebSocketServerOptions
     public bool MustRejectOnApplicationStopping { get; init; } = true;
     public bool UsePipes { get; init; } = true;

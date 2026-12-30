@@ -7,7 +7,7 @@ namespace ActualLab.Fusion.Operations;
 /// <summary>
 /// A system command representing the completion phase of an operation.
 /// </summary>
-public interface ICompletion : ISystemCommand, IBackendCommand
+public interface ICompletion : ISystemCommand
 {
     public Operation Operation { get; }
 }

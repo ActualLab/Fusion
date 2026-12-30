@@ -34,9 +34,9 @@ public ref struct MemoryReader(ReadOnlyMemory<byte> memory)
 
     public uint ReadNativeUInt32()
     {
-        var result = Remaining.ReadUnchecked<uint>();
-        Advance(4);
-        return result;
+        var span = Remaining;
+        Advance(4); // Goes first: it's what checks the length
+        return span.ReadUnchecked<uint>();
     }
 
     public ulong ReadUInt64()
@@ -48,9 +48,9 @@ public ref struct MemoryReader(ReadOnlyMemory<byte> memory)
 
     public ulong ReadNativeUInt64()
     {
-        var result = Remaining.ReadUnchecked<ulong>();
-        Advance(8);
-        return result;
+        var span = Remaining;
+        Advance(8); // Goes first: it's what checks the length
+        return span.ReadUnchecked<ulong>();
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]

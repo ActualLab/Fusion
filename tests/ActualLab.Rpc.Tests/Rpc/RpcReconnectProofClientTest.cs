@@ -2,6 +2,7 @@
 using System.Net;
 using System.Net.WebSockets;
 using ActualLab.Rpc;
+using ActualLab.Rpc.Clients;
 using ActualLab.Rpc.Internal;
 
 namespace ActualLab.Tests.Rpc;
@@ -13,6 +14,8 @@ namespace ActualLab.Tests.Rpc;
 /// </summary>
 public class RpcReconnectProofClientTest : RpcTestBase
 {
+    private bool _useCustomConnectionUriResolver;
+
     public RpcReconnectProofClientTest(ITestOutputHelper @out) : base(@out)
         => RequireReconnectProof = true;
 
@@ -24,6 +27,11 @@ public class RpcReconnectProofClientTest : RpcTestBase
         if (isClient) {
             rpc.AddClient<ITestRpcService>();
             commander.AddService<ITestRpcService>();
+            if (_useCustomConnectionUriResolver)
+                services.AddSingleton(_ => RpcWebSocketClientOptions.Default with {
+                    ConnectionUriResolver = peer => new Uri(
+                        $"ws://{WebHost.ServerUri.Authority}/rpc/ws?clientId={peer.ClientId}&f={WireFormat}"),
+                });
         }
         else {
             rpc.AddServer<ITestRpcService, TestRpcService>();
@@ -58,6 +66,29 @@ public class RpcReconnectProofClientTest : RpcTestBase
             serverPeer.LastSeenReconnectCounter.Should().BeGreaterThan(lastCounter);
             lastCounter = serverPeer.LastSeenReconnectCounter;
         }
+    }
+
+    [Fact]
+    public async Task ClientWithCustomConnectionUriResolverShouldReconnect()
+    {
+        // arrange
+        _useCustomConnectionUriResolver = true;
+        await ResetClientServices();
+        await using var _ = await WebHost.Serve();
+        var hub = ClientServices.RpcHub();
+        var client = hub.GetClient<ITestRpcService>();
+        (await client.Div(6, 2)).Should().Be(3);
+        var clientPeer = hub.GetClientPeer(ClientPeerRef);
+        var serverPeer = GetServerPeer(clientPeer.ClientId)!;
+
+        // act
+        await clientPeer.Disconnect();
+        var result = await client.Div(10, 2).WaitAsync(TimeSpan.FromSeconds(10));
+
+        // assert
+        result.Should().Be(5);
+        GetServerPeer(clientPeer.ClientId).Should().BeSameAs(serverPeer);
+        serverPeer.LastSeenReconnectCounter.Should().BeGreaterThan(0);
     }
 
     [Fact]
@@ -165,8 +196,11 @@ public class RpcReconnectProofClientTest : RpcTestBase
 /// <c>RequireReconnectProof = false</c> an unproven connect still takes the incumbent's place,
 /// exactly as it did before the gate existed. This pins what flipping the flag actually buys.
 /// </summary>
-public class RpcReconnectProofDisabledTest(ITestOutputHelper @out) : RpcTestBase(@out)
+public class RpcReconnectProofDisabledTest : RpcTestBase
 {
+    public RpcReconnectProofDisabledTest(ITestOutputHelper @out) : base(@out)
+        => RequireReconnectProof = false;
+
     protected override void ConfigureServices(IServiceCollection services, bool isClient)
     {
         base.ConfigureServices(services, isClient);

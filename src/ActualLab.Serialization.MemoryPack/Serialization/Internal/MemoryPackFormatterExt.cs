@@ -45,6 +45,17 @@ public static class MemoryPackFormatterExt
         writer.WriteUnmanagedSpan(value);
     }
 
+    // Must be used instead of Advance for lengths read from the wire: Advance accepts a negative count,
+    // which moves the reader before the start of its buffer
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static void SkipMember(this ref MemoryPackReader reader, int length)
+    {
+        if (length < 0)
+            throw Errors.InvalidMemberLength(length);
+
+        reader.Advance(length);
+    }
+
     // Returns false for a null object header
     public static bool TryReadStringObject(this ref MemoryPackReader reader, out string? value)
     {
@@ -60,7 +71,7 @@ public static class MemoryPackFormatterExt
         if (deltas[0] != 0)
             value = reader.ReadString();
         for (var i = 1; i < count; i++)
-            reader.Advance(deltas[i]);
+            reader.SkipMember(deltas[i]);
         return true;
     }
 
@@ -79,7 +90,7 @@ public static class MemoryPackFormatterExt
         if (deltas[0] != 0)
             value = reader.ReadUnmanagedArray<byte>();
         for (var i = 1; i < count; i++)
-            reader.Advance(deltas[i]);
+            reader.SkipMember(deltas[i]);
         return true;
     }
 }

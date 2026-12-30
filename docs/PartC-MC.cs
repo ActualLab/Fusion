@@ -30,7 +30,7 @@ public class LoggingBehavior<TRequest, TResponse> : IPipelineBehavior<TRequest, 
 
 public class PaymentCommandFilter : ICommandService
 {
-    #region PartCMC_CommandRPipeline
+    #region PartCMC_CommanderPipeline
     // Filter handler can target specific command types
     [CommandHandler(Priority = 10, IsFilter = true)]
     public virtual async Task OnPaymentCommand(IPaymentCommand command, CancellationToken ct)
@@ -77,7 +77,7 @@ public class CreateOrderMediatRHandler : IRequestHandler<CreateOrderCommandMedia
 }
 #endregion
 
-#region PartCMC_CommandRHandler
+#region PartCMC_CommanderHandler
 public class OrderHandlers
 {
     [CommandHandler] // Just add an attribute
@@ -126,9 +126,9 @@ public static class RegistrationExamples
         #endregion
     }
 
-    public static void CommandRRegistration(IServiceCollection services)
+    public static void CommanderRegistration(IServiceCollection services)
     {
-        #region PartCMC_CommandRRegistration
+        #region PartCMC_CommanderRegistration
         // Add specific handlers
         services.AddCommander()
             .AddHandlers<OrderHandlers>()

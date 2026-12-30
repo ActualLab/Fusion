@@ -22,6 +22,7 @@ public sealed class TypeDecoratingUniSerializedNerdbankConverter<TSchema, T>
     [UnconditionalSuppressMessage("Trimming", "IL2026", Justification = "We assume serializable types are fully preserved")]
     public override TypeDecoratingUniSerialized<TSchema, T> Read(ref MessagePackReader reader, SerializationContext context)
     {
+        context.DepthStep();
         if (reader.TryReadNil())
             return default;
 

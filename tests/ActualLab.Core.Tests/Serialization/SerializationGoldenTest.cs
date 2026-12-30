@@ -30,7 +30,7 @@ public class SerializationGoldenTest(ITestOutputHelper @out) : GoldenSerializati
         => CoreCases()
             .Concat(ApiCases())
             .Concat(WrapperCases())
-            .Concat(RpcAndCommandRCases())
+            .Concat(RpcAndCommanderCases())
             .Concat(DtoCases())
             .Concat(KeyedRuleCases());
 
@@ -192,7 +192,7 @@ public class SerializationGoldenTest(ITestOutputHelper @out) : GoldenSerializati
             TypeDecoratingNerdbankMessagePackSerialized.New<object>(5));
     }
 
-    private static IEnumerable<GoldenCase> RpcAndCommandRCases()
+    private static IEnumerable<GoldenCase> RpcAndCommanderCases()
     {
         yield return Case("RpcMethodRef.Default", default(RpcMethodRef));
         yield return Case("RpcMethodRef.Value", new RpcMethodRef("GoldenService.Get:2"));

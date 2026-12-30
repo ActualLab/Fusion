@@ -144,6 +144,8 @@ internal static class NestedMemoryPackSerialization
 
     public static T Read<T>(IByteSerializer serializer, byte[] data)
     {
+        // Every envelope starts a new deserialization, so MemoryPack's own depth limit starts over
+        RuntimeHelpers.EnsureSufficientExecutionStack();
         using var stateSnapshot = MemoryPackSerializer.ResetReaderState();
         return (T)serializer.Read(data, typeof(T), out _)!;
     }

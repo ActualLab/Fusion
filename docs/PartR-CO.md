@@ -82,7 +82,8 @@ Configures RPC peer creation, connection handling, and lifecycle management.
 | `ConnectionKindDetector` | `Func<...>` | Uses `RpcRef.ConnectionKind` | Determines connection kind for a peer reference |
 | `TerminalErrorDetector` | `Func<...>` | `RpcReconnectFailedException` | Determines if an exception requires disconnection |
 | `ServerConnectionFactory` | `Func<...>` | Auto | Creates RpcConnection for server peers |
-| `ServerPeerShutdownTimeoutProvider` | `Func<...>` | 33% of peer lifetime (3-15 min) | Shutdown timeout for server peers |
+| `ServerPeerShutdownTimeoutProvider` | `Func<...>` | 1 min for short-living peers, 25% of the total connected time (3-15 min) for long-living ones | How long a disconnected server peer is kept for reconnection |
+| `ServerPeerPoolFactory` | `Func<...>` | `RpcServerPeerPool` with its default options | Creates the pool that limits the number of disconnected server peers: 500 short-living and 1000 long-living ones per CPU core, up to 16 cores. A peer is long-living once its client was connected for 1 minute in total. |
 | `PeerRemoveDelayProvider` | `Func<...>` | 0ms (server), 5min (client) | Delay before removing peer from registry |
 
 ### Example
@@ -327,7 +328,7 @@ Configures WebSocket-based RPC server endpoints.
 | `ClientIdParameterName` | `string` | `"clientId"` | Query parameter for client ID |
 | `ReconnectProofCounterParameterName` | `string` | `"c"` | Query parameter for the reconnect proof counter |
 | `ReconnectProofParameterName` | `string` | `"p"` | Query parameter for the reconnect proof itself |
-| `RequireReconnectProof` | `bool` | `false` | Require a valid reconnect proof from every client reconnecting to a live server peer |
+| `RequireReconnectProof` | `bool` | `true` | Require a valid reconnect proof from every client reconnecting to a live server peer |
 | `OriginValidator` | `RpcWebSocketServerOriginValidator` | `RpcWebSocketServerOriginValidators.AllowAll` | Decides from `(server, context, origin)` whether the upgrade may proceed; rejects with 403 before any peer is created |
 | `WarnOnUnvalidatedOrigin` | `bool` | `true` | Log one startup warning when nothing validates the upgrade request's `Origin` |
 | `ConfigureWebSocket` | `RpcWebSocketServerAcceptContextFactory` | Empty context | Creates the WebSocket accept context per connection from `(server, context, rpcRef)` — e.g. to enable compression selectively (.NET 6+) |
@@ -441,26 +442,37 @@ WebSocket is accepted and before any disconnect, so a failed proof is a bare **4
 accepted, no peer created, incumbent untouched. All three server endpoints &mdash; ASP.NET Core
 WebSocket, HTTP/2 and OWIN &mdash; share that one policy function, so they can't drift apart.
 
-`RequireReconnectProof` defaults to `false`, and the gate still protects by default:
+`RequireReconnectProof` defaults to `true` (it was `false` before v16.3):
 
 - An **unknown** `clientId` needs no proof &mdash; there's nothing to hijack yet, and it's what a
   client reaching a different replica legitimately sends.
-- A `clientId` whose peer has **never** seen a valid proof takes the legacy path, so genuinely
-  old clients keep working.
+- The same is true for a `clientId` whose peer has never completed a handshake: its client doesn't
+  have that peer's secret yet, so it sends no proof or one made with an older secret. This exception ends
+  with the first handshake or the first valid proof; the rules below are for the other peers.
+- Any other reconnect needs a valid proof. With `false`, a `clientId` whose peer has **never** seen
+  a valid proof takes the legacy path, so genuinely old clients keep working.
 - A peer that **has** proven possession at least once may not downgrade: an absent `c`/`p` pair
   is refused regardless of this option, because that is exactly how an attacker would strip the
   proof. A new client is therefore covered from its second connect onwards.
-- A present-but-invalid pair is always rejected.
+- A present-but-invalid pair is rejected regardless of this option.
 
-Set it to `true` only once every client that can still reconnect to a live server peer speaks the
-protocol, and only behind sticky routing: a reconnect that lands on a replica which already holds
-a peer for that `clientId` &mdash; but issued a different secret &mdash; is rejected until that
-peer expires (3&ndash;15 min). A host with a custom `ConnectionUriResolver` that supplies a
-persistent `clientId` must not enable it unless it persists the secret too. The option is
-bindable from configuration, so it can be rolled back without a redeploy.
+Set it to `false` if some of your clients don't speak the protocol (.NET and TypeScript clients older
+than v14.2, or TypeScript clients in a page served over plain `http`), or if a custom
+`ConnectionUriResolver` supplies a persistent `clientId` without persisting the secret. The latter works
+only until that client sends its first valid proof. The option is bindable from configuration, so it can
+be rolled back without a redeploy.
 
-The client side is automatic: `RpcWebSocketClient` appends `c` and `p` as soon as it holds a
-secret. See [Reconnect proof](./PartTS-Rpc.md#reconnect-proof) for the TypeScript client, which
+If you run several replicas, use sticky routing whatever this option is. A client that returns to
+a replica which still holds its older peer sends a proof made with another replica's secret. An invalid
+proof is rejected in this case even with `false`, so that replica refuses the client until the peer expires (1&ndash;15 min).
+
+The client side is automatic: `RpcWebSocketClient` and `RpcHttpClient` append `c` and `p` as soon as
+they hold a secret. Since v16.3 this includes the URLs built by a custom `ConnectionUriResolver`, if they
+contain the peer's own `clientId`
+in the parameter named by `ClientIdParameterName`. In earlier versions only the default resolver did this, so a .NET client
+with a custom one sends no proof until it's updated: keep the option `false` while such clients are in use.
+A custom `connectionUrlResolver` in TypeScript has to add the result of `peer.computeReconnectProof()`
+itself. See [Reconnect proof](./PartTS-Rpc.md#reconnect-proof) for the TypeScript client, which
 implements the same construction and degrades to the legacy URL where `crypto.subtle` is
 unavailable.
 

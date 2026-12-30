@@ -5,7 +5,7 @@ using ActualLab.Tests.CommandR.Services;
 
 namespace ActualLab.Tests.CommandR;
 
-public class CommandRTestBase(ITestOutputHelper @out) : TestBase(@out)
+public class CommanderTestBase(ITestOutputHelper @out) : TestBase(@out)
 {
     protected bool UseLogging { get; set; } = true;
     protected bool UseDebugLog { get; set; } = true;
@@ -33,7 +33,7 @@ public class CommandRTestBase(ITestOutputHelper @out) : TestBase(@out)
         services.AddTestLogging(Out, new TestLogOptions {
             IsEnabled = UseLogging,
             UseDebugLog = UseDebugLog,
-            Categories = TestLog.CommandRCategories,
+            Categories = TestLog.CommanderCategories,
         });
 
         var commander = services.AddCommander();

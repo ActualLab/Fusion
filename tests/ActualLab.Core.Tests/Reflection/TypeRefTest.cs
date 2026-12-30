@@ -39,6 +39,38 @@ public class TypeRefTest(ITestOutputHelper @out) : TestBase(@out)
 #pragma warning restore CS0618
 
     [Fact]
+    public void ResolveFilterShouldRunBeforeTheTypeIsLoaded()
+    {
+        // arrange
+        var rejectedRef = new TypeRef(typeof(Generic<Nested>)).WithoutAssemblyVersions();
+        var allowedRef = new TypeRef(typeof(Nested)).WithoutAssemblyVersions();
+        rejectedRef.TryResolve().Should().Be(typeof(Generic<Nested>)); // It's cached now
+        var filteredRefs = new ConcurrentQueue<TypeRef>();
+        var oldFilter = TypeRef.ResolveFilter;
+        try {
+            // act
+            TypeRef.ResolveFilter = x => {
+                filteredRefs.Enqueue(x);
+                return x != rejectedRef;
+            };
+            var rejectedType = rejectedRef.TryResolve();
+            var allowedType1 = allowedRef.TryResolve();
+            var allowedType2 = allowedRef.TryResolve();
+
+            // assert
+            rejectedType.Should().BeNull();
+            Assert.Throws<KeyNotFoundException>(() => rejectedRef.Resolve());
+            allowedType1.Should().Be(typeof(Nested));
+            allowedType2.Should().Be(typeof(Nested));
+            filteredRefs.Count(x => x == allowedRef).Should().Be(1, "an allowed type is cached");
+        }
+        finally {
+            TypeRef.ResolveFilter = oldFilter;
+        }
+        rejectedRef.TryResolve().Should().Be(typeof(Generic<Nested>));
+    }
+
+    [Fact]
     public void AddMovedTypeShouldResolveTheOldName()
     {
         // arrange

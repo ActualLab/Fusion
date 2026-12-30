@@ -162,7 +162,7 @@ public sealed class SessionInfoMemoryPackFormatter : VersionTolerantMemoryPackFo
             : null;
         var isSignOutForced = deltas[3] != 0 && reader.ReadUnmanaged<bool>();
         for (var i = 4; i < 10; i++)
-            reader.Advance(deltas[i]);
+            reader.SkipMember(deltas[i]);
         var version = deltas[10] != 0 ? reader.ReadUnmanaged<long>() : 0L;
         var createdAt = deltas[11] != 0 ? reader.ReadUnmanaged<Moment>() : default;
         var lastSeenAt = deltas[12] != 0 ? reader.ReadUnmanaged<Moment>() : default;

@@ -1,3 +1,5 @@
+using ActualLab.Serialization.Internal;
+
 namespace ActualLab.Text.Internal;
 
 /// <summary>
@@ -35,6 +37,6 @@ public sealed class StringAsSymbolMemoryPackFormatter : MemoryPackFormatter<stri
         // Something is off, Symbol type should have just 1 delta
         value = "";
         for (int i = 0; i < count; i++)
-            reader.Advance(deltas[i]);
+            reader.SkipMember(deltas[i]);
     }
 }

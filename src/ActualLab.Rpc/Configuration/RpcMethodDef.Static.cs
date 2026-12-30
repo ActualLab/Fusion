@@ -34,8 +34,9 @@ public partial class RpcMethodDef
                 var isCommand =
                     interfaces.Any(x => CommandInterfaceFullName.Equals(x.FullName, StringComparison.Ordinal));
                 var isBackendCommand = isCommand
-                    && interfaces.Any(x =>
-                        BackendCommandInterfaceFullName.Equals(x.FullName, StringComparison.Ordinal));
+                    && (BackendCommandInterfaceFullName.Equals(t.FullName, StringComparison.Ordinal)
+                        || interfaces.Any(x =>
+                            BackendCommandInterfaceFullName.Equals(x.FullName, StringComparison.Ordinal)));
                 return (isCommand, isBackendCommand);
             });
         return isCommand;

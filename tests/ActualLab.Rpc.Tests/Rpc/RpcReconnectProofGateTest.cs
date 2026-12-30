@@ -1,6 +1,7 @@
 #if NETCOREAPP
 using System.Globalization;
 using System.Net;
+using System.Net.Http.Headers;
 using System.Net.WebSockets;
 using ActualLab.Rpc;
 using ActualLab.Rpc.Internal;
@@ -109,6 +110,7 @@ public class RpcReconnectProofGateTest(ITestOutputHelper @out) : TestBase(@out)
         await using var host = await NewHost(requireReconnectProof: true);
         var clientId = NewClientId();
         await host.Connect(clientId);
+        host.MarkConnected(clientId);
         var peer = host.GetServerPeer(clientId)!;
 
         // act
@@ -126,6 +128,7 @@ public class RpcReconnectProofGateTest(ITestOutputHelper @out) : TestBase(@out)
         await using var host = await NewHost(requireReconnectProof: true);
         var clientId = NewClientId();
         await host.Connect(clientId);
+        host.MarkConnected(clientId);
         var peer = host.GetServerPeer(clientId)!;
         var proof = RpcReconnectProof.Compute(peer.ReconnectSecret, clientId, "7");
         var tamperedProof = (proof[0] == 'a' ? 'b' : 'a') + proof[1..];
@@ -147,6 +150,7 @@ public class RpcReconnectProofGateTest(ITestOutputHelper @out) : TestBase(@out)
         await using var host = await NewHost(requireReconnectProof: true);
         var clientId = NewClientId();
         await host.Connect(clientId);
+        host.MarkConnected(clientId);
 
         // act
         var status = await host.Connect(clientId, "7", proof);
@@ -162,6 +166,7 @@ public class RpcReconnectProofGateTest(ITestOutputHelper @out) : TestBase(@out)
         await using var host = await NewHost(requireReconnectProof: false);
         var clientId = NewClientId();
         await host.Connect(clientId);
+        host.MarkConnected(clientId);
         var peer = host.GetServerPeer(clientId)!;
         var proof = RpcReconnectProof.Compute(peer.ReconnectSecret, clientId, "7");
 
@@ -183,6 +188,7 @@ public class RpcReconnectProofGateTest(ITestOutputHelper @out) : TestBase(@out)
         await using var host = await NewHost(requireReconnectProof: true);
         var clientId = NewClientId();
         await host.Connect(clientId);
+        host.MarkConnected(clientId);
         var peer = host.GetServerPeer(clientId)!;
         var proof = RpcReconnectProof.Compute(peer.ReconnectSecret, clientId, counterText);
 
@@ -210,9 +216,10 @@ public class RpcReconnectProofGateTest(ITestOutputHelper @out) : TestBase(@out)
     }
 
     [Fact]
-    public async Task LegacyClientIsRejectedWhenProofIsRequired()
+    public async Task ClientWithoutHandshakeReconnectsWithoutProof()
     {
         // arrange
+        // It never got the secret. RpcReconnectProofClientTest covers the clients that did.
         await using var host = await NewHost(requireReconnectProof: true);
         var clientId = NewClientId();
         await host.Connect(clientId);
@@ -221,7 +228,7 @@ public class RpcReconnectProofGateTest(ITestOutputHelper @out) : TestBase(@out)
         var status = await host.Connect(clientId);
 
         // assert
-        status.Should().Be(HttpStatusCode.Forbidden);
+        status.Should().BeNull();
     }
 
     [Fact]
@@ -272,6 +279,7 @@ public class RpcReconnectProofGateTest(ITestOutputHelper @out) : TestBase(@out)
         await using var host = await NewHost(requireReconnectProof: true);
         var clientId = NewClientId();
         await host.Connect(clientId);
+        host.MarkConnected(clientId);
         var peer = host.GetServerPeer(clientId)!;
         var peerCount = host.PeerCount;
 
@@ -315,6 +323,12 @@ public class RpcReconnectProofGateTest(ITestOutputHelper @out) : TestBase(@out)
     {
         var baseServices = new ServiceCollection();
         baseServices.AddLogging(logging => logging.ClearProviders());
+        baseServices.AddRpc();
+        baseServices.AddSingleton(_ => RpcPeerOptions.Default with {
+            PeerFactory = (hub, route) => route.Ref.IsServer
+                ? new RpcReconnectProofTest.TestServerPeer(hub, route)
+                : new RpcClientPeer(hub, route),
+        });
         // useHttpClient makes Kestrel listen with HttpProtocols.Http2, which the HTTP/2 endpoint
         // requires and the WebSocket one can't use - so a host serves one or the other, not both.
         var webHost = new RpcWebHost(baseServices, GetType().Assembly, useHttp) {
@@ -342,6 +356,10 @@ public class RpcReconnectProofGateTest(ITestOutputHelper @out) : TestBase(@out)
             var rpcRef = RpcRef.NewServer(clientId, Format);
             return webHost.Services.RpcHub().TryGetServerPeer(rpcRef, out var peer) ? peer : null;
         }
+
+        // The raw sockets used here never complete a handshake
+        public void MarkConnected(string clientId)
+            => ((RpcReconnectProofTest.TestServerPeer)GetServerPeer(clientId)!).ApplyHandshake();
 
         public Task<HttpStatusCode?> ConnectWithProof(string clientId, string secret, long counter)
         {
@@ -381,7 +399,9 @@ public class RpcReconnectProofGateTest(ITestOutputHelper @out) : TestBase(@out)
 #if NET5_0_OR_GREATER
                 VersionPolicy = HttpVersionPolicy.RequestVersionExact,
 #endif
-                Content = new StreamContent(new MemoryStream()),
+                Content = new StreamContent(new MemoryStream()) {
+                    Headers = { ContentType = new MediaTypeHeaderValue("application/octet-stream") },
+                },
             };
             using var response = await httpClient
                 .SendAsync(request, HttpCompletionOption.ResponseHeadersRead)

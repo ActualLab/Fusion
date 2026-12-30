@@ -114,7 +114,7 @@ public static class ProcessBatchHandlerSketch
 #endregion
 
 #region PartCCI_ISystemCommand
-public interface ISystemCommand : ICommand<Unit>;
+public interface ISystemCommand : IBackendCommand<Unit>;
 #endregion
 
 public static class SystemCommandInternals

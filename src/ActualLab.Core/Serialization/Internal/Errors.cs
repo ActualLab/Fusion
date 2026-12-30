@@ -20,6 +20,8 @@ public static class Errors
         => new InvalidOperationException(current is null
             ? $"No '{expectedType.GetName()}' serializer runs on this thread: values like UniSerialized<T> can be (de)serialized only by Read or Write of an ActualLab serializer."
             : $"No '{expectedType.GetName()}' serializer runs on this thread, '{current.GetType().GetName()}' does: values like UniSerialized<T> can be (de)serialized only by Read or Write of an ActualLab serializer of the same format.");
+    public static Exception InvalidMemberLength(int length)
+        => new SerializationException($"Invalid member length: {length}.");
     public static Exception WrongTypeDecoratorFormat()
         => new SerializationException("Wrong type decorator format.");
 

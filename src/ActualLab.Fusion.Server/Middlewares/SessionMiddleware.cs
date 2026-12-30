@@ -1,3 +1,4 @@
+using ActualLab.Fusion.Server.Endpoints;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Extensions;
@@ -46,7 +47,10 @@ public class SessionMiddleware : IMiddleware, IHasServices
                     self.Log.LogWarning(e, "Sign-out failed for '{Scheme}' scheme", scheme.Name);
                 }
             }
-            var url = httpContext.Request.GetEncodedPathAndQuery();
+            // The path may start with "//", which a browser reads as another host
+            var redirectUrlHelper = httpContext.RequestServices.GetService<RedirectUrlHelper>()
+                ?? RedirectUrlHelper.Default;
+            var url = redirectUrlHelper.Normalize(httpContext.Request.GetEncodedPathAndQuery(), "/");
             httpContext.Response.Redirect(url);
             // true: reload: redirect w/o invoking the next middleware
             // false: proceed normally, i.e., invoke the next middleware

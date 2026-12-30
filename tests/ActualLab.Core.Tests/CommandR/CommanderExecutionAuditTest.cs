@@ -8,7 +8,7 @@ using ActualLab.Tests.Rpc;
 namespace ActualLab.Tests.CommandR;
 
 [Regression]
-public class CommandRExecutionAuditTest
+public class CommanderExecutionAuditTest
 {
     [Fact]
     public async Task CommandScopeMustBeDisposedOnlyOnce()

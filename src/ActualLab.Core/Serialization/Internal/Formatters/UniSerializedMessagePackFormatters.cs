@@ -105,6 +105,8 @@ public static class UniSerializedMessagePackFormat
             if (buffer.TryReadNil())
                 continue;
 
+            // Every envelope starts a new deserialization, so MessagePack's own depth limit starts over
+            RuntimeHelpers.EnsureSufficientExecutionStack();
             var bytes = buffer.ReadBinary();
             value = (T)serializer.Read(bytes, typeof(T), out _)!;
         }

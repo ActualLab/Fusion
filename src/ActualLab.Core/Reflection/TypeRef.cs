@@ -42,6 +42,7 @@ public readonly partial struct TypeRef : IEquatable<TypeRef>, IComparable<TypeRe
         = NewUnversionedNameCache(DefaultUnversionedNameCacheCapacity);
     private static PruningCache<string, Type> _resolveCache
         = NewResolveCache(DefaultResolveCacheCapacity);
+    private static Func<TypeRef, bool>? _resolveFilter;
 
     public static readonly TypeRef None = default;
 
@@ -63,6 +64,19 @@ public readonly partial struct TypeRef : IEquatable<TypeRef>, IComparable<TypeRe
         }
     }
     public static int ResolveCacheSize => _resolveCache.Count;
+
+    // Called before a type is loaded; if it returns false, the type is treated as not found. null allows any type.
+    // Set it on startup: serializers have their own caches of the types resolved earlier.
+    public static Func<TypeRef, bool>? ResolveFilter {
+        get => Volatile.Read(ref _resolveFilter);
+        set {
+            lock (StaticLock) {
+                // The filter goes first: whoever sees the new cache must see the new filter as well
+                Volatile.Write(ref _resolveFilter, value);
+                Volatile.Write(ref _resolveCache, NewResolveCache(_resolveCache.Capacity));
+            }
+        }
+    }
 
 #if NET8_0_OR_GREATER
     private static FrozenDictionary<string, string> _movedTypes
@@ -275,9 +289,11 @@ public readonly partial struct TypeRef : IEquatable<TypeRef>, IComparable<TypeRe
     [RequiresUnreferencedCode(UnreferencedCode.Reflection)]
     public static Type? Resolve(string assemblyQualifiedName)
     {
-        var resolveCache = _resolveCache;
+        var resolveCache = Volatile.Read(ref _resolveCache);
         if (resolveCache.TryGet(assemblyQualifiedName, out var cachedType))
             return cachedType;
+        if (ResolveFilter is { } resolveFilter && !resolveFilter.Invoke(new TypeRef(assemblyQualifiedName)))
+            return null;
 
         // Failures are never cached: an assembly loaded later must still be resolvable
 #if NETSTANDARD2_0

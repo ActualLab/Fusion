@@ -22,9 +22,9 @@ public record DeleteOrderCommand(long OrderId) : ICommand<Unit>;
 
 public static class RegistrationExamples
 {
-    public static void RegisterCommandR()
+    public static void RegisterCommander()
     {
-        #region PartCCS_RegisterCommandR
+        #region PartCCS_RegisterCommander
         var services = new ServiceCollection();
 
         // Add CommandR

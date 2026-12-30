@@ -12,6 +12,8 @@ namespace ActualLab.Interception.Serialization.Internal;
 public static class ByteTypeSerializer
 {
     public const int DefaultFromBytesCacheCapacity = 16384;
+    // The cached markers come from peers, so their size has to be limited as well as their count
+    private const int MaxCachedMarkerLength = 1024;
 
 #if NET9_0_OR_GREATER
     private static readonly Lock StaticLock = new();
@@ -71,7 +73,8 @@ public static class ByteTypeSerializer
             return cachedType;
 
         var type = Resolve(bytes);
-        fromBytesCache.TryAdd(new ByteString(bytes.Bytes.ToArray()), type);
+        if (bytes.Bytes.Length <= MaxCachedMarkerLength)
+            fromBytesCache.TryAdd(new ByteString(bytes.Bytes.ToArray()), type);
         return type;
     }
 
