@@ -16,7 +16,7 @@ public interface IRemoteComputed : IRegisteredComputed, IHasInvalidationTarget, 
     public AsyncTaskMethodBuilder SynchronizedSource { get; }
     public Task<RpcOutboundComputeCall?> WhenCallBound { get; }
     public Task WhenSynchronized { get; }
-    public RpcCacheEntry? CacheEntry { get; }
+    public RpcCacheEntry? CacheEntry { get; set; }
 }
 
 /// <summary>
@@ -29,7 +29,7 @@ public class RemoteComputed<T> : ComputeMethodComputed<T>, IRemoteComputed
     public AsyncTaskMethodBuilder SynchronizedSource { get; }
 
     public Task<RpcOutboundComputeCall?> WhenCallBound => CallSource.Task;
-    public RpcCacheEntry? CacheEntry { get; }
+    public RpcCacheEntry? CacheEntry { get; set; }
     public Task WhenSynchronized => SynchronizedSource.Task;
 
     // IHasInvalidationTarget

@@ -9,7 +9,7 @@ namespace ActualLab.Rpc.Serialization;
 /// <summary>
 /// V3 JSON-based text message serializer that uses <see cref="Internal.JsonRpcMessage"/> for the message envelope.
 /// </summary>
-public sealed class RpcTextMessageSerializerV3(RpcPeer peer) : RpcTextMessageSerializer(peer)
+public class RpcTextMessageSerializerV3(RpcPeer peer) : RpcTextMessageSerializer(peer)
 {
     private static readonly byte Delimiter = (byte)'\n';
 
@@ -24,18 +24,27 @@ public sealed class RpcTextMessageSerializerV3(RpcPeer peer) : RpcTextMessageSer
         * (MaxMethodRefSize + MaxHeaderCount * (MaxHeaderKeySize + MaxHeaderValueSize)); // 244,297
 
     public int MaxArgumentDataSize { get; init; } = Defaults.MaxArgumentDataSize;
+    protected virtual int EnvelopeSizeLimit => MaxEnvelopeSize;
 
     public static int GetMaxMessageSize(int maxArgumentDataSize)
         => checked(MaxEnvelopeSize + 1 + maxArgumentDataSize);
 
-    public override RpcInboundMessage Read(ReadOnlyMemory<byte> data, out int readLength)
+    public override RpcInboundMessage Read(
+        ReadOnlyMemory<byte> data, RpcInboundMessage? previousMessage, out int readLength)
     {
-        var reader = new Utf8JsonReader(data.Span);
-        var m = (JsonRpcMessage)JsonSerializer.Deserialize(ref reader, typeof(JsonRpcMessage), JsonRpcMessageContext.Default)!;
-        if (reader.BytesConsumed > MaxEnvelopeSize)
+        var isTruncated = data.Length > EnvelopeSizeLimit;
+        var reader = new Utf8JsonReader(isTruncated ? data.Span[..EnvelopeSizeLimit] : data.Span);
+        (byte, long, string, RpcHeader[]?) envelope;
+        try {
+            envelope = ReadEnvelope(ref reader);
+        }
+        catch (JsonException) when (isTruncated) {
             throw Errors.SizeLimitExceeded();
-        ValidateInboundEnvelope(m);
-        var methodRef = ServerMethodResolver[m.Method ?? ""]?.Ref ?? new RpcMethodRef(m.Method ?? "");
+        }
+
+        var (callTypeId, relatedId, method, headers) = envelope;
+
+        var methodRef = ServerMethodResolver[method]?.Ref ?? new RpcMethodRef(method);
 
         var tail = data.Slice((int)reader.BytesConsumed).Span;
         if (tail[0] == Delimiter)
@@ -46,24 +55,24 @@ public sealed class RpcTextMessageSerializerV3(RpcPeer peer) : RpcTextMessageSer
         var argumentData = (ReadOnlyMemory<byte>)tail.ToArray();
         readLength = data.Length;
         return new RpcInboundMessage(
-            m.CallType,
-            m.RelatedId,
+            callTypeId,
+            relatedId,
             methodRef,
             argumentData,
-            m.ParseHeaders());
+            headers);
     }
 
-    public override void Write(ArrayPoolBuffer<byte> buffer, RpcOutboundMessage message)
+    public override void Write(
+        ArrayPoolBuffer<byte> buffer, RpcOutboundMessage message, RpcOutboundMessage? previousMessage)
     {
         ValidateOutboundEnvelope(message);
-        var envelope = new JsonRpcMessage(message);
         var messageStartOffset = buffer.WrittenCount;
 
         // ArrayPoolBuffer<byte> implements IBufferWriter<byte>
         var writer = new Utf8JsonWriter(buffer);
-        JsonSerializer.Serialize(writer, envelope, typeof(JsonRpcMessage), JsonRpcMessageContext.Default);
+        WriteEnvelope(writer, message);
         writer.Flush();
-        if (buffer.WrittenCount - messageStartOffset > MaxEnvelopeSize) {
+        if (buffer.WrittenCount - messageStartOffset > EnvelopeSizeLimit) {
             buffer.Position = messageStartOffset;
             throw Errors.SizeLimitExceeded();
         }
@@ -99,6 +108,37 @@ public sealed class RpcTextMessageSerializerV3(RpcPeer peer) : RpcTextMessageSer
         }
     }
 
+    // Protected methods
+
+    protected virtual (byte CallTypeId, long RelatedId, string Method, RpcHeader[]? Headers) ReadEnvelope(
+        ref Utf8JsonReader reader)
+    {
+        var m = (JsonRpcMessage)JsonSerializer
+            .Deserialize(ref reader, typeof(JsonRpcMessage), JsonRpcMessageContext.Default)!;
+        ValidateInboundEnvelope(m);
+        return (m.CallType, m.RelatedId, m.Method ?? "", m.ParseHeaders());
+    }
+
+    protected virtual void WriteEnvelope(Utf8JsonWriter writer, RpcOutboundMessage message)
+        => JsonSerializer.Serialize(
+            writer, new JsonRpcMessage(message), typeof(JsonRpcMessage), JsonRpcMessageContext.Default);
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    protected static bool IsUtf8SizeExceeded(string value, int maxSize)
+        => value.Length > maxSize / 3
+            && (value.Length > maxSize || EncodingExt.Utf8NoBom.GetByteCount(value) > maxSize);
+
+    protected void ValidateHeader(in RpcHeader header)
+    {
+        var isValueSizeExceeded = SupportsBinaryHeaders && header.Format == DataFormat.Bytes
+            ? header.Length > MaxHeaderValueSize
+            : IsUtf8SizeExceeded(header.AsText(), MaxHeaderValueSize);
+        if (isValueSizeExceeded || header.Key.Utf8Name.Length > MaxHeaderKeySize)
+            throw Errors.SizeLimitExceeded();
+    }
+
+    // Private methods
+
     private static void ValidateInboundEnvelope(JsonRpcMessage message)
     {
         if (IsUtf8SizeExceeded(message.Method ?? "", MaxMethodRefSize))
@@ -116,7 +156,7 @@ public sealed class RpcTextMessageSerializerV3(RpcPeer peer) : RpcTextMessageSer
         }
     }
 
-    private static void ValidateOutboundEnvelope(RpcOutboundMessage message)
+    private void ValidateOutboundEnvelope(RpcOutboundMessage message)
     {
         if (message.MethodDef.Ref.Utf8Name.Length > MaxMethodRefSize)
             throw Errors.SizeLimitExceeded();
@@ -126,15 +166,7 @@ public sealed class RpcTextMessageSerializerV3(RpcPeer peer) : RpcTextMessageSer
             return;
         if (headers.Length > MaxHeaderCount)
             throw Errors.SizeLimitExceeded();
-        foreach (var header in headers) {
-            if (header.Key.Utf8Name.Length > MaxHeaderKeySize
-                || IsUtf8SizeExceeded(header.Value, MaxHeaderValueSize))
-                throw Errors.SizeLimitExceeded();
-        }
+        foreach (var header in headers)
+            ValidateHeader(header);
     }
-
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static bool IsUtf8SizeExceeded(string value, int maxSize)
-        => value.Length > maxSize / 3
-            && (value.Length > maxSize || EncodingExt.Utf8NoBom.GetByteCount(value) > maxSize);
 }

@@ -140,5 +140,5 @@ public class RpcHeadersExtTest(ITestOutputHelper @out) : TestBase(@out)
 
     // RpcHeader equality ignores the value, so the assertions compare formatted pairs
     private static string[] Format(RpcHeader[] headers)
-        => headers.Select(h => $"{h.Name}={h.Value}").ToArray();
+        => headers.Select(h => $"{h.Name}={h.AsText()}").ToArray();
 }

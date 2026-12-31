@@ -33,7 +33,7 @@ public sealed record JsonRpcMessage(
         var result = new List<string>(2 * headers.Length);
         foreach (var header in headers) {
             result.Add(header.Key.Name);
-            result.Add(header.Value);
+            result.Add(header.AsText());
         }
 
         return result;

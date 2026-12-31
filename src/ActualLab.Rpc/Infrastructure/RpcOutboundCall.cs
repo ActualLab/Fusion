@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Globalization;
 using ActualLab.Caching;
 using ActualLab.Interception.Serialization;
@@ -269,23 +270,23 @@ public abstract class RpcOutboundCall(RpcOutboundContext context)
     }
 
     public RpcOutboundMessage CreateOutboundMessage(
-        long relatedId, bool needsPolymorphism, RpcTransportSendHandler? sendHandler, string? hash = null)
+        long relatedId, bool needsPolymorphism, RpcTransportSendHandler? sendHandler, byte[]? hash = null)
     {
         var headers = Context.Headers;
         if (hash is not null)
-            headers = headers.With(new(WellKnownRpcHeaders.Hash, hash));
+            headers = headers.With(NewHashHeader(hash));
         var activityContext = Context.Trace?.ActivityContext ?? Context.ParentActivityContext;
         if (activityContext != default)
-            headers = RpcActivityInjector.Inject(headers, activityContext);
+            headers = InjectActivityContext(headers, activityContext);
 
         return new RpcOutboundMessage(Context, MethodDef, relatedId, needsPolymorphism, headers, sendHandler);
     }
 
     public RpcOutboundMessage CreateOutboundMessageWithArgumentData(
-        long relatedId, bool needsPolymorphism, string? hash = null)
+        long relatedId, bool needsPolymorphism, byte[]? hash = null)
         => CreateOutboundMessageWithArgumentData(relatedId, needsPolymorphism, sendHandler: null, hash);
 
-    public (RpcOutboundMessage Message, string Hash) CreateOutboundMessageWithHashHeader(
+    public (RpcOutboundMessage Message, byte[] Hash) CreateOutboundMessageWithHashHeader(
         long relatedId, bool needsPolymorphism, RpcTransportSendHandler? sendHandler)
     {
         var oldOutboundContext = RpcOutboundContext.Current;
@@ -296,7 +297,7 @@ public abstract class RpcOutboundCall(RpcOutboundContext context)
             Peer.ArgumentListSerializer.Serialize(arguments, needsPolymorphism, buffer);
             var argumentData = ArgumentListSerializer.GetWriteBufferMemory(buffer);
             var hash = Peer.Hasher.Invoke(argumentData);
-            var headers = Context.Headers.With(new(WellKnownRpcHeaders.Hash, hash));
+            var headers = Context.Headers.With(new RpcHeader(WellKnownRpcHeaders.Hash, hash));
             var message = new RpcOutboundMessage(
                 Context, MethodDef, relatedId, needsPolymorphism, headers, argumentData, sendHandler);
             return (message, hash);
@@ -354,6 +355,16 @@ public abstract class RpcOutboundCall(RpcOutboundContext context)
                     cacheInfoCapture?.CaptureValueFromLock(cacheEntry.Value);
             }
         }
+    }
+
+    // hashSuffix is the server's hash without the bytes this call sent, so it's empty if it sent the whole hash
+    public void SetMatchOrMismatch(ReadOnlySpan<byte> hashSuffix, RpcInboundContext? context)
+    {
+        var hash = Context.CacheInfoCapture?.CacheEntry?.Value.Hash ?? [];
+        if (hash.AsSpan(GetHashPrefixSize(hash)).SequenceEqual(hashSuffix))
+            SetMatch(context);
+        else // Context is null to unregister the call & notify the server that it's cancelled
+            SetError(new RpcHashMismatchException(), context: null);
     }
 
     public virtual void SetError(Exception error, RpcInboundContext? context, bool assumeCancelled = false)
@@ -505,7 +516,9 @@ public abstract class RpcOutboundCall(RpcOutboundContext context)
         // Serialization errors propagate via message.SendHandler.
         var context = Context;
         var cacheInfoCapture = context.CacheInfoCapture;
-        var hash = cacheInfoCapture?.CacheEntry?.Value.Hash;
+        var hash = cacheInfoCapture is { MustRequestValue: true }
+            ? []
+            : cacheInfoCapture?.CacheEntry?.Value.Hash;
         RpcOutboundMessage message;
         if (cacheInfoCapture is null)
             message = CreateOutboundMessage(
@@ -524,7 +537,7 @@ public abstract class RpcOutboundCall(RpcOutboundContext context)
 
     // Not public: a call passing null as the 3rd argument would be ambiguous
     internal RpcOutboundMessage CreateOutboundMessageWithArgumentData(
-        long relatedId, bool needsPolymorphism, RpcTransportSendHandler? sendHandler, string? hash = null)
+        long relatedId, bool needsPolymorphism, RpcTransportSendHandler? sendHandler, byte[]? hash = null)
     {
         var oldOutboundContext = RpcOutboundContext.Current;
         RpcOutboundContext.Current = Context;
@@ -535,10 +548,10 @@ public abstract class RpcOutboundCall(RpcOutboundContext context)
             var argumentData = ArgumentListSerializer.GetWriteBufferMemory(buffer);
             var headers = Context.Headers;
             if (hash is not null)
-                headers = headers.With(new(WellKnownRpcHeaders.Hash, hash));
+                headers = headers.With(NewHashHeader(hash));
             var activityContext = Context.Trace?.ActivityContext ?? Context.ParentActivityContext;
             if (activityContext != default)
-                headers = RpcActivityInjector.Inject(headers, activityContext);
+                headers = InjectActivityContext(headers, activityContext);
 
             return new RpcOutboundMessage(
                 Context, MethodDef, relatedId, needsPolymorphism,
@@ -580,6 +593,24 @@ public abstract class RpcOutboundCall(RpcOutboundContext context)
 
         SetError(error, context: null, assumeCancelled: false);
         return true;
+    }
+
+    // Private methods
+
+    private RpcHeader NewHashHeader(byte[] hash)
+        => new RpcHeader(WellKnownRpcHeaders.Hash, hash).Slice(0, GetHashPrefixSize(hash));
+
+    private int GetHashPrefixSize(byte[] hash)
+        => Peer.MessageSerializer.SupportsBinaryHeaders
+            ? Math.Min(hash.Length, Peer.WireFormat.HashPrefixSize ?? hash.Length)
+            : hash.Length;
+
+    // Text formats must stay readable, so they get the standard W3C text even if they support binary headers
+    private RpcHeader[] InjectActivityContext(RpcHeader[]? headers, ActivityContext activityContext)
+    {
+        var mustUseBytes = Peer.MessageSerializer is RpcByteMessageSerializer { SupportsBinaryHeaders: true };
+        return RpcActivityInjector.Inject(
+            headers, activityContext, mustUseBytes ? DataFormat.Bytes : DataFormat.Text);
     }
 
     // Nested types

@@ -56,6 +56,13 @@ public ref struct MemoryReader(ReadOnlyMemory<byte> memory)
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public uint ReadVarUInt32()
     {
+        // Most of the values fit in 1 byte, and Remaining.ReadVarUInt32 isn't inlined
+        var first = Remaining[0];
+        if (first < 0x80) {
+            Advance(1);
+            return first;
+        }
+
         var (value, size) = Remaining.ReadVarUInt32();
         Advance(size);
         return value;
@@ -64,9 +71,37 @@ public ref struct MemoryReader(ReadOnlyMemory<byte> memory)
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public ulong ReadVarUInt64()
     {
+        // Most of the values fit in 1 byte, and Remaining.ReadVarUInt64 isn't inlined
+        var first = Remaining[0];
+        if (first < 0x80) {
+            Advance(1);
+            return first;
+        }
+
         var (value, size) = Remaining.ReadVarUInt64();
         Advance(size);
         return value;
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public int ReadVarInt32()
+    {
+        var value = ReadVarUInt32();
+        return (int)(value >> 1) ^ -(int)(value & 1);
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public long ReadVarInt64()
+    {
+        var value = ReadVarUInt64();
+        return (long)(value >> 1) ^ -(long)(value & 1);
+    }
+
+    public ReadOnlyMemory<byte> ReadMemory(int size)
+    {
+        var result = Memory.Slice(Offset, size);
+        Advance(size);
+        return result;
     }
 
     public ReadOnlySpan<byte> ReadL1Span()

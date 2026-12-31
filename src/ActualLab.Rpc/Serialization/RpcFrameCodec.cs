@@ -34,11 +34,15 @@ public sealed class RpcFrameCodec
     private readonly Counter<long>? _incomingItemCounter;
     private readonly Counter<long>? _outgoingItemCounter;
     private readonly ILogger? _errorLog;
+    private RpcInboundMessage? _lastDeserializedMessage;
 
     public RpcMessageSerializer Serializer { get; }
     public bool IsTextSerializer { get; }
     public SerializeDelegate Serialize { get; }
     public TryDeserializeDelegate TryDeserialize { get; }
+    // A transport must restore its previous value when it removes the last serialized message from the frame,
+    // and should reset it when the frame ends, otherwise it keeps this message alive
+    public RpcOutboundMessage? LastSerializedMessage { get; set; }
 
     // frameHeaderSize is how many bytes the transport reserves in the write buffer before the first
     // message - text framing needs it to tell "first message in this frame" from "buffer isn't empty".
@@ -74,7 +78,9 @@ public sealed class RpcFrameCodec
         _outgoingItemCounter?.Add(1);
         var startOffset = buffer.WrittenCount;
         try {
-            _writeFunc.Invoke(buffer, message);
+            var previousMessage = startOffset == _frameHeaderSize ? null : LastSerializedMessage;
+            _writeFunc.Invoke(buffer, message, previousMessage);
+            LastSerializedMessage = message;
         }
         catch (Exception e) {
             buffer.Position = startOffset;
@@ -91,7 +97,7 @@ public sealed class RpcFrameCodec
             // Binary format: use 4-byte size prefix
             buffer.GetSpan(64);
             buffer.Advance(4);
-            _writeFunc.Invoke(buffer, message);
+            _writeFunc.Invoke(buffer, message, null); // See TryDeserializeBinaryWithSize
             var size = buffer.WrittenCount - startOffset;
             buffer.Array.AsSpan(startOffset).WriteLittleEndian(size);
         }
@@ -117,7 +123,7 @@ public sealed class RpcFrameCodec
                 delimiterSpan[1] = RecordSeparator;
                 buffer.Advance(2);
             }
-            _writeFunc.Invoke(buffer, message);
+            _writeFunc.Invoke(buffer, message, null); // Text messages don't depend on each other
         }
         catch (Exception e) {
             buffer.Position = startOffset;
@@ -132,14 +138,16 @@ public sealed class RpcFrameCodec
         try {
             // Read message - ArgumentData is a projection into our buffer (zero-copy)
             var messageData = array.AsMemory(offset, totalLength - offset);
-            var inboundMessage = _readFunc.Invoke(messageData, out var readSize);
+            var inboundMessage = _readFunc.Invoke(messageData, _lastDeserializedMessage, out var readSize);
             offset += readSize;
+            _lastDeserializedMessage = offset < totalLength ? inboundMessage : null;
             return inboundMessage;
         }
         catch (Exception e) {
             var remaining = array.AsMemory(offset, totalLength - offset);
             _errorLog?.LogError(e, "Couldn't deserialize: {Data}", new TextOrBytes(DataFormat.Bytes, remaining));
             offset = totalLength;
+            _lastDeserializedMessage = null;
             return null;
         }
     }
@@ -157,7 +165,7 @@ public sealed class RpcFrameCodec
 
             // Read message - ArgumentData is a projection into our buffer (zero-copy)
             var messageData = array.AsMemory(offset + Int32Size, size - Int32Size);
-            var inboundMessage = _readFunc(messageData, out var readSize);
+            var inboundMessage = _readFunc(messageData, null, out var readSize);
             if (readSize != size - Int32Size)
                 throw Errors.InvalidItemSize();
 
@@ -167,6 +175,7 @@ public sealed class RpcFrameCodec
         catch (Exception e) {
             var remaining = array.AsMemory(offset, totalLength - offset);
             _errorLog?.LogError(e, "Couldn't deserialize: {Data}", new TextOrBytes(DataFormat.Bytes, remaining));
+            // Messages with sizes don't depend on each other, so the next one can be read
             offset = isSizeValid ? offset + size : totalLength;
             return null;
         }
@@ -196,7 +205,7 @@ public sealed class RpcFrameCodec
         try {
             // Pass limited slice to serializer (like master does)
             var messageData = array.AsMemory(offset, messageLength);
-            return _readFunc(messageData, out _);
+            return _readFunc(messageData, null, out _);
         }
         catch (Exception e) {
             if (_errorLog is { } errorLog) {

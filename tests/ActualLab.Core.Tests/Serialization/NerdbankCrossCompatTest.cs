@@ -187,30 +187,6 @@ public class NerdbankCrossCompatTest(ITestOutputHelper @out) : TestBase(@out)
     }
 
     [Fact]
-    public void RpcHeader_CrossCompat()
-    {
-        AssertBytesCrossDecode(
-            new RpcHeader("Content-Type", "application/octet-stream"),
-            (a, b) => {
-                a.Name.Should().Be(b.Name);
-                a.Value.Should().Be(b.Value);
-            });
-        AssertBytesCrossDecode(
-            new RpcHeader("Empty", ""),
-            (a, b) => {
-                a.Name.Should().Be(b.Name);
-                a.Value.Should().Be(b.Value);
-            });
-    }
-
-    [Fact]
-    public void RpcHeaderKey_CrossCompat()
-    {
-        var key = new RpcHeaderKey("X-Trace-Id");
-        AssertBytesCrossDecode(key, (a, b) => a.Name.Should().Be(b.Name));
-    }
-
-    [Fact]
     public void RpcMethodRef_CrossCompat()
     {
         var methodRef = new RpcMethodRef("MyService.MyMethod");
@@ -227,10 +203,10 @@ public class NerdbankCrossCompatTest(ITestOutputHelper @out) : TestBase(@out)
     [Fact]
     public void RpcCacheValue_CrossCompat()
     {
-        var value = new RpcCacheValue(new byte[] { 9, 8, 7 }, "deadbeef");
+        var value = new RpcCacheValue(new byte[] { 9, 8, 7 }, Convert.FromBase64String("deadbeef"));
         AssertBytesCrossDecode<RpcCacheValue?>(value, (a, b) => a.Should().Be(b));
         AssertBytesCrossDecode<RpcCacheValue?>(
-            new RpcCacheValue(default, ""),
+            new RpcCacheValue(default, []),
             (a, b) => a.Should().Be(b));
     }
 

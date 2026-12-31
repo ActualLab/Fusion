@@ -2,6 +2,7 @@ using ActualLab.RestEase;
 using ActualLab.Rpc;
 using ActualLab.Rpc.Clients;
 using ActualLab.Rpc.Testing;
+using ActualLab.Tests.Rpc;
 using ActualLab.Time.Testing;
 #if NET5_0_OR_GREATER
 using System.Net.Security;
@@ -234,6 +235,8 @@ public class RpcTestHost(ITestOutputHelper @out, RpcTestHostOptions? options = n
     // Builds a container that isn't tracked by the host: the caller owns it
     public ServiceProvider NewServices(bool isClient)
     {
+        // The default format is random, so it's necessary to reproduce a failure
+        Out.WriteLine($"RPC wire format: {Options.WireFormat} (default: {RpcTestFormats.Default})");
         var services = new ServiceCollection();
         if (MustAddDefaultServices)
             AddDefaultServices(services, isClient);

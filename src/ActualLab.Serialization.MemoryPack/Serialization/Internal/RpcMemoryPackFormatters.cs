@@ -32,56 +32,6 @@ public sealed class RpcMethodRefMemoryPackFormatter : MemoryPackFormatter<RpcMet
 }
 
 /// <summary>
-/// MemoryPack formatter for <see cref="RpcHeaderKey"/> (<c>GenerateType.Object</c> layout).
-/// </summary>
-public sealed class RpcHeaderKeyMemoryPackFormatter : MemoryPackFormatter<RpcHeaderKey>
-{
-    public override void Serialize<TBufferWriter>(
-        ref MemoryPackWriter<TBufferWriter> writer, scoped ref RpcHeaderKey value)
-    {
-        writer.WriteObjectHeader(1);
-        writer.WriteValue(value.Utf8Name);
-    }
-
-    public override void Deserialize(ref MemoryPackReader reader, scoped ref RpcHeaderKey value)
-    {
-        if (!reader.TryReadObjectHeader(out var count)) {
-            value = default;
-            return;
-        }
-        if (count > 1)
-            MemoryPackSerializationException.ThrowInvalidPropertyCount(typeof(RpcHeaderKey), 1, count);
-
-        var utf8Name = count == 1 ? reader.ReadValue<ReadOnlyMemory<byte>>() : default;
-        value = new RpcHeaderKey(utf8Name);
-    }
-}
-
-/// <summary>
-/// MemoryPack formatter for <see cref="RpcHeader"/>.
-/// </summary>
-public sealed class RpcHeaderMemoryPackFormatter : VersionTolerantMemoryPackFormatter<RpcHeader>
-{
-    protected override int MemberCount => 2;
-
-    protected override void WriteMembers(
-        ref MemoryPackWriter<ReusableLinkedArrayBufferWriter> writer, scoped Span<int> offsets, RpcHeader value)
-    {
-        writer.WriteString(value.Name);
-        offsets[0] = writer.WrittenCount;
-        writer.WriteString(value.Value);
-        offsets[1] = writer.WrittenCount;
-    }
-
-    protected override RpcHeader ReadMembers(ref MemoryPackReader reader, scoped ReadOnlySpan<int> deltas)
-    {
-        var name = deltas[0] != 0 ? reader.ReadString() : null;
-        var value = deltas[1] != 0 ? reader.ReadString() : null;
-        return new RpcHeader(name!, value);
-    }
-}
-
-/// <summary>
 /// MemoryPack formatter for <see cref="RpcHandshake"/>.
 /// </summary>
 public sealed class RpcHandshakeMemoryPackFormatter : VersionTolerantMemoryPackFormatter<RpcHandshake>
@@ -162,15 +112,15 @@ public sealed class RpcCacheValueMemoryPackFormatter : VersionTolerantMemoryPack
     {
         writer.WriteValue(value.Data);
         offsets[0] = writer.WrittenCount;
-        writer.WriteString(value.Hash);
+        writer.WriteUnmanagedArray(value.Hash);
         offsets[1] = writer.WrittenCount;
     }
 
     protected override RpcCacheValue ReadMembers(ref MemoryPackReader reader, scoped ReadOnlySpan<int> deltas)
     {
         var data = deltas[0] != 0 ? reader.ReadValue<ReadOnlyMemory<byte>>() : default;
-        var hash = deltas[1] != 0 ? reader.ReadString() : null;
-        return new RpcCacheValue(data, hash!);
+        var hash = deltas[1] != 0 ? reader.ReadUnmanagedArray<byte>() : null;
+        return new RpcCacheValue(data, hash ?? []);
     }
 }
 

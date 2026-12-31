@@ -1,4 +1,5 @@
 using ActualLab.Compression;
+using ActualLab.Rpc;
 using ActualLab.Rpc.Compression;
 using ActualLab.Rpc.Infrastructure;
 using ActualLab.Rpc.Serialization;
@@ -65,6 +66,45 @@ public class RpcFrameCodecTest(ITestOutputHelper @out) : TestBase(@out)
         Decode(decoder, frame).Should().Equal(payload);
     }
 
+    // The first frame carries the handshake with the reconnect secret
+    [Fact]
+    public void FirstFrameShouldBeStored()
+    {
+        // arrange
+        using var encoder = NewEncoderWithoutFirstFrame();
+        using var decoder = NewDecoder();
+        var payload = NewPayload(0, 4000);
+
+        // act
+        var firstFrame = Encode(encoder, payload);
+        var secondFrame = Encode(encoder, payload);
+
+        // assert
+        (firstFrame.AsSpan().ReadLittleEndian() & RpcFrameCodec.CompressedFrameFlag).Should().Be(0);
+        (secondFrame.AsSpan().ReadLittleEndian() & RpcFrameCodec.CompressedFrameFlag)
+            .Should().Be(RpcFrameCodec.CompressedFrameFlag);
+        Decode(decoder, firstFrame).Should().Equal(payload);
+        Decode(decoder, secondFrame).Should().Equal(payload);
+    }
+
+    [Theory]
+    [InlineData("msgpack7c-lz4")]
+    [InlineData("msgpack6c-lz4")]
+    public void CompressedVariantsShouldUseOptions(string formatKey)
+    {
+        // arrange
+        var formats = new RpcWireFormatConfiguration();
+
+        // act
+        formats.AddCompressedVariants("lz4", LZ4ByteCodec.Default);
+        formats.AddCompressedVariants("lz4x", LZ4ByteCodec.Default,
+            options: new RpcCompressionOptions() { MinCompressedFrameSize = 100 });
+
+        // assert
+        formats[formatKey].CompressionFormat!.Options.MinCompressedFrameSize.Should().Be(32);
+        formats[formatKey + "x"].CompressionFormat!.Options.MinCompressedFrameSize.Should().Be(100);
+    }
+
     // Frames below MinCompressedFrameSize are stored before the selector sees them
     [Fact]
     public void SelectingCodecSeesOnlyCompressedFramesTest()
@@ -79,6 +119,7 @@ public class RpcFrameCodecTest(ITestOutputHelper @out) : TestBase(@out)
             LZ4ByteCodec.Default, LZ4ByteCodec.Default with { BlockSize = 32 * 1024 });
         var minSize = RpcCompressionOptions.Default.MinCompressedFrameSize;
         using var encoder = new RpcFrameEncoder(codec.NewEncoder(), RpcCompressionOptions.Default, 1024, MaxFrameSize);
+        Encode(encoder, [1]); // The first frame is never compressed
         using var decoder = new RpcFrameDecoder(codec.NewDecoder(), 1024, MaxFrameSize);
 
         // act + assert
@@ -170,6 +211,13 @@ public class RpcFrameCodecTest(ITestOutputHelper @out) : TestBase(@out)
     // Private methods
 
     private static RpcFrameEncoder NewEncoder(RpcCompressionOptions? settings = null)
+    {
+        var encoder = NewEncoderWithoutFirstFrame(settings);
+        Encode(encoder, [1]); // The first frame is never compressed
+        return encoder;
+    }
+
+    private static RpcFrameEncoder NewEncoderWithoutFirstFrame(RpcCompressionOptions? settings = null)
         => new(new LZ4ByteEncoder(), settings ?? RpcCompressionOptions.Default, 1024, MaxFrameSize);
 
     private static RpcFrameDecoder NewDecoder()

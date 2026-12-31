@@ -479,7 +479,7 @@ export abstract class RpcPeer {
     /**
      * The wire format used by this peer for outgoing messages.
      * If not set explicitly, defaults to the resolver's default (JSON /
-     * json5np). Subclasses can pre-assign in their constructor.
+     * json7np). Subclasses can pre-assign in their constructor.
      */
     private _wireFormat: RpcWireFormat | undefined;
 

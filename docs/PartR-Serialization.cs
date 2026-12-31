@@ -28,10 +28,12 @@ public class MyArgumentListSerializer() : ArgumentListSerializer
 
 public class MyMessageSerializer(RpcPeer peer) : RpcMessageSerializer(peer)
 {
-    public override RpcInboundMessage Read(ReadOnlyMemory<byte> data, out int readLength)
+    public override RpcInboundMessage Read(
+        ReadOnlyMemory<byte> data, RpcInboundMessage? previousMessage, out int readLength)
         => throw new NotImplementedException();
 
-    public override void Write(ArrayPoolBuffer<byte> buffer, RpcOutboundMessage message)
+    public override void Write(
+        ArrayPoolBuffer<byte> buffer, RpcOutboundMessage message, RpcOutboundMessage? previousMessage)
         => throw new NotImplementedException();
 }
 
@@ -157,7 +159,7 @@ public static class ConfiguringFormats
     {
         #region PartRSerialization_AddFormats
         services.AddRpc().ConfigureWireFormats(f => {
-            f.AddNerdbankMessagePack(); // nmsgpack6, nmsgpack6c
+            f.AddNerdbankMessagePack(); // nmsgpack6, nmsgpack7, ...
             f.AddCompressedVariants("lz4", LZ4ByteCodec.Default); // "msgpack6c-lz4", ...
             f.AddCompressedVariants("lz4f", LZ4ByteCodec.Default, RpcCompressionMode.Full); // "...-lz4f"
             f.DefaultFormat = f["msgpack6c-lz4"];
@@ -246,6 +248,7 @@ public class PartRSerialization : DocPart
         var json5np = formats.First(f => f.Key == "json5np");
 
         // Binary formats (MessagePack)
+        var msgpack7 = formats.First(f => f.Key == "msgpack7");
         var msgpack6c = formats.First(f => f.Key == "msgpack6c");
         var msgpack6 = formats.First(f => f.Key == "msgpack6");
         var msgpack5c = formats.First(f => f.Key == "msgpack5c");
@@ -255,7 +258,7 @@ public class PartRSerialization : DocPart
 
         // Package-provided formats
         _ = RpcNerdbankWireFormats.NerdbankMessagePackV6C;
-        if (RpcDefaultWireFormats.DefaultFormat.Key != "msgpack6")
+        if (RpcDefaultWireFormats.DefaultFormat.Key != "msgpack7")
             throw new InvalidOperationException("Unexpected default format.");
 
         WriteLine($"Built-in formats: {formats.Count}");

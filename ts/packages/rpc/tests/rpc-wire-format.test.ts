@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import {
     RpcWireFormat,
+    RpcWireFormatResolver,
     RpcJsonWireFormat,
     RpcMessagePackWireFormat,
     RpcMessagePackCompactWireFormat,
@@ -19,6 +20,17 @@ describe('RpcWireFormat registry', () => {
         const fmt = RpcWireFormat.get('json5');
         expect(fmt).toBeInstanceOf(RpcJsonWireFormat);
         expect(fmt.isBinary).toBe(false);
+    });
+
+    it.each(['json7', 'json7np'])('should resolve %s format', key => {
+        const fmt = RpcWireFormat.get(key);
+        expect(fmt).toBeInstanceOf(RpcJsonWireFormat);
+        expect(fmt.isBinary).toBe(false);
+        expect(fmt.key).toBe(key);
+    });
+
+    it('should use json7np by default', () => {
+        expect(RpcWireFormatResolver.Default.defaultFormat).toBe(RpcWireFormat.SystemJsonV7NP);
     });
 
     it('should resolve msgpack6 format', () => {
@@ -72,6 +84,14 @@ describe('RpcJsonWireFormat', () => {
         expect(message.Method).toBe('Svc.get');
         expect(message.RelatedId).toBe(5);
         expect(args).toEqual(['hello', 42]);
+    });
+
+    it('should read a json7 message with text and binary headers', () => {
+        const raw = '{"RelatedId":5,"Method":"Svc.get","Headers":["a",["text"],"#","AQID"]}\n"hello"';
+        const { message, args } = RpcWireFormat.get('json7').deserializeTextMessage(raw);
+        expect(message.Method).toBe('Svc.get');
+        expect(message.RelatedId).toBe(5);
+        expect(args).toEqual(['hello']);
     });
 
     it('should throw on binary frame operations', () => {

@@ -161,8 +161,6 @@ public class NerdbankMessagePackByteSerializer : IByteSerializer
                 new RpcHandshakeNerdbankConverter(),
                 new VersionSetNerdbankConverter(),
                 new RpcObjectIdNerdbankConverter(),
-                new RpcHeaderNerdbankConverter(),
-                new RpcHeaderKeyNerdbankConverter(),
                 new RpcMethodRefNerdbankConverter(),
                 new RpcCacheKeyNerdbankConverter(),
                 new RpcCacheValueNerdbankConverter(),

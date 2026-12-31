@@ -51,8 +51,6 @@ public class MessagePackNilTest(ITestOutputHelper @out) : TestBase(@out)
         // MessagePack-CSharp reads these structs via source-generated formatters, which throw on nil
         var serializer = NerdbankMessagePackByteSerializer.Default;
         AssertNilReadsAsDefault<RpcObjectId>(serializer);
-        AssertNilReadsAsDefault<RpcHeader>(serializer);
-        AssertNilReadsAsDefault<RpcHeaderKey>(serializer);
         AssertNilReadsAsDefault<RpcMethodRef>(serializer);
     }
 

@@ -179,7 +179,7 @@ const MIN_COMPACT_BINARY_ENVELOPE_SIZE = 10;
 // Every wire-supplied length must pass through here before it's used to slice or
 // advance: an unvalidated one lets a hostile peer read past the frame or (when
 // read as a signed int) move the cursor backwards.
-function requireInBounds(data: Uint8Array, pos: number, length: number, what: string): number {
+export function requireInBounds(data: Uint8Array, pos: number, length: number, what: string): number {
     const end = pos + length;
     if (!Number.isSafeInteger(length) || length < 0 || end > data.length)
         throw new Error(`Invalid binary RPC message: ${what} length ${length} at ${pos} is out of bounds.`);

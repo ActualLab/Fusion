@@ -20,7 +20,7 @@ public interface IRemoteComputedCache
 ```
 
 The base `RemoteComputedCache` class provides:
-- **Version management**: Automatically clears the cache when your app version changes
+- **Version management**: Automatically clears the cache when your app version changes, or when Fusion changes the format of cached data
 - **Serialization helpers**: Handles `RpcCacheKey` and `RpcCacheValue` serialization
 
 For persistence with batched writes, extend `FlushingRemoteComputedCache` which buffers

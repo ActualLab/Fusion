@@ -97,8 +97,6 @@ public static class MemoryPackSerialization
 
             // ActualLab.Rpc
             MemoryPackFormatterProvider.Register(new RpcMethodRefMemoryPackFormatter());
-            MemoryPackFormatterProvider.Register(new RpcHeaderKeyMemoryPackFormatter());
-            MemoryPackFormatterProvider.Register(new RpcHeaderMemoryPackFormatter());
             MemoryPackFormatterProvider.Register(new RpcHandshakeMemoryPackFormatter());
             MemoryPackFormatterProvider.Register(new RpcCacheKeyMemoryPackFormatter());
             MemoryPackFormatterProvider.Register(new RpcCacheValueMemoryPackFormatter());

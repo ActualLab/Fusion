@@ -275,8 +275,8 @@ public abstract class RemoteComputeMethodFunction(
             if (existingCacheEntry is null)
                 cacheEntry = UpdateCache(cache!, cacheKey, cacheValue, value);
             else {
-                if (cacheValue is not null && cacheValue.HashOrDataEquals(existingCacheEntry.Value))
-                    cacheEntry = existingCacheEntry; // The existing cached entry is still intact
+                if (cacheValue is not null && IsIntact(existingCacheEntry, cacheValue))
+                    cacheEntry = existingCacheEntry;
                 else
                     cacheEntry = UpdateCache(cache!, cacheKey, cacheValue, value, existing);
             }
@@ -424,7 +424,11 @@ public abstract class RemoteComputeMethodFunction(
             cacheEntry = UpdateCache(cache, cacheKey, cacheValue, value);
         else {
             if (cacheValue is not null && cacheValue.HashOrDataEquals(existingCacheEntry.Value)) {
-                // The existing cached entry is still intact
+                // cachedComputed is still valid, but its cache entry may need the new hash
+                if (!IsIntact(existingCacheEntry, cacheValue)) {
+                    cacheEntry = UpdateCache(cache, cacheKey, cacheValue, value, cachedComputed);
+                    remoteCachedComputed.CacheEntry = cacheEntry ?? existingCacheEntry;
+                }
                 remoteCachedComputed.SynchronizedSource.TrySetResult();
                 return;
             }
@@ -465,6 +469,23 @@ public abstract class RemoteComputeMethodFunction(
             invocation = invocation.With(arguments);
         }
 
+        var (result, call) = await SendRpcCallOnce(input, invocation, rpcInterceptor, peer, cacheInfoCapture)
+            .ConfigureAwait(false);
+        if (cacheInfoCapture is null || result.Error is not RpcHashMismatchException)
+            return (result, call);
+
+        // It must be a new call: the server responds to a resent one based on the hash it got originally
+        cacheInfoCapture.RequestValue();
+        return await SendRpcCallOnce(input, invocation, rpcInterceptor, peer, cacheInfoCapture).ConfigureAwait(false);
+    }
+
+    protected async ValueTask<(Result Result, RpcOutboundComputeCall? Call)> SendRpcCallOnce(
+        ComputeMethodInput input,
+        Invocation invocation,
+        Interceptor rpcInterceptor,
+        RpcPeer peer,
+        RpcCacheInfoCapture? cacheInfoCapture)
+    {
         RpcOutboundComputeCall? call = null;
         try {
             var settings = new RpcOutboundCallSetup(peer) {
@@ -508,6 +529,13 @@ public abstract class RemoteComputeMethodFunction(
         }
         return staleComputed;
     }
+
+    // If the hash is different, the entry must be updated even when the data is the same (e.g. the hasher was changed):
+    // otherwise every next call sends the old hash and gets the same data again
+    protected static bool IsIntact(RpcCacheEntry cacheEntry, RpcCacheValue newValue)
+        => newValue.HasHash
+            ? newValue.HashEquals(cacheEntry.Value)
+            : newValue.DataEquals(cacheEntry.Value);
 
     protected RpcCacheEntry? UpdateCache(
         IRemoteComputedCache cache,

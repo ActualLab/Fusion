@@ -13,7 +13,7 @@ internal sealed class DefaultValueRemoteComputedCache(object? defaultValue) : IR
 {
     // Empty hash, so the server never answers "Match"; empty data, so HashOrDataEquals
     // never matches a real (never empty) serialized result - validation always displaces the default.
-    public static readonly RpcCacheValue DefaultCacheValue = new(default, "");
+    public static readonly RpcCacheValue DefaultCacheValue = new(default, []);
 
     public object? DefaultValue { get; } = defaultValue;
     public Task WhenInitialized => Task.CompletedTask;

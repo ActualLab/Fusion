@@ -33,7 +33,17 @@ public static class RpcMemoryPackWireFormats
         peer => new RpcByteMessageSerializerV5Compact(peer),
         DataFormat.Bytes);
 
+    public static readonly RpcWireFormat MemoryPackV7 = new("mempack7",
+        () => new ByteArgumentListSerializer(MemoryPackByteSerializer.Default),
+        peer => new RpcByteMessageSerializerV7(peer),
+        DataFormat.Bytes);
+    public static readonly RpcWireFormat MemoryPackV7C = new("mempack7c",
+        () => new ByteArgumentListSerializer(MemoryPackByteSerializer.Default),
+        peer => new RpcByteMessageSerializerV7(peer, isCompact: true),
+        DataFormat.Bytes);
+
     public static readonly ImmutableList<RpcWireFormat> All = ImmutableList.Create(
         MemoryPackV5, MemoryPackV5C,
-        MemoryPackV6, MemoryPackV6C);
+        MemoryPackV6, MemoryPackV6C,
+        MemoryPackV7, MemoryPackV7C);
 }

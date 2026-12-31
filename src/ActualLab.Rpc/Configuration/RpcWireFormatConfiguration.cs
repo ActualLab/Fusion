@@ -154,9 +154,12 @@ public sealed class RpcWireFormatConfiguration : IReadOnlyDictionary<string, Rpc
         BackendOnlyFormatKeys = backendOnlyFormatKeys;
     }
 
-    // Adds "msgpack6k" and "msgpack6ck" (keyed MessagePack, see RpcDefaultWireFormats.MessagePackV6K)
+    // Adds "msgpack6k", "msgpack6ck", "msgpack7k" and "msgpack7ck"
+    // (keyed MessagePack, see RpcDefaultWireFormats.MessagePackV6K)
     public void AddKeyedMessagePack()
-        => AddNew(RpcDefaultWireFormats.MessagePackV6K, RpcDefaultWireFormats.MessagePackV6CK);
+        => AddNew(
+            RpcDefaultWireFormats.MessagePackV6K, RpcDefaultWireFormats.MessagePackV6CK,
+            RpcDefaultWireFormats.MessagePackV7K, RpcDefaultWireFormats.MessagePackV7CK);
 
     public void Remove(params ReadOnlySpan<string> keys)
     {

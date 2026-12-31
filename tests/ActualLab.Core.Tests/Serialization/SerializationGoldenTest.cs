@@ -196,15 +196,12 @@ public class SerializationGoldenTest(ITestOutputHelper @out) : GoldenSerializati
     {
         yield return Case("RpcMethodRef.Default", default(RpcMethodRef));
         yield return Case("RpcMethodRef.Value", new RpcMethodRef("GoldenService.Get:2"));
-        yield return Case("RpcHeaderKey.Default", default(RpcHeaderKey));
-        yield return Case("RpcHeaderKey.Value", new RpcHeaderKey("x-golden"));
-        yield return Case("RpcHeader.Default", default(RpcHeader));
-        yield return Case("RpcHeader.Value", new RpcHeader("x-golden", "value"));
         yield return Case("RpcHandshake.Value", new RpcHandshake(
             FixedGuid1, new VersionSet("api", "1.0"), FixedGuid2, RpcHandshake.CurrentProtocolVersion, 3, "secret"));
         yield return Case("RpcHandshake.NullVersionSet", new RpcHandshake(FixedGuid1, null, FixedGuid2, 2, 0));
         yield return Case("RpcCacheKey.Value", new RpcCacheKey("GoldenService.Get", new byte[] { 1, 2, 3 }));
-        yield return Case("RpcCacheValue.Value", new RpcCacheValue(new byte[] { 4, 5, 6 }, "hash"));
+        yield return Case("RpcCacheValue.Value",
+            new RpcCacheValue(new byte[] { 4, 5, 6 }, Convert.FromBase64String("hash")));
         yield return Case("RpcCacheValue.RequestHash", RpcCacheValue.RequestHash);
         yield return Case("RpcObjectId.Default", default(RpcObjectId));
         yield return Case("RpcObjectId.Value", new RpcObjectId(FixedGuid1, 42));

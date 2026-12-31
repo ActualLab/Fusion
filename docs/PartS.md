@@ -422,8 +422,8 @@ before the first serialization, or you target .NET Core 3.1 / .NET Standard 2.1,
 | Package | Serializer | RPC formats | Targets |
 |---------|------------|-------------|---------|
 | `ActualLab.Serialization.NewtonsoftJson` | `NewtonsoftJsonSerializer` | `njson5`, `njson5np` | All |
-| `ActualLab.Serialization.NerdbankMessagePack` | `NerdbankMessagePackByteSerializer` | `nmsgpack6`, `nmsgpack6c` | .NET 8+ |
-| `ActualLab.Serialization.MemoryPack` | `MemoryPackByteSerializer` | `mempack5(c)`, `mempack6(c)` | .NET Core 3.1+, .NET Standard 2.1 |
+| `ActualLab.Serialization.NerdbankMessagePack` | `NerdbankMessagePackByteSerializer` | `nmsgpack6(c)`, `nmsgpack7(c)` | .NET 8+ |
+| `ActualLab.Serialization.MemoryPack` | `MemoryPackByteSerializer` | `mempack5(c)`, `mempack6(c)`, `mempack7(c)` | .NET Core 3.1+, .NET Standard 2.1 |
 
 The RPC formats of a package are opt-in per container &ndash; see
 [RPC Wire Formats](./PartR-Serialization.md#configuring-formats).

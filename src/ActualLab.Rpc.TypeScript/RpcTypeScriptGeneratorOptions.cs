@@ -13,7 +13,7 @@ public sealed record RpcTypeScriptGeneratorOptions
 
     public static RpcTypeScriptGeneratorOptions Default { get; set; } = new();
 
-    // Must match the options of the serializer the TypeScript client talks to ("json5np" by default)
+    // Must match the options of the serializer the TypeScript client talks to ("json7np" by default)
     public JsonSerializerOptions JsonOptions { get; init; } = SystemJsonSerializer.DefaultOptions;
     // Keyed by Type.FullName; for types serialized by custom converters the generator can't probe
     public IReadOnlyDictionary<string, string> KnownTypes { get; init; } = DefaultKnownTypes;

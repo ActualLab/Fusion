@@ -27,6 +27,8 @@ public sealed class RpcCacheInfoCapture
     public RpcOutboundCall? Call;
     public RpcCacheKey? Key;
     public object? ValueOrError; // Either RpcCacheValue or Exception
+    // True if the call must get the value even if its hash is the same as the CacheEntry's one
+    public bool MustRequestValue { get; private set; }
     public Task WhenCacheFallback => _cacheFallbackSource.Task;
 
     public RpcCacheInfoCapture(RpcCacheInfoCaptureMode captureMode)
@@ -42,6 +44,22 @@ public sealed class RpcCacheInfoCapture
 
         CaptureMode = captureMode;
         CacheEntry = cacheEntry;
+    }
+
+    // Prepares this instance for the call that repeats the one failed with RpcHashMismatchException
+    public void RequestValue()
+    {
+        MustRequestValue = true;
+        if (Volatile.Read(ref Call) is not { } call)
+            return;
+
+        // The failed call completes its task before it captures the error, but does both under this lock.
+        // Call and Key must be reset too: the repeated call may fail before it's sent, see HasKeyAndValue.
+        lock (call.Lock) {
+            ValueOrError = null;
+            Volatile.Write(ref Key, null);
+            Volatile.Write(ref Call, null);
+        }
     }
 
     public bool TrySetCacheFallback()
@@ -78,8 +96,12 @@ public sealed class RpcCacheInfoCapture
 
     public void CaptureKey(RpcOutboundContext context, RpcOutboundMessage message)
     {
-        var call = context.Call;
-        lock (call!) {
+        var call = context.Call!;
+        lock (call.Lock) {
+            // A resend may get here after RequestValue, which must not bring the failed call back
+            if (MustRequestValue && call.ResultTask.IsCompleted)
+                return;
+
             // Both fields are read lock-free elsewhere, hence the release stores
             Volatile.Write(ref Call, call);
             // Outbound serialization copies small payloads and detaches large buffers from reuse,
@@ -96,7 +118,7 @@ public sealed class RpcCacheInfoCapture
             // Must copy ArgumentData because the buffer may be reused after this call
             ValueOrError = new RpcCacheValue(
                 message.ArgumentData.ToArray(),
-                message.Headers.TryGet(WellKnownRpcHeaders.Hash) ?? "");
+                message.Headers.TryGet(WellKnownRpcHeaders.Hash, out var hashHeader) ? hashHeader.AsBytes() : []);
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]

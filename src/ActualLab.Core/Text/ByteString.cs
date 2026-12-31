@@ -38,6 +38,18 @@ public readonly partial struct ByteString : IEquatable<ByteString>, IComparable<
     public static ByteString FromBase64Url(string? base64Url)
         => base64Url.IsNullOrEmpty() ? Empty : new(Base64UrlEncoder.Decode(base64Url).ToArray());
 
+    public static bool TryFromBase64(string? base64, out ByteString result)
+    {
+        try {
+            result = FromBase64(base64);
+            return true;
+        }
+        catch (FormatException) {
+            result = Empty;
+            return false;
+        }
+    }
+
     public static ByteString FromStringAsUtf8(string source, int bufferLength = 1)
         => EncodingExt.Utf8NoBom.GetBytes(source).AsByteString();
 

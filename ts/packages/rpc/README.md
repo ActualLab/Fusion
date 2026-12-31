@@ -71,7 +71,7 @@ clients and server-side implementations.
 - **Reconnection is automatic.** The delayer lives on the hub and is shared by all client peers;
   `hub.reconnectDelayer.cancelDelays()` forces an immediate retry (useful for a "Reconnect now"
   button). A connection that drops within 15 s of connecting doesn't reset the backoff.
-- **Serialization.** `json5np` (default) or MessagePack (`msgpack6` / `msgpack6c`), selected with
+- **Serialization.** `json7np` (default), `json5np` or MessagePack (`msgpack7` / `msgpack7c` / `msgpack6` / `msgpack6c`), selected with
   the `?f=` URL key. MemoryPack and polymorphic payloads are not supported — they fail loudly.
 - **Node.js.** Construct the peer with `mustStart = false`, set `peer.webSocketFactory`, then call
   `peer.start()`.

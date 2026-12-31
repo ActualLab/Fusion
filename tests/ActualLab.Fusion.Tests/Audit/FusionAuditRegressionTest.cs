@@ -35,7 +35,7 @@ public class FusionAuditRegressionTest
         services.AddFusion();
         await using var serviceProvider = services.BuildServiceProvider();
         var cache = new GatedFlushingCache(serviceProvider);
-        cache.Set(new RpcCacheKey("method", default), new RpcCacheValue(new byte[] { 1 }, ""));
+        cache.Set(new RpcCacheKey("method", default), new RpcCacheValue(new byte[] { 1 }, []));
 
         var flushTask = cache.Flush();
         await cache.WhenFlushStarted.Task.WaitAsync(TimeSpan.FromSeconds(5)).ConfigureAwait(false);
@@ -56,7 +56,7 @@ public class FusionAuditRegressionTest
         var cache = new GatedFlushingCache(serviceProvider) {
             FlushError = error,
         };
-        cache.Set(new RpcCacheKey("method", default), new RpcCacheValue(new byte[] { 1 }, ""));
+        cache.Set(new RpcCacheKey("method", default), new RpcCacheValue(new byte[] { 1 }, []));
 
         var flushTask = cache.Flush();
         await cache.WhenFlushStarted.Task.WaitAsync(TimeSpan.FromSeconds(5)).ConfigureAwait(false);

@@ -13,7 +13,7 @@ public class FlushingRemoteComputedCacheTest(ITestOutputHelper @out) : SimpleFus
         // arrange
         var cache = new DiscardingFlushingCache(CreateServices());
         var key = new RpcCacheKey("flushing-cache-test", new byte[] { 1 });
-        var value = new RpcCacheValue(new byte[] { 2 }, "hash");
+        var value = new RpcCacheValue(new byte[] { 2 }, [1, 2, 3]);
         cache.Set(key, value);
         var valueBeforeFlush = await cache.Get(key);
 
@@ -35,7 +35,7 @@ public class FlushingRemoteComputedCacheTest(ITestOutputHelper @out) : SimpleFus
         await cache.Flush();
 
         // act
-        cache.Set(key, new RpcCacheValue(new byte[] { 2 }, "hash"));
+        cache.Set(key, new RpcCacheValue(new byte[] { 2 }, [1, 2, 3]));
         await cache.Flush();
 
         // assert
@@ -53,7 +53,7 @@ public class FlushingRemoteComputedCacheTest(ITestOutputHelper @out) : SimpleFus
         await cache.WhenInitialized;
         var key = new RpcCacheKey("flushing-cache-test", new byte[] { 1 });
         await cache.Clear();
-        cache.Set(key, new RpcCacheValue(new byte[] { 2 }, "hash"));
+        cache.Set(key, new RpcCacheValue(new byte[] { 2 }, [1, 2, 3]));
 
         // act
         await cache.Clear();
@@ -71,7 +71,7 @@ public class FlushingRemoteComputedCacheTest(ITestOutputHelper @out) : SimpleFus
         var cache = new StoreBackedFlushingCache(options, CreateServices());
         var key1 = new RpcCacheKey("flushing-cache-test", new byte[] { 1 });
         var key2 = new RpcCacheKey("flushing-cache-test", new byte[] { 2 });
-        var value = new RpcCacheValue(new byte[] { 3 }, "hash");
+        var value = new RpcCacheValue(new byte[] { 3 }, [1, 2, 3]);
 
         // act
         cache.Set(key1, value);
@@ -96,7 +96,7 @@ public class FlushingRemoteComputedCacheTest(ITestOutputHelper @out) : SimpleFus
         cache.WhenInitialized.IsCompleted.Should().BeFalse();
         if (mustSetFirst) { // Schedules a regular flush, which must wait for the initialization
             var key = new RpcCacheKey("flushing-cache-test", new byte[] { 1 });
-            cache.Set(key, new RpcCacheValue(new byte[] { 2 }, ""));
+            cache.Set(key, new RpcCacheValue(new byte[] { 2 }, []));
         }
 
         // act

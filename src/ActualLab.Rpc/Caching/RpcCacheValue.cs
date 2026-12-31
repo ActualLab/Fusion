@@ -14,9 +14,9 @@ namespace ActualLab.Rpc.Caching;
 [DataContract, MessagePackObject]
 public sealed partial record RpcCacheValue(
     [property: DataMember(Order = 0), Key(0)] ReadOnlyMemory<byte> Data,
-    [property: DataMember(Order = 1), Key(1)] string Hash)
+    [property: DataMember(Order = 1), Key(1)] byte[] Hash)
 {
-    public static readonly RpcCacheValue RequestHash = new(default, "");
+    public static readonly RpcCacheValue RequestHash = new(default, []);
 
     [JsonIgnore, IgnoreDataMember, IgnoreMember]
     public bool HasHash {
@@ -25,19 +25,14 @@ public sealed partial record RpcCacheValue(
     }
 
     public override string ToString()
-    {
-        var data = new ByteString(Data).ToString();
-        return Hash.IsNullOrEmpty()
-            ? data
-            : string.Concat(data, "-Hash=", Hash);
-    }
+        => ToString(64);
 
     public string ToString(int maxDataLength)
     {
         var data = new ByteString(Data).ToString(maxDataLength);
-        return Hash.IsNullOrEmpty()
-            ? data
-            : string.Concat(data, "-Hash=", Hash);
+        return HasHash
+            ? string.Concat(data, "-Hash=", Convert.ToBase64String(Hash))
+            : data;
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -45,7 +40,7 @@ public sealed partial record RpcCacheValue(
         => HashEquals(other) || DataEquals(other);
 
     public bool HashEquals(RpcCacheValue other)
-        => !Hash.IsNullOrEmpty() && string.Equals(Hash, other.Hash, StringComparison.Ordinal);
+        => HasHash && Hash.AsSpan().SequenceEqual(other.Hash);
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public bool DataEquals(RpcCacheValue other)
@@ -55,9 +50,9 @@ public sealed partial record RpcCacheValue(
 
     public bool Equals(RpcCacheValue? other)
         => other is not null
-            && string.Equals(Hash, other.Hash, StringComparison.Ordinal)
+            && Hash.AsSpan().SequenceEqual(other.Hash)
             && Data.Span.SequenceEqual(other.Data.Span);
 
     public override int GetHashCode()
-        => StringComparer.Ordinal.GetHashCode(Hash) ^ Data.Span.GetPartialXxHash3();
+        => new ByteString(Hash).GetHashCode() ^ Data.Span.GetPartialXxHash3();
 }

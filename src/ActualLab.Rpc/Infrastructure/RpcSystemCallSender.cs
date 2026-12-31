@@ -1,6 +1,7 @@
 using ActualLab.Interception;
 using ActualLab.Interception.Serialization;
 using ActualLab.Resilience;
+using ActualLab.Rpc.Caching;
 using ActualLab.Rpc.Serialization;
 
 namespace ActualLab.Rpc.Infrastructure;
@@ -89,17 +90,23 @@ public sealed class RpcSystemCallSender : RpcServiceBase
                 InboundCall = inboundCall.TryPrepareTraceCompletion(null) ? inboundCall : null,
             };
             var call = context.PrepareCallForSendNoWait(OkMethodDef, ArgumentList.New(result))!;
-            var inboundHash = inboundCall.Context.Message.Headers.TryGet(WellKnownRpcHeaders.Hash);
-            if (inboundHash is null) {
+            if (!inboundCall.Context.Message.Headers.TryGet(WellKnownRpcHeaders.Hash, out var inboundHashHeader)) {
                 call.SendNoWait(needsArgumentPolymorphism, RpcSendHandlers.PropagateToInboundCall);
                 return;
             }
 
             var (message, hash) = call.CreateOutboundMessageWithHashHeader(
                 call.Context.RelatedId, needsArgumentPolymorphism, RpcSendHandlers.PropagateToInboundCall);
-            if (string.Equals(hash, inboundHash, StringComparison.Ordinal))
+            var inboundHash = inboundHashHeader.AsBytes();
+            if (inboundHash.Length == 0 || !hash.AsSpan().StartsWith(inboundHash))
+                call.SendNoWait(message);
+            else if (inboundHash.Length == hash.Length)
                 Match(peer, inboundCall, headers);
-            else
+            else if (peer.MessageSerializer.SupportsBinaryHeaders) {
+                var hashSuffixHeader = new RpcHeader(WellKnownRpcHeaders.Hash, hash).Slice(inboundHash.Length);
+                Match(peer, inboundCall, headers.With(hashSuffixHeader));
+            }
+            else // Only the clients using formats with binary headers are known to support the suffix in $sys.M
                 call.SendNoWait(message);
 #pragma warning restore MA0100
         }

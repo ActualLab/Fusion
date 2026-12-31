@@ -16,6 +16,11 @@ import {
     serializeCompactBinaryMessage,
     splitCompactBinaryFrame,
 } from './rpc-serialization.js';
+import {
+    serializeBinaryMessageV7,
+    splitBinaryFrameV7,
+    serializeBinaryFrameV7,
+} from './rpc-serialization-v7.js';
 import type { RpcMethodRegistry } from './rpc-method-registry.js';
 
 /** Parsed inbound message — result of deserialization. */
@@ -72,10 +77,14 @@ export abstract class RpcWireFormat {
     // Named format instances — initialized in initFormats() below (after subclasses are defined)
     static SystemJsonV5: RpcWireFormat;
     static SystemJsonV5NP: RpcWireFormat;
+    static SystemJsonV7: RpcWireFormat;
+    static SystemJsonV7NP: RpcWireFormat;
     static NewtonsoftJsonV5: RpcWireFormat;
     static NewtonsoftJsonV5NP: RpcWireFormat;
     static MessagePackV6: RpcWireFormat;
     static MessagePackV6C: RpcWireFormat;
+    static MessagePackV7: RpcWireFormat;
+    static MessagePackV7C: RpcWireFormat;
     static All: readonly RpcWireFormat[];
 
     /** Convenience shortcut for RpcWireFormatResolver.Default.get(key). */
@@ -94,7 +103,7 @@ export abstract class RpcWireFormat {
 // ============================================================
 
 /**
- * JSON text format — "json5np" (System.Text.Json, no polymorphism).
+ * JSON text format — "json5", "json7", their "np" (no polymorphism) variants, etc.
  */
 export class RpcJsonWireFormat extends RpcWireFormat {
     readonly key: string;
@@ -222,6 +231,52 @@ export class RpcMessagePackCompactWireFormat extends RpcWireFormat {
     }
 }
 
+/** MessagePack binary formats "msgpack7" and "msgpack7c" (compact, i.e. with 4-byte method hashes). */
+export class RpcMessagePackWireFormatV7 extends RpcWireFormat {
+    readonly key: string;
+    readonly isBinary = true;
+    readonly isCompact: boolean;
+
+    constructor(key: string, isCompact: boolean) {
+        super();
+        this.key = key;
+        this.isCompact = isCompact;
+    }
+
+    serializeMessage(
+        message: RpcMessage,
+        args?: unknown[],
+        encoder?: Encoder,
+        registry?: RpcMethodRegistry
+    ): Uint8Array {
+        return serializeBinaryMessageV7(message, args, this.isCompact, registry, encoder);
+    }
+
+    deserializeTextMessage(raw: string): RpcDeserializedMessage {
+        return deserializeMessage(raw);
+    }
+
+    splitBinaryFrame(
+        frame: Uint8Array,
+        decoder?: Decoder,
+        registry?: RpcMethodRegistry
+    ): RpcDeserializedMessage[] {
+        return splitBinaryFrameV7(frame, this.isCompact, registry, decoder);
+    }
+
+    serializeBinaryFrame(messages: Uint8Array[]): Uint8Array {
+        return serializeBinaryFrameV7(messages);
+    }
+
+    override createEncoder(): Encoder {
+        return createBinaryEncoder();
+    }
+
+    override createDecoder(): Decoder {
+        return new Decoder();
+    }
+}
+
 // ============================================================
 // Initialize named format instances (after subclasses are defined)
 // ============================================================
@@ -229,6 +284,9 @@ export class RpcMessagePackCompactWireFormat extends RpcWireFormat {
 // Text: System.Text.Json
 RpcWireFormat.SystemJsonV5 = new RpcJsonWireFormat('json5');
 RpcWireFormat.SystemJsonV5NP = new RpcJsonWireFormat('json5np');
+// V7 differs from V5 only in binary headers, and this client neither sends nor reads headers
+RpcWireFormat.SystemJsonV7 = new RpcJsonWireFormat('json7');
+RpcWireFormat.SystemJsonV7NP = new RpcJsonWireFormat('json7np');
 // Text: Newtonsoft.Json
 RpcWireFormat.NewtonsoftJsonV5 = new RpcJsonWireFormat('njson5');
 RpcWireFormat.NewtonsoftJsonV5NP = new RpcJsonWireFormat('njson5np');
@@ -236,6 +294,8 @@ RpcWireFormat.NewtonsoftJsonV5NP = new RpcJsonWireFormat('njson5np');
 RpcWireFormat.MessagePackV6 = new RpcMessagePackWireFormat('msgpack6');
 // Binary: MessagePack (compact)
 RpcWireFormat.MessagePackV6C = new RpcMessagePackCompactWireFormat('msgpack6c');
+RpcWireFormat.MessagePackV7 = new RpcMessagePackWireFormatV7('msgpack7', false);
+RpcWireFormat.MessagePackV7C = new RpcMessagePackWireFormatV7('msgpack7c', true);
 
 // The mempack6* formats are intentionally NOT registered: .NET's mempack6 uses
 // MemoryPack argument serialization (a different byte format), which the TS
@@ -243,10 +303,14 @@ RpcWireFormat.MessagePackV6C = new RpcMessagePackCompactWireFormat('msgpack6c');
 RpcWireFormat.All = [
     RpcWireFormat.SystemJsonV5,
     RpcWireFormat.SystemJsonV5NP,
+    RpcWireFormat.SystemJsonV7,
+    RpcWireFormat.SystemJsonV7NP,
     RpcWireFormat.NewtonsoftJsonV5,
     RpcWireFormat.NewtonsoftJsonV5NP,
     RpcWireFormat.MessagePackV6,
     RpcWireFormat.MessagePackV6C,
+    RpcWireFormat.MessagePackV7,
+    RpcWireFormat.MessagePackV7C,
 ];
 
 // ============================================================
@@ -259,7 +323,7 @@ RpcWireFormat.All = [
  */
 export class RpcWireFormatResolver {
     static DefaultFormats: readonly RpcWireFormat[] = RpcWireFormat.All;
-    static Default = new RpcWireFormatResolver('json5np');
+    static Default = new RpcWireFormatResolver('json7np');
 
     readonly defaultFormatKey: string;
     readonly formats: ReadonlyMap<string, RpcWireFormat>;

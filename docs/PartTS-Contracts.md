@@ -48,7 +48,7 @@ value. Reference types the generator can't map become `unknown` with a warning:
 add them to `RpcTypeScriptGeneratorOptions.KnownTypes` if you use the API directly.
 
 ::: warning
-The generated DTOs describe the JSON wire format (`json5np`, the TypeScript client's default).
+The generated DTOs describe the JSON wire format (`json7np`, the TypeScript client's default).
 MessagePack formats use `[Key]`-s or property names as they're configured on the .NET side.
 :::
 

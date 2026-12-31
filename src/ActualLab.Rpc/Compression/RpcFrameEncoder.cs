@@ -25,6 +25,7 @@ public sealed class RpcFrameEncoder(
     private readonly ArrayPoolBuffer<byte> _buffer = new(ArrayPools.SharedBytePool, bufferSize, mustClear: false);
     private long _bytesSinceReset;
     private int _framesSinceReset;
+    private bool _isFirstFrameEncoded;
 
     public RpcCompressionOptions Settings { get; } = settings;
 
@@ -40,7 +41,10 @@ public sealed class RpcFrameEncoder(
         var payload = frame.Span[Int32Size..];
         // Stored vs. compressed has to be decided before the codec sees the bytes: feeding them in
         // and then sending the frame stored would advance our dictionary but not the peer's.
-        var mustCompress = payload.Length >= Settings.MinCompressedFrameSize;
+        // The first frame carries the handshake with the reconnect secret. The secret must not share
+        // the compression context with other data, otherwise the frame sizes may expose it.
+        var mustCompress = _isFirstFrameEncoded && payload.Length >= Settings.MinCompressedFrameSize;
+        _isFirstFrameEncoded = true;
         var flags = 0;
         if (mustCompress && (_framesSinceReset >= Settings.ContextResetFrames
             || _bytesSinceReset >= Settings.ContextResetBytes)) {

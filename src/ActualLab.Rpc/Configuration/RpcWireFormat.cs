@@ -29,9 +29,25 @@ public sealed class RpcWireFormat(
         = compressionMode != RpcCompressionMode.None ? compressionFormat : null;
     public RpcCompressionMode CompressionMode { get; }
         = compressionFormat != null ? compressionMode : RpcCompressionMode.None;
+    // Null means RpcOutboundCallOptions.Hasher
+    public Func<ReadOnlyMemory<byte>, byte[]>? Hasher { get; init; }
+    // How many first bytes of a cached value's hash a call sends if the message serializer supports binary headers;
+    // null means the whole hash. The server responds with the rest, and the call is repeated if it doesn't match.
+    public int? HashPrefixSize {
+        get;
+        init => field = value is not <= 0 ? value : throw new ArgumentOutOfRangeException(nameof(value));
+    }
 
     public override string ToString()
         => $"{GetType().GetName()}({Key})";
+
+    public RpcWireFormat WithHasher(Func<ReadOnlyMemory<byte>, byte[]>? hasher)
+        => new(
+            Key, argumentSerializerFactory, messageSerializerFactory, DataFormat,
+            CompressionFormat, CompressionMode) {
+            Hasher = hasher,
+            HashPrefixSize = HashPrefixSize,
+        };
 
     // The "<key>-<suffix>" variant compressed with the codec in the given mode, e.g.
     // ("lz4", LZ4ByteCodec.Default) or ("lz4d1f", lz4WithDictionary, RpcCompressionMode.Full)
@@ -55,7 +71,10 @@ public sealed class RpcWireFormat(
             throw new InvalidOperationException($"Format '{Key}' is already compressed.");
 
         return new(key, argumentSerializerFactory, messageSerializerFactory, DataFormat,
-            compressionFormat, compressionMode);
+            compressionFormat, compressionMode) {
+            Hasher = Hasher,
+            HashPrefixSize = HashPrefixSize,
+        };
     }
 
     // Internal methods
@@ -69,7 +88,7 @@ public sealed class RpcWireFormat(
         if (compressionMode == RpcCompressionMode.None)
             throw new ArgumentOutOfRangeException(nameof(compressionMode));
 
-        foreach (var name in (string[])["lz4", "zstd"]) {
+        foreach (var name in (string[])["lz4", "zstd", "d"]) {
             var expectedMode = string.Equals(suffix, name, StringComparison.Ordinal)
                 ? RpcCompressionMode.ServerToClient
                 : string.Equals(suffix, name + "f", StringComparison.Ordinal)

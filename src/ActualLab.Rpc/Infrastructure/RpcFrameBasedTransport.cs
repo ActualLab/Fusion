@@ -20,9 +20,9 @@ public abstract class RpcFrameBasedTransport : RpcTransport
 
     // The largest frame (= batch of messages) any transport sends or accepts. Two constraints shape it:
     // - It must fit one maximum-size message: MaxArgumentDataSize (15.5 MiB) plus the worst-case envelope
-    //   of the most expensive registered format, RpcTextMessageSerializerV3.MaxEnvelopeSize (244,297
-    //   = 259 B of syntax + 6x JSON escaping of a 1 KiB method ref and 31 headers of 255 B + 1 KiB)
-    //   plus its delimiter, i.e. 16,497,226 bytes total.
+    //   of the most expensive registered format, RpcTextMessageSerializerV7.MaxEnvelopeSize (244,359
+    //   = 321 B of syntax + 6x JSON escaping of a 1 KiB method ref and 31 headers of 255 B + 1 KiB)
+    //   plus its delimiter, i.e. 16,497,288 bytes total.
     //   RpcWebSocketTransportSizeTest.MaxArgumentDataSizeMessageFitsMaxFrameSizeInEveryFormat guards this.
     // - It must leave room, inside MaxFrameSizeBucket, for what RpcStreamTransport buffers alongside the
     //   frame itself: its 4-byte length prefix plus up to BufferSize of read-ahead. Hence the 64 KiB
@@ -349,6 +349,7 @@ public abstract class RpcFrameBasedTransport : RpcTransport
     private void SerializeAndCompleteSend(RpcOutboundMessage message)
     {
         var startOffset = _writeBuffer.WrittenCount;
+        var lastMessage = Codec.LastSerializedMessage;
         try {
             Codec.Serialize(message, _writeBuffer);
         }
@@ -360,6 +361,7 @@ public abstract class RpcFrameBasedTransport : RpcTransport
             // The receiving peer would drop the connection over this frame, so fail the call locally
             // instead - a locally failed call isn't retried, an aborted connection's calls are
             _writeBuffer.Position = startOffset;
+            Codec.LastSerializedMessage = lastMessage;
             CompleteSend(message, ActualLab.Internal.Errors.SizeLimitExceeded("Message"));
             return;
         }
@@ -370,6 +372,7 @@ public abstract class RpcFrameBasedTransport : RpcTransport
     [MethodImpl(MethodImplOptions.NoInlining)]
     private Task FlushFrame()
     {
+        Codec.LastSerializedMessage = null;
         (_flushingBuffer, _writeBuffer) = (_writeBuffer, _flushingBuffer);
         var frameLength = _flushingBuffer.WrittenCount - Int32Size;
         var frame = _flushingBuffer.WritableWrittenMemory;

@@ -96,6 +96,8 @@ public class KeyedMessagePackTest(ITestOutputHelper @out) : TestBase(@out)
         // assert
         formats["msgpack6k"].Should().BeSameAs(RpcDefaultWireFormats.MessagePackV6K);
         formats["msgpack6ck"].Should().BeSameAs(RpcDefaultWireFormats.MessagePackV6CK);
+        formats["msgpack7k"].Should().BeSameAs(RpcDefaultWireFormats.MessagePackV7K);
+        formats["msgpack7ck"].Should().BeSameAs(RpcDefaultWireFormats.MessagePackV7CK);
         formats.ContainsKey("msgpack6ck-lz4").Should().BeTrue();
         formats.ContainsKey("msgpack6c-lz4").Should().BeFalse();
         Assert.Throws<InvalidOperationException>(() => formats.AddKeyedMessagePack());

@@ -2112,86 +2112,6 @@ RpcMethodRef.Value | NewtonsoftJson | {"Utf8Name":{"Length":19,"IsEmpty":false}}
 RpcMethodRef.Value | NewtonsoftJson:RoundTrip | mismatch: {"Utf8Name":{"Length":0,"IsEmpty":true}}
 RpcMethodRef.Value | NewtonsoftJson.TypeDecorating | /* @type . */ {"Utf8Name":{"Length":19,"IsEmpty":false}}
 RpcMethodRef.Value | NewtonsoftJson.TypeDecorating:RoundTrip | mismatch: /* @type . */ {"Utf8Name":{"Length":0,"IsEmpty":true}}
-RpcHeaderKey.Default | MemoryPack | 0100000000
-RpcHeaderKey.Default | MemoryPack:RoundTrip | ok
-RpcHeaderKey.Default | MemoryPack.TypeDecorating | 0140c7ffffff3800000041637475616c4c61622e5270632e496e6672617374727563747572652e5270634865616465724b65792c2041637475616c4c61622e5270630100000000
-RpcHeaderKey.Default | MemoryPack.TypeDecorating:RoundTrip | ok
-RpcHeaderKey.Default | MessagePack | 91c400
-RpcHeaderKey.Default | MessagePack:RoundTrip | ok
-RpcHeaderKey.Default | MessagePack.TypeDecorating | d93841637475616c4c61622e5270632e496e6672617374727563747572652e5270634865616465724b65792c2041637475616c4c61622e52706391c400
-RpcHeaderKey.Default | MessagePack.TypeDecorating:RoundTrip | ok
-RpcHeaderKey.Default | MessagePack.Keyed | 91c400
-RpcHeaderKey.Default | MessagePack.Keyed:RoundTrip | ok
-RpcHeaderKey.Default | Nerdbank | 91c400
-RpcHeaderKey.Default | Nerdbank:RoundTrip | ok
-RpcHeaderKey.Default | SystemJson | {"name":"","isNone":true}
-RpcHeaderKey.Default | SystemJson:RoundTrip | ok
-RpcHeaderKey.Default | SystemJson.TypeDecorating | /* @type . */ {"name":"","isNone":true}
-RpcHeaderKey.Default | SystemJson.TypeDecorating:RoundTrip | ok
-RpcHeaderKey.Default | NewtonsoftJson | {"Utf8Name":{"Length":0,"IsEmpty":true}}
-RpcHeaderKey.Default | NewtonsoftJson:RoundTrip | ok
-RpcHeaderKey.Default | NewtonsoftJson.TypeDecorating | /* @type . */ {"Utf8Name":{"Length":0,"IsEmpty":true}}
-RpcHeaderKey.Default | NewtonsoftJson.TypeDecorating:RoundTrip | ok
-RpcHeaderKey.Value | MemoryPack | 0108000000782d676f6c64656e
-RpcHeaderKey.Value | MemoryPack:RoundTrip | ok
-RpcHeaderKey.Value | MemoryPack.TypeDecorating | 0140c7ffffff3800000041637475616c4c61622e5270632e496e6672617374727563747572652e5270634865616465724b65792c2041637475616c4c61622e5270630108000000782d676f6c64656e
-RpcHeaderKey.Value | MemoryPack.TypeDecorating:RoundTrip | ok
-RpcHeaderKey.Value | MessagePack | 91c408782d676f6c64656e
-RpcHeaderKey.Value | MessagePack:RoundTrip | ok
-RpcHeaderKey.Value | MessagePack.TypeDecorating | d93841637475616c4c61622e5270632e496e6672617374727563747572652e5270634865616465724b65792c2041637475616c4c61622e52706391c408782d676f6c64656e
-RpcHeaderKey.Value | MessagePack.TypeDecorating:RoundTrip | ok
-RpcHeaderKey.Value | MessagePack.Keyed | 91c408782d676f6c64656e
-RpcHeaderKey.Value | MessagePack.Keyed:RoundTrip | ok
-RpcHeaderKey.Value | Nerdbank | 91c408782d676f6c64656e
-RpcHeaderKey.Value | Nerdbank:RoundTrip | ok
-RpcHeaderKey.Value | SystemJson | {"name":"x-golden","isNone":false}
-RpcHeaderKey.Value | SystemJson:RoundTrip | mismatch: {"name":"","isNone":true}
-RpcHeaderKey.Value | SystemJson.TypeDecorating | /* @type . */ {"name":"x-golden","isNone":false}
-RpcHeaderKey.Value | SystemJson.TypeDecorating:RoundTrip | mismatch: /* @type . */ {"name":"","isNone":true}
-RpcHeaderKey.Value | NewtonsoftJson | {"Utf8Name":{"Length":8,"IsEmpty":false}}
-RpcHeaderKey.Value | NewtonsoftJson:RoundTrip | mismatch: {"Utf8Name":{"Length":0,"IsEmpty":true}}
-RpcHeaderKey.Value | NewtonsoftJson.TypeDecorating | /* @type . */ {"Utf8Name":{"Length":8,"IsEmpty":false}}
-RpcHeaderKey.Value | NewtonsoftJson.TypeDecorating:RoundTrip | mismatch: /* @type . */ {"Utf8Name":{"Length":0,"IsEmpty":true}}
-RpcHeader.Default | MemoryPack | 0204040000000000000000
-RpcHeader.Default | MemoryPack:RoundTrip | ok
-RpcHeader.Default | MemoryPack.TypeDecorating | 013dcaffffff3500000041637475616c4c61622e5270632e496e6672617374727563747572652e5270634865616465722c2041637475616c4c61622e5270630204040000000000000000
-RpcHeader.Default | MemoryPack.TypeDecorating:RoundTrip | ok
-RpcHeader.Default | MessagePack | 92a0a0
-RpcHeader.Default | MessagePack:RoundTrip | ok
-RpcHeader.Default | MessagePack.TypeDecorating | d93541637475616c4c61622e5270632e496e6672617374727563747572652e5270634865616465722c2041637475616c4c61622e52706392a0a0
-RpcHeader.Default | MessagePack.TypeDecorating:RoundTrip | ok
-RpcHeader.Default | MessagePack.Keyed | 92a0a0
-RpcHeader.Default | MessagePack.Keyed:RoundTrip | ok
-RpcHeader.Default | Nerdbank | 92a0a0
-RpcHeader.Default | Nerdbank:RoundTrip | ok
-RpcHeader.Default | SystemJson | {"name":"","value":""}
-RpcHeader.Default | SystemJson:RoundTrip | ok
-RpcHeader.Default | SystemJson.TypeDecorating | /* @type . */ {"name":"","value":""}
-RpcHeader.Default | SystemJson.TypeDecorating:RoundTrip | ok
-RpcHeader.Default | NewtonsoftJson | {"Name":"","Value":""}
-RpcHeader.Default | NewtonsoftJson:RoundTrip | ok
-RpcHeader.Default | NewtonsoftJson.TypeDecorating | /* @type . */ {"Name":"","Value":""}
-RpcHeader.Default | NewtonsoftJson.TypeDecorating:RoundTrip | ok
-RpcHeader.Value | MemoryPack | 02100df7ffffff08000000782d676f6c64656efaffffff0500000076616c7565
-RpcHeader.Value | MemoryPack:RoundTrip | ok
-RpcHeader.Value | MemoryPack.TypeDecorating | 013dcaffffff3500000041637475616c4c61622e5270632e496e6672617374727563747572652e5270634865616465722c2041637475616c4c61622e52706302100df7ffffff08000000782d676f6c64656efaffffff0500000076616c7565
-RpcHeader.Value | MemoryPack.TypeDecorating:RoundTrip | ok
-RpcHeader.Value | MessagePack | 92a8782d676f6c64656ea576616c7565
-RpcHeader.Value | MessagePack:RoundTrip | ok
-RpcHeader.Value | MessagePack.TypeDecorating | d93541637475616c4c61622e5270632e496e6672617374727563747572652e5270634865616465722c2041637475616c4c61622e52706392a8782d676f6c64656ea576616c7565
-RpcHeader.Value | MessagePack.TypeDecorating:RoundTrip | ok
-RpcHeader.Value | MessagePack.Keyed | 92a8782d676f6c64656ea576616c7565
-RpcHeader.Value | MessagePack.Keyed:RoundTrip | ok
-RpcHeader.Value | Nerdbank | 92a8782d676f6c64656ea576616c7565
-RpcHeader.Value | Nerdbank:RoundTrip | ok
-RpcHeader.Value | SystemJson | {"name":"x-golden","value":"value"}
-RpcHeader.Value | SystemJson:RoundTrip | ok
-RpcHeader.Value | SystemJson.TypeDecorating | /* @type . */ {"name":"x-golden","value":"value"}
-RpcHeader.Value | SystemJson.TypeDecorating:RoundTrip | ok
-RpcHeader.Value | NewtonsoftJson | {"Name":"x-golden","Value":"value"}
-RpcHeader.Value | NewtonsoftJson:RoundTrip | ok
-RpcHeader.Value | NewtonsoftJson.TypeDecorating | /* @type . */ {"Name":"x-golden","Value":"value"}
-RpcHeader.Value | NewtonsoftJson.TypeDecorating:RoundTrip | ok
 RpcHandshake.Value | MemoryPack | 0610111004040e5bad8f0fcbd99f46a16570867728950e010ff8ffffff070000006170693d312e3079669e7c2574de40944be07fc1f90ae70200000003000000f9ffffff06000000736563726574
 RpcHandshake.Value | MemoryPack:RoundTrip | ok
 RpcHandshake.Value | MemoryPack.TypeDecorating | 0140c7ffffff3800000041637475616c4c61622e5270632e496e6672617374727563747572652e52706348616e647368616b652c2041637475616c4c61622e5270630610111004040e5bad8f0fcbd99f46a16570867728950e010ff8ffffff070000006170693d312e3079669e7c2574de40944be07fc1f90ae70200000003000000f9ffffff06000000736563726574
@@ -2252,17 +2172,17 @@ RpcCacheKey.Value | NewtonsoftJson | {"Name":"GoldenService.Get","ArgumentData":
 RpcCacheKey.Value | NewtonsoftJson:RoundTrip | mismatch: {"Name":"GoldenService.Get","ArgumentData":{"Length":0,"IsEmpty":true}}
 RpcCacheKey.Value | NewtonsoftJson.TypeDecorating | /* @type . */ {"Name":"GoldenService.Get","ArgumentData":{"Length":3,"IsEmpty":false}}
 RpcCacheKey.Value | NewtonsoftJson.TypeDecorating:RoundTrip | mismatch: /* @type . */ {"Name":"GoldenService.Get","ArgumentData":{"Length":0,"IsEmpty":true}}
-RpcCacheValue.Value | MemoryPack | 02070c03000000040506fbffffff0400000068617368
+RpcCacheValue.Value | MemoryPack | 020707030000000405060300000085ab21
 RpcCacheValue.Value | MemoryPack:RoundTrip | ok
-RpcCacheValue.Value | MemoryPack.TypeDecorating | 013acdffffff3200000041637475616c4c61622e5270632e43616368696e672e527063436163686556616c75652c2041637475616c4c61622e52706302070c03000000040506fbffffff0400000068617368
+RpcCacheValue.Value | MemoryPack.TypeDecorating | 013acdffffff3200000041637475616c4c61622e5270632e43616368696e672e527063436163686556616c75652c2041637475616c4c61622e527063020707030000000405060300000085ab21
 RpcCacheValue.Value | MemoryPack.TypeDecorating:RoundTrip | ok
-RpcCacheValue.Value | MessagePack | 92c403040506a468617368
+RpcCacheValue.Value | MessagePack | 92c403040506c40385ab21
 RpcCacheValue.Value | MessagePack:RoundTrip | ok
-RpcCacheValue.Value | MessagePack.TypeDecorating | d93241637475616c4c61622e5270632e43616368696e672e527063436163686556616c75652c2041637475616c4c61622e52706392c403040506a468617368
+RpcCacheValue.Value | MessagePack.TypeDecorating | d93241637475616c4c61622e5270632e43616368696e672e527063436163686556616c75652c2041637475616c4c61622e52706392c403040506c40385ab21
 RpcCacheValue.Value | MessagePack.TypeDecorating:RoundTrip | ok
-RpcCacheValue.Value | MessagePack.Keyed | 92c403040506a468617368
+RpcCacheValue.Value | MessagePack.Keyed | 92c403040506c40385ab21
 RpcCacheValue.Value | MessagePack.Keyed:RoundTrip | ok
-RpcCacheValue.Value | Nerdbank | 92c403040506a468617368
+RpcCacheValue.Value | Nerdbank | 92c403040506c40385ab21
 RpcCacheValue.Value | Nerdbank:RoundTrip | ok
 RpcCacheValue.Value | SystemJson | {"data":"BAUG","hash":"hash"}
 RpcCacheValue.Value | SystemJson:RoundTrip | ok
@@ -2276,13 +2196,13 @@ RpcCacheValue.RequestHash | MemoryPack | 0204040000000000000000
 RpcCacheValue.RequestHash | MemoryPack:RoundTrip | ok
 RpcCacheValue.RequestHash | MemoryPack.TypeDecorating | 013acdffffff3200000041637475616c4c61622e5270632e43616368696e672e527063436163686556616c75652c2041637475616c4c61622e5270630204040000000000000000
 RpcCacheValue.RequestHash | MemoryPack.TypeDecorating:RoundTrip | ok
-RpcCacheValue.RequestHash | MessagePack | 92c400a0
+RpcCacheValue.RequestHash | MessagePack | 92c400c400
 RpcCacheValue.RequestHash | MessagePack:RoundTrip | ok
-RpcCacheValue.RequestHash | MessagePack.TypeDecorating | d93241637475616c4c61622e5270632e43616368696e672e527063436163686556616c75652c2041637475616c4c61622e52706392c400a0
+RpcCacheValue.RequestHash | MessagePack.TypeDecorating | d93241637475616c4c61622e5270632e43616368696e672e527063436163686556616c75652c2041637475616c4c61622e52706392c400c400
 RpcCacheValue.RequestHash | MessagePack.TypeDecorating:RoundTrip | ok
-RpcCacheValue.RequestHash | MessagePack.Keyed | 92c400a0
+RpcCacheValue.RequestHash | MessagePack.Keyed | 92c400c400
 RpcCacheValue.RequestHash | MessagePack.Keyed:RoundTrip | ok
-RpcCacheValue.RequestHash | Nerdbank | 92c400a0
+RpcCacheValue.RequestHash | Nerdbank | 92c400c400
 RpcCacheValue.RequestHash | Nerdbank:RoundTrip | ok
 RpcCacheValue.RequestHash | SystemJson | {"data":"","hash":""}
 RpcCacheValue.RequestHash | SystemJson:RoundTrip | ok

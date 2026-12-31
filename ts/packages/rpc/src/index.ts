@@ -127,6 +127,7 @@ export {
     RpcJsonWireFormat,
     RpcMessagePackWireFormat,
     RpcMessagePackCompactWireFormat,
+    RpcMessagePackWireFormatV7,
 } from './rpc-wire-format.js';
 export type {
     RpcDeserializedMessage,
@@ -135,6 +136,13 @@ export type {
 
 export { RpcMethodRegistry } from './rpc-method-registry.js';
 export { xxh3_64, xxh3_64str, computeMethodHash } from './rpc-xxhash3.js';
+
+export {
+    serializeBinaryMessageV7,
+    deserializeBinaryMessageV7,
+    splitBinaryFrameV7,
+    serializeBinaryFrameV7,
+} from './rpc-serialization-v7.js';
 
 export {
     serializeCompactBinaryMessage,

@@ -3,15 +3,20 @@ using ActualLab.Rpc.Infrastructure;
 
 namespace ActualLab.Rpc.Serialization;
 
+// previousMessage is the previous message in the same frame. It's null for the first one,
+// and always null for text formats and the ones with PersistsMessageSize = true.
+
 /// <summary>
 /// Delegate that reads an <see cref="RpcInboundMessage"/> from serialized byte data.
 /// </summary>
-public delegate RpcInboundMessage RpcMessageSerializerReadFunc(ReadOnlyMemory<byte> data, out int readLength);
+public delegate RpcInboundMessage RpcMessageSerializerReadFunc(
+    ReadOnlyMemory<byte> data, RpcInboundMessage? previousMessage, out int readLength);
 
 /// <summary>
 /// Delegate that writes an <see cref="RpcOutboundMessage"/> into a byte buffer.
 /// </summary>
-public delegate void RpcMessageSerializerWriteFunc(ArrayPoolBuffer<byte> buffer, RpcOutboundMessage message);
+public delegate void RpcMessageSerializerWriteFunc(
+    ArrayPoolBuffer<byte> buffer, RpcOutboundMessage message, RpcOutboundMessage? previousMessage);
 
 /// <summary>
 /// Base class for serializers that read and write complete RPC messages including headers and arguments.
@@ -35,19 +40,15 @@ public abstract class RpcMessageSerializer(RpcPeer peer)
 
     public RpcPeer Peer { get; } = peer;
     public virtual bool PersistsMessageSize => false;
-    public virtual bool SupportsNativeLittleEndian => false;
-    public RpcMessageSerializerReadFunc ReadFunc
-        => field ??= SupportsNativeLittleEndian ? ReadNativeLittleEndian : Read;
-    public RpcMessageSerializerWriteFunc WriteFunc
-        => field ??= SupportsNativeLittleEndian ? WriteNativeLittleEndian : Write;
+    // If false, binary headers are sent as RpcHeader.AsText(), and the receiver gets text headers
+    public virtual bool SupportsBinaryHeaders => false;
+    public RpcMessageSerializerReadFunc ReadFunc => field ??= Read;
+    public RpcMessageSerializerWriteFunc WriteFunc => field ??= Write;
 
-    public abstract RpcInboundMessage Read(ReadOnlyMemory<byte> data, out int readLength);
-    public abstract void Write(ArrayPoolBuffer<byte> buffer, RpcOutboundMessage message);
-
-    public virtual RpcInboundMessage ReadNativeLittleEndian(ReadOnlyMemory<byte> data, out int readLength)
-        => throw new NotSupportedException();
-    public virtual void WriteNativeLittleEndian(ArrayPoolBuffer<byte> buffer, RpcOutboundMessage message)
-        => throw new NotSupportedException();
+    public abstract RpcInboundMessage Read(
+        ReadOnlyMemory<byte> data, RpcInboundMessage? previousMessage, out int readLength);
+    public abstract void Write(
+        ArrayPoolBuffer<byte> buffer, RpcOutboundMessage message, RpcOutboundMessage? previousMessage);
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected static Encoder GetUtf8Encoder()

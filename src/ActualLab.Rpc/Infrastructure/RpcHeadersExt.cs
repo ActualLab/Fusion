@@ -46,9 +46,21 @@ public static class RpcHeadersExt
 
         foreach (var h in headers)
             if (h.Key == key)
-                return h.Value;
+                return h.AsText();
 
         return null;
+    }
+
+    public static bool TryGet(this RpcHeader[]? headers, in RpcHeaderKey key, out RpcHeader header)
+    {
+        var index = headers.IndexOf(key);
+        if (index < 0) {
+            header = default;
+            return false;
+        }
+
+        header = headers![index];
+        return true;
     }
 
     public static RpcHeader[] With(this RpcHeader[]? headers, in RpcHeader newHeader)

@@ -25,7 +25,7 @@ public class RpcMessageSerializerSizeTest(ITestOutputHelper @out) : TestBase(@ou
 
             // assert
             error.Should().BeNull($"{format.Key} must accept a header value of {value.Length} bytes");
-            message!.Headers!.Single().Value.Should().Be(value);
+            message!.Headers!.Single().AsText().Should().Be(value);
         }
     }
 
@@ -63,7 +63,7 @@ public class RpcMessageSerializerSizeTest(ITestOutputHelper @out) : TestBase(@ou
                 using var buffer = new ArrayPoolBuffer<byte>(ArrayPools.SharedBytePool, 4096, mustClear: false);
                 RpcHeader[] headers = [new("h", maxValue + "v")];
                 peer.MessageSerializer.WriteFunc.Invoke(buffer, new RpcOutboundMessage(
-                    new RpcOutboundContext(peer), methodDef, 1, false, headers, "args"u8.ToArray()));
+                    new RpcOutboundContext(peer), methodDef, 1, false, headers, "args"u8.ToArray()), null);
             };
 
             // assert
@@ -138,8 +138,8 @@ public class RpcMessageSerializerSizeTest(ITestOutputHelper @out) : TestBase(@ou
         try {
             var message = new RpcOutboundMessage(
                 new RpcOutboundContext(peer), methodDef, 1, false, headers, "args"u8.ToArray());
-            serializer.WriteFunc.Invoke(buffer, message);
-            return (serializer.ReadFunc.Invoke(buffer.WrittenMemory, out _), null);
+            serializer.WriteFunc.Invoke(buffer, message, null);
+            return (serializer.ReadFunc.Invoke(buffer.WrittenMemory, null, out _), null);
         }
         catch (Exception e) {
             return (null, e);
@@ -172,7 +172,7 @@ public class RpcMessageSerializerSizeTest(ITestOutputHelper @out) : TestBase(@ou
     private static Exception? Read(RpcMessageSerializer serializer, ReadOnlyMemory<byte> data)
     {
         try {
-            serializer.ReadFunc.Invoke(data, out _);
+            serializer.ReadFunc.Invoke(data, null, out _);
             return null;
         }
         catch (Exception e) {

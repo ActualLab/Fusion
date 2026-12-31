@@ -200,4 +200,9 @@ public static class Errors
         => new InvalidOperationException("Zstandard encoding failed.");
     public static Exception ZstdDecodeFailed()
         => new FormatException("Invalid or corrupted Zstandard frame.");
+
+    public static Exception DeflateEncodeFailed()
+        => new InvalidOperationException("Deflate encoding failed.");
+    public static Exception DeflateDecodeFailed()
+        => new FormatException("Invalid or corrupted deflate frame.");
 }

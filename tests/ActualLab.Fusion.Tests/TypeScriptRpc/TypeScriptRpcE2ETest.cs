@@ -38,8 +38,11 @@ public class TypeScriptRpcE2ETest(ITestOutputHelper @out) : RpcTestBase(@out)
 
     [Theory]
     [InlineData("json5")]
+    [InlineData("json7")]
     [InlineData("msgpack6")]
     [InlineData("msgpack6c")]
+    [InlineData("msgpack7")]
+    [InlineData("msgpack7c")]
     public async Task BasicTypes(string format)
     {
         WireFormat = format;
@@ -49,8 +52,11 @@ public class TypeScriptRpcE2ETest(ITestOutputHelper @out) : RpcTestBase(@out)
 
     [Theory]
     [InlineData("json5")]
+    [InlineData("json7")]
     [InlineData("msgpack6")]
     [InlineData("msgpack6c")]
+    [InlineData("msgpack7")]
+    [InlineData("msgpack7c")]
     public async Task ErrorPropagation(string format)
     {
         WireFormat = format;
@@ -60,8 +66,11 @@ public class TypeScriptRpcE2ETest(ITestOutputHelper @out) : RpcTestBase(@out)
 
     [Theory]
     [InlineData("json5")]
+    [InlineData("json7")]
     [InlineData("msgpack6")]
     [InlineData("msgpack6c")]
+    [InlineData("msgpack7")]
+    [InlineData("msgpack7c")]
     public async Task OverloadResolution(string format)
     {
         WireFormat = format;
@@ -72,8 +81,11 @@ public class TypeScriptRpcE2ETest(ITestOutputHelper @out) : RpcTestBase(@out)
     [Trait("Category", "Smoke")]
     [Theory]
     [InlineData("json5")]
+    [InlineData("json7")]
     [InlineData("msgpack6")]
     [InlineData("msgpack6c")]
+    [InlineData("msgpack7")]
+    [InlineData("msgpack7c")]
     public async Task ComputeInvalidation(string format)
     {
         WireFormat = format;
@@ -83,8 +95,11 @@ public class TypeScriptRpcE2ETest(ITestOutputHelper @out) : RpcTestBase(@out)
 
     [Theory]
     [InlineData("json5")]
+    [InlineData("json7")]
     [InlineData("msgpack6")]
     [InlineData("msgpack6c")]
+    [InlineData("msgpack7")]
+    [InlineData("msgpack7c")]
     [Slow]
     public async Task StreamNoReconnect(string format)
     {
@@ -95,8 +110,11 @@ public class TypeScriptRpcE2ETest(ITestOutputHelper @out) : RpcTestBase(@out)
 
     [Theory]
     [InlineData("json5")]
+    [InlineData("json7")]
     [InlineData("msgpack6")]
     [InlineData("msgpack6c")]
+    [InlineData("msgpack7")]
+    [InlineData("msgpack7c")]
     public async Task StreamUnwritableItem(string format)
     {
         WireFormat = format;
@@ -106,8 +124,11 @@ public class TypeScriptRpcE2ETest(ITestOutputHelper @out) : RpcTestBase(@out)
 
     [Theory]
     [InlineData("json5")]
+    [InlineData("json7")]
     [InlineData("msgpack6")]
     [InlineData("msgpack6c")]
+    [InlineData("msgpack7")]
+    [InlineData("msgpack7c")]
     public async Task ServerStreamPump(string format)
     {
         WireFormat = format;
@@ -117,8 +138,11 @@ public class TypeScriptRpcE2ETest(ITestOutputHelper @out) : RpcTestBase(@out)
 
     [Theory]
     [InlineData("json5")]
+    [InlineData("json7")]
     [InlineData("msgpack6")]
     [InlineData("msgpack6c")]
+    [InlineData("msgpack7")]
+    [InlineData("msgpack7c")]
     public async Task ClientStreamPump(string format)
     {
         WireFormat = format;
@@ -128,8 +152,11 @@ public class TypeScriptRpcE2ETest(ITestOutputHelper @out) : RpcTestBase(@out)
 
     [Theory]
     [InlineData("json5")]
+    [InlineData("json7")]
     [InlineData("msgpack6")]
     [InlineData("msgpack6c")]
+    [InlineData("msgpack7")]
+    [InlineData("msgpack7c")]
     [Stress]
     public async Task AutoReconnection(string format)
     {
@@ -146,8 +173,11 @@ public class TypeScriptRpcE2ETest(ITestOutputHelper @out) : RpcTestBase(@out)
     // values) and MessagePack (map<int, bin>).
     [Theory]
     [InlineData("json5")]
+    [InlineData("json7")]
     [InlineData("msgpack6")]
     [InlineData("msgpack6c")]
+    [InlineData("msgpack7")]
+    [InlineData("msgpack7c")]
     public async Task ReconnectNoDuplicate(string format)
     {
         WireFormat = format;

@@ -272,7 +272,7 @@ public class RpcBasicTest(ITestOutputHelper @out) : RpcLocalTestBase(@out)
         var headers = RpcActivityInjector.Inject(originalHeaders, activityContext);
 
         // assert
-        originalHeaders[0].Value.Should().Be("old-parent-1");
+        originalHeaders[0].AsText().Should().Be("old-parent-1");
         headers.Count(h => h.Key == WellKnownRpcHeaders.W3CTraceParent).Should().Be(1);
         headers.Count(h => h.Key == WellKnownRpcHeaders.W3CTraceState).Should().Be(1);
         headers.TryGet(new RpcHeaderKey("custom")).Should().Be("value");

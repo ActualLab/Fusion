@@ -20,7 +20,8 @@ public interface IRpcSystemCalls : IRpcSystemService
     public Task<RpcNoWait> Ok(object? result);
     public Task<RpcNoWait> Error(ExceptionInfo error);
     public Task<RpcNoWait> Cancel();
-    public Task<RpcNoWait> M(); // Match
+    // Match. If the client sent just a part of the hash, the hash header stores the rest of the server's one.
+    public Task<RpcNoWait> M();
     public Task<Unit> NotFound(string serviceName, string methodName);
 
     // Objects
@@ -139,7 +140,8 @@ public sealed class RpcSystemCalls(IServiceProvider services)
         var context = RpcInboundContext.GetCurrent();
         var peer = context.Peer;
         var outboundCallId = context.Message.RelatedId;
-        peer.OutboundCalls.Get(outboundCallId)?.SetMatch(context);
+        context.Message.Headers.TryGet(WellKnownRpcHeaders.Hash, out var hashSuffixHeader);
+        peer.OutboundCalls.Get(outboundCallId)?.SetMatchOrMismatch(hashSuffixHeader.AsBytes(), context);
         return RpcNoWait.Tasks.Completed;
     }
 

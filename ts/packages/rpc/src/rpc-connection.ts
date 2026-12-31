@@ -232,7 +232,7 @@ export class RpcWebSocketConnection implements RpcConnection {
     }
 
     sendBinaryBatch(messages: Uint8Array[]): void {
-        this._sendRaw(serializeBinaryFrame(messages));
+        this._sendRaw(this._wireFormat?.serializeBinaryFrame(messages) ?? serializeBinaryFrame(messages));
     }
 
     /** Split a binary frame using the wire format (compact-aware) or default splitter. */

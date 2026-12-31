@@ -115,7 +115,7 @@ Configures outbound RPC call behavior including routing, timeouts, and rerouting
 | `TimeoutsProvider` | `Func<...>` | Based on method kind | Provides `RpcCallTimeouts` for specific methods |
 | `RouterFactory` | `Func<...>` | Routes to `RpcRef.Default` | Creates routers to select target peer. See [Call Routing](./PartR-CallRouting.md). |
 | `ReroutingDelayer` | `Func<...>` | `Task.Delay()` | Async function to apply rerouting delays |
-| `Hasher` | `Func<...>` | SHA256, 24-char Base64 | Hashes byte data for consistency checking |
+| `Hasher` | `Func<...>` | The first 9 bytes of SHA256 | Hashes serialized results, so a client can check whether its cached value is still the same. `RpcWireFormat.Hasher` overrides it for a single format. |
 
 ### `RpcCallTimeouts`
 

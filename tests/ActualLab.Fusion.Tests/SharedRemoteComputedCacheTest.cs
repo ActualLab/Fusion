@@ -12,7 +12,7 @@ public class SharedRemoteComputedCacheTest(ITestOutputHelper @out) : SimpleFusio
         var services = CreateServices();
         var innerCache = new InMemoryRemoteComputedCache(InMemoryRemoteComputedCache.Options.Default, services);
         var key = new RpcCacheKey("shared-cache-test", new byte[] { 1, 2, 3 });
-        var value = new RpcCacheValue(new byte[] { 4, 5 }, "hash");
+        var value = new RpcCacheValue(new byte[] { 4, 5 }, [1, 2, 3]);
         var previousInstance = SharedRemoteComputedCache.Instance;
         SharedRemoteComputedCache.Instance = null!;
         try {
@@ -47,7 +47,7 @@ public class SharedRemoteComputedCacheTest(ITestOutputHelper @out) : SimpleFusio
         SharedRemoteComputedCache.Instance = null!;
         try {
             var cache = new SharedRemoteComputedCache(() => innerCache);
-            cache.Set(key, new RpcCacheValue(new byte[] { 2 }, "hash"));
+            cache.Set(key, new RpcCacheValue(new byte[] { 2 }, [1, 2, 3]));
 
             // act
             await cache.Clear();

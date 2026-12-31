@@ -46,7 +46,7 @@ if (!serverUrlEnv) {
 }
 const serverUrl: string = serverUrlEnv;
 
-const rpcFormat = process.env['RPC_FORMAT'] ?? 'json5np';
+const rpcFormat = process.env['RPC_FORMAT'] ?? 'json7np';
 const scenario = process.argv[2] ?? 'all';
 
 // ---------------------------------------------------------------------------

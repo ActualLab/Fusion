@@ -54,7 +54,7 @@ The `quick` mode also lists every test that took >= 5 s, i.e. a candidate for `[
 
 The RPC conformance suite (`ActualLab.Rpc.Tests/Conformance`) writes each RPC scenario once and runs it over
 five transports (in-memory, WebSocket, HTTP/2, loopback, local) and `RpcTestFormats.Conformance`: `msgpack6`,
-`msgpack6c` and `json5` by default, every format of `RpcTestFormats.Catalog` on build agents and when
+`msgpack6c`, `json5` and their v7 counterparts by default, every format of `RpcTestFormats.Catalog` on build agents and when
 `ActualLab_FullTestRun=1`. `RpcFormatSmokeTest` runs six of its scenarios in-memory over every other format
 (`RpcTestFormats.Extra`) in every mode. **Skipping the other formats over real transports in local runs is an
 accepted trade-off** — full coverage is provided by CI and pre-release full runs.
@@ -118,8 +118,11 @@ dotnet run --project build -c Release --no-launch-profile -- test --test-scope <
 `--test-filter` is ANDed with each group's filter, e.g. `--test-filter "Category!=RequiresDb"`.
 
 `--test-rpc-format <key>` (or `ActualLab_Tests_RpcFormat=<key>`) changes the RPC wire format every test uses
-by default: `msgpack6`, the library default. The conformance suite, `RpcFormatSmokeTest` and tests that pin a
-format ignore it. Before a release, run the RPC and Fusion tests once more with `--test-rpc-format mempack6c`.
+by default. Without it, each test process randomly picks `msgpack7c` or `msgpack7cp`, either uncompressed or with
+two-way compression (`-lz4f` or `-df`). A test's output shows its
+format ("RPC wire format: ..."), so set this option to reproduce a failure. The conformance suite,
+`RpcFormatSmokeTest` and tests that pin a format ignore it. Before a release, run the RPC and Fusion tests once
+more with `--test-rpc-format` set to `msgpack7` (the library default), `msgpack6`, `msgpack6c` and `mempack6c`.
 
 The target:
 

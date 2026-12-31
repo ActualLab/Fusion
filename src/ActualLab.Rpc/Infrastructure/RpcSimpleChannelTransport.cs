@@ -49,7 +49,7 @@ public sealed class RpcSimpleChannelTransport : RpcTransport
         try {
             buffer = new ArrayPoolBuffer<byte>(
                 ArrayPools.SharedBytePool, InitialBufferCapacity, mustClear: false);
-            MessageSerializer.WriteFunc(buffer, message);
+            MessageSerializer.WriteFunc(buffer, message, null);
             frame = buffer.ToArrayOwnerAndDispose();
         }
         catch (Exception e) {
@@ -121,7 +121,7 @@ public sealed class RpcSimpleChannelTransport : RpcTransport
         try {
             await foreach (var frame in _reader.ReadAllAsync(commonCts.Token).ConfigureAwait(false)) {
                 try {
-                    var message = readFunc(frame.Memory, out _);
+                    var message = readFunc(frame.Memory, null, out _);
                     yield return message;
                 }
                 finally {

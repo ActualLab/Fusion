@@ -12,6 +12,7 @@ public sealed class RpcCompressionFormat
     // Not validated: creating a codec's contexts in a type initializer would make this type unusable
     // where the codec isn't supported (e.g. Zstandard on Blazor WASM), even for LZ4 formats
     public static readonly RpcCompressionFormat LZ4 = new(LZ4ByteCodec.Default, null, mustValidate: false);
+    public static readonly RpcCompressionFormat Deflate = new(DeflateByteCodec.Default, null, mustValidate: false);
 #if NET11_0_OR_GREATER
     public static readonly RpcCompressionFormat Zstd = new(ZstdByteCodec.Default, null, mustValidate: false);
 #endif
@@ -45,6 +46,8 @@ public sealed class RpcCompressionFormat
         if (options is null) {
             if (ReferenceEquals(codec, LZ4ByteCodec.Default))
                 return LZ4;
+            if (ReferenceEquals(codec, DeflateByteCodec.Default))
+                return Deflate;
 #if NET11_0_OR_GREATER
             if (ReferenceEquals(codec, ZstdByteCodec.Default))
                 return Zstd;

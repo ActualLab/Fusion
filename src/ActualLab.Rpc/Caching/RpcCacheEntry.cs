@@ -19,7 +19,7 @@ public class RpcCacheEntry(RpcCacheKey key, RpcCacheValue value, object? deseria
     /// <summary>
     /// Sentinel entry representing a request hash marker rather than an actual cached value.
     /// </summary>
-    private sealed class RequestHashEntry() : RpcCacheEntry(null!, new RpcCacheValue(default, ""))
+    private sealed class RequestHashEntry() : RpcCacheEntry(null!, RpcCacheValue.RequestHash)
     {
         public override string ToString()
             => nameof(RequestHash);

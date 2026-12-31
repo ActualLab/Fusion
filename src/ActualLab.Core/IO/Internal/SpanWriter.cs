@@ -58,6 +58,14 @@ public ref struct SpanWriter(Span<byte> buffer)
     public void WriteVarUInt64(ulong value, int offset = 0)
         => Advance(Remaining.WriteVarUInt64(value, offset));
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public void WriteVarInt32(int value, int offset = 0)
+        => Advance(Remaining.WriteVarInt32(value, offset));
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public void WriteVarInt64(long value, int offset = 0)
+        => Advance(Remaining.WriteVarInt64(value, offset));
+
     public void WriteL1Span(ReadOnlySpan<byte> span)
     {
         if (span.Length > 0xFF)

@@ -16,6 +16,10 @@ namespace ActualLab.Fusion.Client.Caching;
 /// </summary>
 public abstract partial class RemoteComputedCache : RpcServiceBase, IRemoteComputedCache
 {
+    // A part of the stored version, so changing it clears every cache that has a version.
+    // Must be changed together with the serialized layout of RpcCacheValue.
+    private const string DataVersion = "2";
+
     public static RpcCacheKey VersionKey { get; set; } = new("Version", default);
 
     /// <summary>
@@ -55,8 +59,15 @@ public abstract partial class RemoteComputedCache : RpcServiceBase, IRemoteCompu
             return;
         }
 
-        var expectedData = EncodingExt.Utf8NoBom.GetBytes(version);
-        var entry = await Get(VersionKey, cancellationToken).ConfigureAwait(false);
+        var expectedData = EncodingExt.Utf8NoBom.GetBytes($"{DataVersion}:{version}");
+        var entry = default(RpcCacheValue);
+        try {
+            entry = await Get(VersionKey, cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception e) when (!e.IsCancellationOf(cancellationToken)) {
+            // It's either corrupted or stored in an older format, so it's a version mismatch
+            Log.LogWarning(e, "Initialize: couldn't read the version");
+        }
         if (entry is not null && entry.Data.Span.SequenceEqual(expectedData)) {
             DefaultLog?.Log(Settings.LogLevel, "Initialize: version match -> will reuse cache content");
             return;
@@ -64,7 +75,7 @@ public abstract partial class RemoteComputedCache : RpcServiceBase, IRemoteCompu
 
         DefaultLog?.Log(Settings.LogLevel, "Initialize: version mismatch -> will clear cache content");
         await Clear(cancellationToken).ConfigureAwait(false);
-        Set(VersionKey, new RpcCacheValue(expectedData, ""));
+        Set(VersionKey, new RpcCacheValue(expectedData, []));
     }
 
     public ValueTask<RpcCacheEntry?> Get(

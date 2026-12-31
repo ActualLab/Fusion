@@ -21,7 +21,8 @@ format outside the default set is opt-in through
 [`ConfigureWireFormats`](#configuring-formats).
 
 The **default set** &mdash; what a container serves when you don't configure it &mdash; is
-`json5`, `json5np`, `msgpack5`, `msgpack5c`, `msgpack6` and `msgpack6c`.
+`json5`, `json5np`, `json7`, `json7np`, `msgpack5`, `msgpack5c`, `msgpack6`, `msgpack6c`,
+`msgpack7`, `msgpack7c` and `msgpack7cp`.
 
 ### Text Formats (System.Text.Json)
 
@@ -29,6 +30,8 @@ The **default set** &mdash; what a container serves when you don't configure it 
 |--------|-----|-------------|
 | `SystemJsonV5` | `json5` | System.Text.Json with V4 arguments, V3 messages |
 | `SystemJsonV5NP` | `json5np` | System.Text.Json, no-polymorphism variant (plain JSON, no `TypeRef` wrapper) |
+| `SystemJsonV7` | `json7` | Same as `json5`, but supports binary headers: they are sent as Base64 strings, and text ones as `["text"]` |
+| `SystemJsonV7NP` | `json7np` | Same as `json5np`, but supports binary headers |
 
 The "NP" (no-polymorphism) variants skip the type-decorating `TypeRef` wrapper entirely, producing plain JSON without type metadata. Use them when all argument and result types are concrete (non-abstract) and no polymorphic dispatch is needed.
 
@@ -38,12 +41,33 @@ The "NP" (no-polymorphism) variants skip the type-decorating `TypeRef` wrapper e
 |------------------|-----|-----------------------|
 | `MessagePackV5`  | `msgpack5` | V4 args, V4 messages  |
 | `MessagePackV5C` | `msgpack5c` | Compact variant of V5 |
-| `MessagePackV6`  | `msgpack6` | V4 args, V5 messages; **the default format** |
+| `MessagePackV6`  | `msgpack6` | V4 args, V5 messages |
 | `MessagePackV6C` | `msgpack6c` | Compact variant of V6 |
+| `MessagePackV7`  | `msgpack7` | V4 args, V7 messages: the smallest and fastest envelope; **the default format** |
+| `MessagePackV7C` | `msgpack7c` | Compact variant of V7 |
+| `MessagePackV7CP` | `msgpack7cp` | `msgpack7c` that sends only a part of a cached value's hash, see [Version 7](#version-7) |
 
 These are static members of `RpcDefaultWireFormats`, and its `All` lists them:
 every container starts with this set. Their LZ4 variants (`msgpack6-lz4`, `msgpack6c-lz4`,
 `msgpack6-lz4f`, `msgpack6c-lz4f`, ...) aren't static members; add them with `f.AddCompressedVariants("lz4", LZ4ByteCodec.Default)`.
+
+### Version 7
+
+Binary V7 formats have smaller message envelopes, mostly because a message is written relative to the previous
+one in the same frame: its call ID is a difference, and the method is omitted if it's the same.
+A message without arguments takes no space for them, and well-known headers, such as the hash of a cached
+value or a trace parent, take 1 byte plus their binary value.
+V7 formats are the ones we optimize; older ones are kept for compatibility.
+
+- Both peers must support V7. A server that serves it still accepts clients using the older formats.
+- When a client revalidates a cached value, it sends the value's hash, and the server responds with
+  a short "match" message if the value is the same. With `msgpack7cp`, the client sends just 2 bytes
+  of the hash, and the server responds with the remaining ones. If they don't match, the client
+  repeats the call to get the value. So requests get smaller and responses get larger,
+  which helps clients with a slow uplink, e.g. mobile ones.
+
+`RpcWireFormat` properties let you create similar formats: `HashPrefixSize` is the number of hash bytes
+to send (`null` means the whole hash), and `Hasher` replaces `RpcOutboundCallOptions.Hasher` for this format.
 
 ### Keyed MessagePack
 
@@ -51,6 +75,8 @@ every container starts with this set. Their LZ4 variants (`msgpack6-lz4`, `msgpa
 |------------------|-----|-----------------------|
 | `MessagePackV6K`  | `msgpack6k` | `msgpack6` with string-keyed maps for your types |
 | `MessagePackV6CK` | `msgpack6ck` | Compact variant of V6K |
+| `MessagePackV7K`  | `msgpack7k` | `msgpack7` with string-keyed maps for your types |
+| `MessagePackV7CK` | `msgpack7ck` | Compact variant of V7K |
 
 The keyed formats serialize the `[MessagePackObject]` / `[DataContract]` types of your app as
 string-keyed maps (`{"Name": ..., "Count": ...}`), ignoring their `[Key(N)]` indexes, so a peer &ndash;
@@ -77,6 +103,8 @@ with `f.AddCompressedVariants(...)`.
 | `MemoryPackV5C` | `mempack5c` | Compact variant of V5 |
 | `MemoryPackV6`  | `mempack6` | V4 args, V5 messages  |
 | `MemoryPackV6C` | `mempack6c` | Compact variant of V6 |
+| `MemoryPackV7`  | `mempack7` | V4 args, V7 messages  |
+| `MemoryPackV7C` | `mempack7c` | Compact variant of V7 |
 
 The package produces the same bytes earlier Fusion versions did, so `mempack5` and `mempack6`
 peers on v15 and v16 still talk to each other. Beyond that, we don't recommend these formats:
@@ -102,12 +130,18 @@ static members of `RpcNerdbankWireFormats`; add them with `f.AddNerdbankMessageP
 |-------------------------|--------------|-----------------------------------|
 | `NerdbankMessagePackV6` | `nmsgpack6`  | Nerdbank.MessagePack, V4 args, V5 messages |
 | `NerdbankMessagePackV6C`| `nmsgpack6c` | Compact variant of V6             |
+| `NerdbankMessagePackV7` | `nmsgpack7`  | Nerdbank.MessagePack, V4 args, V7 messages |
+| `NerdbankMessagePackV7C`| `nmsgpack7c` | Compact variant of V7             |
 
 ## Format Selection
 
 ### Default Format
 
-The default is `MessagePackV6` (`msgpack6`). Before v16 it was `MemoryPackV6` (`mempack6`).
+The default is `MessagePackV7` (`msgpack7`). It was `MessagePackV6` (`msgpack6`) in v16, and `MemoryPackV6`
+(`mempack6`) before that. The TypeScript client has its own default, `json7np` (`json5np` before v17).
+
+Servers older than v17 don't serve V7 formats, so update servers before clients, or set the default format
+of a client that connects to an older server to `msgpack6`.
 
 A client sends its default format key in the connection URL, so the client's default decides
 which format a connection uses; a server only has to *serve* that format. Set the default per
@@ -124,13 +158,13 @@ services.AddRpc().ConfigureWireFormats(f => {
 <!-- endSnippet -->
 
 A container that never calls `ConfigureWireFormats` serves `RpcDefaultWireFormats.All`, and
-`RpcDefaultWireFormats.DefaultFormat` (`msgpack6`) is the default format of every container
+`RpcDefaultWireFormats.DefaultFormat` (`msgpack7`) is the default format of every container
 that doesn't set `f.DefaultFormat`. Both are read-only: what a container serves is configured only
 through `ConfigureWireFormats`.
 
 ### Client-Server Negotiation
 
-When a client connects, it requests its preferred wire format via a URL parameter (e.g., `<endpoint>?f=msgpack6&clientId=...`). The server accepts the connection if it supports that format **and allows clients to select it**. Once connected, both parties simultaneously exchange `RpcHandshake` messages:
+When a client connects, it requests its preferred wire format via a URL parameter (e.g., `<endpoint>?f=msgpack7&clientId=...`). The server accepts the connection if it supports that format **and allows clients to select it**. Once connected, both parties simultaneously exchange `RpcHandshake` messages:
 
 <img src="/img/diagrams/PartR-Serialization-1.svg" alt="Client-Server Negotiation" style="width: 100%; max-width: 800px;" />
 
@@ -261,8 +295,8 @@ f.AddCompressedVariants("lz4", LZ4ByteCodec.Default);                          /
 f.AddCompressedVariants("lz4f", LZ4ByteCodec.Default, RpcCompressionMode.Full); // "msgpack6c-lz4f", ...
 ```
 
-The suffix is used as is: nothing is appended to it. `"lz4"`, `"lz4f"`, `"zstd"` and `"zstdf"` are
-reserved for the default configuration of their codec in the matching mode, so peers that agree on
+The suffix is used as is: nothing is appended to it. `"lz4"`, `"lz4f"`, `"zstd"`, `"zstdf"`, `"d"` and
+`"df"` are reserved for the default configuration of their codec in the matching mode, so peers that agree on
 a key always agree on the codec, its settings and the mode. Pass `filter:` to cover only some
 formats, or a factory instead of a codec to pick one per format (`null` skips the format):
 
@@ -335,6 +369,31 @@ its last reset skips it. Decoding doesn't depend on it, so it's local to the enc
 peer reads the output of any `HashLog`. `LZ4ByteCodec.HL16` is the preset with 64K slots
 (`HashLog = 16`, a 256 KB table; the encoder's pooled state buffer rounds that up to 512 KB).
 
+### Deflate
+
+`DeflateByteCodec` is backed by .NET's own `DeflateStream`, so it's available on every platform,
+WASM included, except .NET Framework, where `DeflateStream` can't be flushed after every frame:
+
+```cs
+f.AddCompressedVariants("d", DeflateByteCodec.Default);                          // "msgpack7c-d", ...
+f.AddCompressedVariants("df", DeflateByteCodec.Default, RpcCompressionMode.Full); // "msgpack7c-df", ...
+```
+
+`Level` is `CompressionLevel.Fastest` by default. It's local to the encoder, so peers may use different
+levels with the same key. Deflate doesn't support dictionaries and .NET's opt-in
+`System.IO.Compression.UseStrictValidation` switch.
+
+Bytes sent and received by a client that revalidates 1,500 cached values after a reconnect
+(simulated, 3% of the values changed, both directions are compressed):
+
+| Format | None | LZ4 | Deflate, fastest | Deflate, optimal | Zstandard |
+|--------|------|-----|------------------|------------------|-----------|
+| `msgpack6c` | 94,258 | 45,456 | 39,651 | 33,696 | 33,166 |
+| `msgpack7c` | 66,808 | 31,958 | 29,964 | 27,881 | 28,553 |
+| `msgpack7cp` | 67,978 | 33,451 | 31,199 | 28,940 | 29,468 |
+
+The fastest deflate took 10-30% more encoding time than LZ4 there, and the optimal one took 5-13 times more.
+
 ### Zstandard (.NET 11+)
 
 On .NET 11 and later, Zstandard is available too, backed by .NET's own `System.IO.Compression`
@@ -382,10 +441,10 @@ compression context (and its own dictionary), so it sees only the frames routed 
 `Reset` resets all of them.
 
 In RPC, the selector never sees the smallest frames: a frame shorter than
-`RpcCompressionOptions.MinCompressedFrameSize` (256 bytes by default) is sent stored, before any
+`RpcCompressionOptions.MinCompressedFrameSize` (32 bytes by default) is sent stored, before any
 codec sees it, with no index byte and no copy. So "uncompressed" is not a choice the selector needs
 to offer, and its thresholds only matter above `MinCompressedFrameSize` &ndash; in the example above,
-LZ4 gets the frames of 256..2047 bytes, and Zstandard the larger ones. To route smaller frames to a
+LZ4 gets the frames of 32..2047 bytes, and Zstandard the larger ones. To route smaller frames to a
 codec too, lower `MinCompressedFrameSize` in the options passed to `AddCompressedVariants`.
 
 
@@ -395,6 +454,7 @@ codec too, lower `MinCompressedFrameSize` in the options passed to `AddCompresse
 |--------|-------|
 | `LZ4ByteCodec.Default` | LZ4, 16 KB blocks, 4K hash slots |
 | `LZ4ByteCodec.HL16` | LZ4, 16 KB blocks, 64K hash slots |
+| `DeflateByteCodec.Default` | Deflate, the fastest level |
 | `ZstdByteCodec.Default` / `ZstdByteCodec.Q3` | Zstandard, level 1 / 3, 128 KB window (.NET 11+) |
 | `SelectingByteCodec.LZ4HL16_And_Zstd_At1K` / `LZ4HL16_And_ZstdQ3_At1K` | `LZ4ByteCodec.HL16` below 1 KB, `ZstdByteCodec.Default` / `Q3` from 1 KB on (.NET 11+) |
 
@@ -422,17 +482,17 @@ so it can't change after that.
 | `AddCompressedVariants(suffix, codec, [mode], [filter])` | Adds the `<key>-<suffix>` variant of every uncompressed binary format the filter accepts (all of them if there's no filter), compressed with the `ByteCodec` in the given mode (`ServerToClient` by default); a factory overload picks the codec per format; fails if a key is already taken |
 | `DefaultFormat` | The default format (the one a client requests); it must be one of the added formats |
 | `BackendOnlyFormatKeys` | The formats clients can't select |
-| `AddMemoryPack()` | `mempack5`, `mempack5c`, `mempack6`, `mempack6c` (`ActualLab.Serialization.MemoryPack`) |
+| `AddMemoryPack()` | `mempack5`, `mempack5c`, `mempack6`, `mempack6c`, `mempack7`, `mempack7c` (`ActualLab.Serialization.MemoryPack`) |
 | `AddNewtonsoftJson()` | `njson5`, `njson5np` (`ActualLab.Serialization.NewtonsoftJson`) |
-| `AddKeyedMessagePack()` | `msgpack6k`, `msgpack6ck` (keyed MessagePack); fails if they're already added |
-| `AddNerdbankMessagePack()` | `nmsgpack6`, `nmsgpack6c` (`ActualLab.Serialization.NerdbankMessagePack`) |
+| `AddKeyedMessagePack()` | `msgpack6k`, `msgpack6ck`, `msgpack7k`, `msgpack7ck` (keyed MessagePack); fails if they're already added |
+| `AddNerdbankMessagePack()` | `nmsgpack6`, `nmsgpack6c`, `nmsgpack7`, `nmsgpack7c` (`ActualLab.Serialization.NerdbankMessagePack`) |
 
 ### Enabling Package-Provided Formats
 
 <!-- snippet: PartRSerialization_AddFormats -->
 ```cs
 services.AddRpc().ConfigureWireFormats(f => {
-    f.AddNerdbankMessagePack(); // nmsgpack6, nmsgpack6c
+    f.AddNerdbankMessagePack(); // nmsgpack6, nmsgpack7, ...
     f.AddCompressedVariants("lz4", LZ4ByteCodec.Default); // "msgpack6c-lz4", ...
     f.AddCompressedVariants("lz4f", LZ4ByteCodec.Default, RpcCompressionMode.Full); // "...-lz4f"
     f.DefaultFormat = f["msgpack6c-lz4"];

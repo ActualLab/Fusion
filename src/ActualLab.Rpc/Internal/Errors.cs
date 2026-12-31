@@ -100,6 +100,10 @@ public static class Errors
 
     public static Exception InvalidItemSize()
         => new SerializationException("Invalid item size. The remainder of the message will be dropped.");
+    public static Exception InvalidHeaderFormat(RpcHeader header, DataFormat expectedFormat)
+        => new InvalidOperationException($"Header {header} is expected to be a {expectedFormat:G} header.");
+    public static Exception UnknownHeaderCode(int code)
+        => new SerializationException($"Unknown well-known header code: {code}.");
     public static Exception CannotDeserializeInboundCallArguments(Exception innerException)
         => new SerializationException("Cannot deserialize inbound call arguments.", innerException);
 

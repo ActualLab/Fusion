@@ -99,11 +99,22 @@ public class RpcWireFormatConfigurationTest(ITestOutputHelper @out) : TestBase(@
     }
 
     [Fact]
+    public void DefaultFormatShouldBeMessagePackV7Test()
+    {
+        // act
+        var resolver = new RpcWireFormatResolver(new RpcWireFormatConfiguration());
+
+        // assert
+        resolver.DefaultFormat.Should().BeSameAs(RpcDefaultWireFormats.MessagePackV7);
+        resolver.Get("").Should().BeSameAs(RpcDefaultWireFormats.MessagePackV7);
+    }
+
+    [Fact]
     public void ReplacingDefaultFormatRebindsItTest()
     {
         // arrange
         var f = new RpcWireFormatConfiguration();
-        var source = RpcDefaultWireFormats.MessagePackV6;
+        var source = f.DefaultFormat;
         var replacement = new RpcWireFormat(source.Key,
             () => source.ArgumentListSerializer,
             source.MessageSerializerFactory,

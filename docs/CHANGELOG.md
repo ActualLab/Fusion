@@ -22,6 +22,13 @@ with the server.
 ### Breaking Changes
 
 **RPC: compatibility with older peers**
+- The default RPC format is `msgpack7` instead of `msgpack6`, and `json7np` instead of `json5np` in the TypeScript
+  client. Older servers don't serve V7 formats and reject such clients, so update servers before clients. If servers
+  call each other, or a client has to work with an older server, pin the old format until everything is updated:
+  `rpc.ConfigureWireFormats(f => f.DefaultFormat = f["msgpack6"])` in .NET,
+  `RpcRefBuilder.forClient(url, "json5np")` in TypeScript. Older clients can connect to newer servers:
+  they specify their format, and a custom client that doesn't (the `f` URL parameter) now gets `msgpack7`.
+  See [Default Format](./PartR-Serialization.md#default-format).
 - `RequireReconnectProof` is `true` by default. A server rejects reconnects without a proof to a live
   peer. Set it to `false` while you still have clients that don't send one: .NET clients of earlier versions
   with a custom `ConnectionUriResolver`, .NET and TypeScript clients older than v14.2, and TypeScript clients
@@ -35,6 +42,17 @@ with the server.
   peers can't read each other's values of such enums, so update both sides together if you use these formats.
 - The HTTP/2 RPC endpoint responds with 415 unless the content type is `application/octet-stream`.
   Fusion clients send it already.
+
+**RPC: headers, hashes and formats**
+- `RpcOutboundCallOptions.Hasher` returns `byte[]` instead of a string, and the default one returns 9 bytes instead
+  of 18. Older peers can still talk to newer ones, but they refetch the cached values whose hash changed.
+- `RpcCacheValue.Hash` is `byte[]`, and it's serialized as bytes. `RemoteComputedCache` with a non-empty `Version`
+  is cleared once after the update. If your cache serializes `RpcCacheValue` in some other way, drop its old data.
+- `RpcHeader` stores either text or bytes: use `AsText()` or `AsBytes()` instead of `Value`. `RpcHeader` and
+  `RpcHeaderKey` aren't serializable anymore.
+- Custom `RpcMessageSerializer`s: `Read` and `Write` get the previous message of the same frame, and
+  the `NativeLittleEndian` members are removed.
+- `IRemoteComputed.CacheEntry` has a setter now, so custom implementations must add it.
 
 **RPC and commands**
 - `ISystemCommand` is an `IBackendCommand<Unit>` now, and `AuthBackend_SetSessionOptions` is a backend command,
@@ -108,6 +126,15 @@ with the server.
   `CacheDir` is empty by default: the directory is resolved on use.
 
 ### Added
+- Version 7 of RPC formats: `msgpack7`, `msgpack7c`, `json7`, `json7np`, and the opt-in `msgpack7k`, `msgpack7ck`,
+  `mempack7(c)` and `nmsgpack7(c)`. In a simulated reconnect that revalidates 1,500 cached values, `msgpack7c` sends
+  and receives 29% less data than `msgpack6c` without compression, and 30% less with LZ4.
+  The TypeScript client supports `json7`, `json7np`, `msgpack7` and `msgpack7c`. See [Version 7](./PartR-Serialization.md#version-7).
+- `msgpack7cp`, a variant of `msgpack7c` that sends 2 bytes of a cached value's hash instead of 9. It reduces outbound
+  traffic at the cost of inbound one.
+- `DeflateByteCodec` for the `-d` and `-df` variants of RPC formats. It works on every platform except
+  .NET Framework, and compresses small frames better than LZ4.
+- `RpcWireFormat.Hasher` and `HashPrefixSize`.
 - `TypeRef.ResolveFilter` can reject a type name before the type is loaded. Set it if untrusted clients can send
   polymorphic arguments. See
   [Limiting the Types a Client Can Name](./PartR-Serialization.md#limiting-the-types-a-client-can-name).
@@ -118,6 +145,10 @@ with the server.
 - `StatefulComponentBase.OwnsState`: set it to `false` if the state is shared, so the component won't dispose it.
 
 ### Changed
+- `RpcCompressionOptions.MinCompressedFrameSize` is 32 bytes by default (was 256). It's local to the sender, so peers
+  may use different values.
+- The first frame of a compressed RPC connection is never compressed, because it may contain the reconnect secret.
+- If a cached remote value is unchanged, but its hash is different, the new hash is stored in the cache.
 - The command duration metric has a new `reroute` outcome, and a cancellation that the caller didn't ask for is
   an `error` rather than `cancel`, so check your dashboards and alerts.
 - `ComputedStateComponent` uses `UseParametersSetAsyncRenderPoint` for its second render point again, so render

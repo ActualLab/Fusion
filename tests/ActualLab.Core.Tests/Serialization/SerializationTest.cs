@@ -115,22 +115,6 @@ public class SerializationTest(ITestOutputHelper @out) : TestBase(@out)
     }
 
     [Fact]
-    public void RpcHeaderSerialization()
-    {
-        Test(default);
-        Test(new RpcHeader("a"));
-        Test(new RpcHeader("a", "b"));
-        Test(new RpcHeader("", "b"));
-        Test(new RpcHeader("xxx", "yyy"));
-
-        void Test(RpcHeader h) {
-            var hs = h.PassThroughAllSerializers();
-            hs.Name.Should().Be(h.Name);
-            hs.Value.Should().Be(h.Value);
-        }
-    }
-
-    [Fact]
     public void RpcHandshakeSerialization()
     {
         Test(new RpcHandshake(default, null, default, 0, 0));

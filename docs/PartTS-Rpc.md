@@ -14,7 +14,7 @@ See [ActualLab.Rpc in .NET](./PartR.md) for the full conceptual overview.
 | **Service definition** | Reflection on C# interfaces | Explicit `defineRpcService()` or `@rpcService`/`@rpcMethod` decorators |
 | **Client creation** | DI: `fusion.AddClient<T>()` | `hub.addClient<T>(peer, def)` |
 | **Transport** | Pluggable (WebSocket, WebTransport) | WebSocket only (browser + Node.js) |
-| **Serialization** | MessagePack (default), System.Text.Json; MemoryPack, Newtonsoft.Json via packages | JSON (`json5np`) or MessagePack (`msgpack6`/`msgpack6c`); no MemoryPack, no polymorphism |
+| **Serialization** | MessagePack (default), System.Text.Json; MemoryPack, Newtonsoft.Json via packages | JSON (`json7np` by default, `json5np`) or MessagePack (`msgpack6`/`msgpack6c`/`msgpack7`/`msgpack7c`); no MemoryPack, no polymorphism |
 | **Reconnection** | `RpcClientPeerReconnectDelayer` profiles | Exponential backoff: 100 ms &rarr; 10 s max |
 | **Middleware** | `IRpcMiddleware[]` pipeline | Direct dispatch (no middleware) |
 | **Versioning** | API version sets in handshake | No versioning |
@@ -177,7 +177,7 @@ peer.whenRunning;          // Promise<void> — resolves when the reconnect loop
 ### Connection Lifecycle
 
 1. `peer.start()` (or auto-start via `mustStart = true`) kicks off the reconnect loop
-2. Opens a WebSocket to the URL + query params (`clientId`, `f=json5np`, and &mdash; once a
+2. Opens a WebSocket to the URL + query params (`clientId`, `f=json7np`, and &mdash; once a
    reconnect secret is held &mdash; `c` and `p`; see [Reconnect proof](#reconnect-proof))
 3. Exchanges handshakes with the server; state flips to `Connected` **after** the handshake
 4. Detects server restarts via `RemotePeerId` comparison (`peerChanged` event) &mdash; a new
@@ -416,9 +416,9 @@ The TypeScript port uses the same wire format as .NET `ActualLab.Rpc`:
 - Messages are JSON objects with `Method`, `RelatedId`, `CallType`, and `Headers` fields
 - Arguments follow the envelope, separated by `\x02` (ARG_DELIMITER)
 - Multiple messages per frame, separated by `\x03` (FRAME_DELIMITER)
-- Default wire format: `json5np` (System.Text.Json without polymorphic type wrapping);
-  the binary MessagePack formats `msgpack6`/`msgpack6c` are also supported (select via the `?f=`
-  URL key). MemoryPack (`mempack*`) is **not** supported &mdash; the resolver throws for it.
+- Default wire format: `json7np` (System.Text.Json without polymorphic type wrapping);
+  `json5np` and the binary MessagePack formats `msgpack6`/`msgpack6c`/`msgpack7`/`msgpack7c` are also supported
+  (select via the `?f=` URL key). Compression isn't. MemoryPack (`mempack*`) is **not** supported &mdash; the resolver throws for it.
   Polymorphic payloads are not decoded either; they fail loudly rather than corrupting a frame.
 
 System calls use `$sys.*` method names (`$sys.Ok`, `$sys.Error`, `$sys.Cancel`,
