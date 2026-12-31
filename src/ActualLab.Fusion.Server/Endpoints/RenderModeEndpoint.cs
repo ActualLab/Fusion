@@ -36,8 +36,7 @@ public class RenderModeEndpoint(RedirectUrlHelper redirectUrlHelper)
         var renderModeValue = RenderModeDef.GetOrDefault(renderMode);
         if (GetRenderMode(context) != renderModeValue) {
             var response = context.Response;
-            renderMode = RenderModeDef.All.Single(x => x == renderModeValue).Key;
-            response.Cookies.Append(Cookie.Name!, renderMode, Cookie.Build(context));
+            response.Cookies.Append(Cookie.Name!, renderModeValue.Key, Cookie.Build(context));
         }
         redirectTo = RedirectUrlHelper.Normalize(redirectTo, "~/");
         return Task.FromResult(new RedirectResult(redirectTo));

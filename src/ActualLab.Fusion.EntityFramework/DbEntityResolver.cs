@@ -344,9 +344,8 @@ public class DbEntityResolver<TDbContext, TKey, TDbEntity>
                 var i = 0;
                 foreach (var item in batch)
                     keys[i++] = item.Input;
-                var lastKey = keys[i - 1];
-                for (; i < batchSize; i++)
-                    keys[i] = lastKey;
+                // The rented array can be longer than batchSize, and both query kinds read past batchSize
+                keys.AsSpan(batchSize).Fill(keys[batchSize - 1]);
 
                 var entities = new Dictionary<TKey, TDbEntity>();
                 if (Settings.Timeout is { } timeout) {
@@ -397,7 +396,11 @@ public class DbEntityResolver<TDbContext, TKey, TDbEntity>
             }
             finally {
                 activity?.Dispose();
-                ArrayPool<TKey>.Shared.Return(keys);
+#if !NETSTANDARD2_0
+                ArrayPool<TKey>.Shared.Return(keys, RuntimeHelpers.IsReferenceOrContainsReferences<TKey>());
+#else
+                ArrayPool<TKey>.Shared.Return(keys, clearArray: true);
+#endif
             }
         }
     }

@@ -20,6 +20,9 @@ public abstract class DbLogWatcher<TDbContext, TDbEntry>(IServiceProvider servic
             return Task.CompletedTask;
 
         var shardWatcher = GetShardWatcher(shard);
+        if (StopToken.IsCancellationRequested)
+            return Task.CompletedTask; // The shard watcher is disposed or about to be
+
         // Wake this host's own readers directly - provider-specific NotifyChanged notifies
         // other hosts but filters out the publisher's own message, so without this a locally
         // produced log entry would wait up to the reader's CheckPeriod to be picked up here.
@@ -30,26 +33,46 @@ public abstract class DbLogWatcher<TDbContext, TDbEntry>(IServiceProvider servic
     public virtual Task WhenChanged(string shard, CancellationToken cancellationToken = default)
     {
         StopToken.ThrowIfCancellationRequested();
-        return GetShardWatcher(shard).WhenChanged.WaitAsync(cancellationToken);
+        var whenChanged = GetShardWatcher(shard).WhenChanged;
+        StopToken.ThrowIfCancellationRequested(); // A disposed shard watcher never signals
+        return whenChanged.WaitAsync(cancellationToken);
     }
 
     // Protected methods
 
     protected abstract DbShardWatcher CreateShardWatcher(string shard);
 
-    protected DbShardWatcher GetShardWatcher(string shard) =>
-        ShardWatchers.GetOrAdd(shard,
+    // Returns a disposed shard watcher when this watcher is stopped
+    protected DbShardWatcher GetShardWatcher(string shard)
+    {
+        var shardWatcher = ShardWatchers.GetOrAdd(shard,
             static (shard1, self) => self.CreateShardWatcher(shard1),
             this);
+        // DisposeShardWatchers runs after StopToken's cancellation, so it either sees
+        // this shard watcher, or we see the cancelled token here
+        if (StopToken.IsCancellationRequested)
+            shardWatcher.Dispose();
+        return shardWatcher;
+    }
 
     protected override Task OnRun(CancellationToken cancellationToken)
         => TaskExt.NeverEnding(cancellationToken);
 
-    protected override async Task OnStop()
+    protected override Task OnStop()
+        => DisposeShardWatchers();
+
+    // OnStop runs only if Run was called, and nothing calls it for log watchers
+    protected override async Task DisposeAsyncCore()
     {
-        await ShardWatchers.Values
-            .Select(v => v.Value.DisposeAsync().AsTask())
-            .Collect(CancellationToken.None)
-            .ConfigureAwait(false);
+        await base.DisposeAsyncCore().ConfigureAwait(false);
+        await DisposeShardWatchers().ConfigureAwait(false);
     }
+
+    // Private methods
+
+    private Task DisposeShardWatchers()
+        => ShardWatchers.Values
+            .Where(v => v.HasValue) // GetShardWatcher disposes the ones that are still being created
+            .Select(v => v.Value.DisposeAsync().AsTask())
+            .Collect(CancellationToken.None);
 }

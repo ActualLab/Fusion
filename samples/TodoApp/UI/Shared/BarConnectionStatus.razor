@@ -34,11 +34,10 @@
 
     [Parameter] public string CssClass { get; set; } = "";
 
-    protected override void OnInitialized()
-        => SetState(Monitor.State);
-
-    public override ValueTask DisposeAsync()
-        => default; // State shouldn't be disposed
+    protected override void OnInitialized() {
+        OwnsState = false; // Monitor.State is shared
+        SetState(Monitor.State);
+    }
 
     private async Task Reconnect()
     {

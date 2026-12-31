@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using ActualLab.CommandR.Operations;
+using ActualLab.Fusion.Authentication.Internal;
 using ActualLab.Fusion.EntityFramework;
 
 namespace ActualLab.Fusion.Authentication.Services;
@@ -56,11 +57,9 @@ public partial class DbAuthService<TDbContext, TDbSessionInfo, TDbUser, TDbUserI
             var signOutSessions = kickUserSessionHash.IsNullOrEmpty()
                 ? userSessions
                 : userSessions.Where(p => Equals(p.SessionInfo.SessionHash, kickUserSessionHash));
-            foreach (var (sessionId, _) in signOutSessions) {
-                var otherSessionSignOutCommand = new Auth_SignOut(new Session(sessionId), force);
-                await Commander.Run(otherSessionSignOutCommand, isOutermost: true, cancellationToken)
-                    .ConfigureAwait(false);
-            }
+            await AuthInternals
+                .SignOutAll(Commander, signOutSessions.Select(x => x.Id), force, cancellationToken)
+                .ConfigureAwait(false);
             return;
         }
 
@@ -181,7 +180,7 @@ public partial class DbAuthService<TDbContext, TDbSessionInfo, TDbUser, TDbUserI
 
         var shard = ShardResolver.Resolve(session);
         var user = await GetUser(shard, authInfo.UserId, cancellationToken).ConfigureAwait(false);
-        return user;
+        return user?.WithoutIdentitySecrets();
     }
 
     // [ComputeMethod] inherited

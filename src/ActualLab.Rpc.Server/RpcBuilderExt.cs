@@ -12,9 +12,8 @@ public static class RpcBuilderExt
     {
         var webSocketServer = new RpcWebSocketServerBuilder(rpc, null);
         if (exposeBackend)
-            webSocketServer.Configure(static _ => RpcWebSocketServerOptions.Default with {
-                ExposeBackend = true,
-            });
+            rpc.Services.ReplaceFactory<RpcWebSocketServerOptions>(
+                static (_, optionsFactory) => optionsFactory.Invoke() with { ExposeBackend = true });
         return webSocketServer;
     }
 
@@ -29,9 +28,8 @@ public static class RpcBuilderExt
     {
         var httpServer = new RpcHttpServerBuilder(rpc, null);
         if (exposeBackend)
-            httpServer.Configure(static _ => RpcHttpServerOptions.Default with {
-                ExposeBackend = true,
-            });
+            rpc.Services.ReplaceFactory<RpcHttpServerOptions>(
+                static (_, optionsFactory) => optionsFactory.Invoke() with { ExposeBackend = true });
         return httpServer;
     }
 

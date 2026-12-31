@@ -22,21 +22,87 @@ public class ServiceCollectionExtFactoryTest
     }
 
     [Fact]
-    public void ReplaceFactoryShouldThrowWhenNoFactoryIsRegistered()
+    public void ReplaceFactoryShouldWrapInstanceRegisteredAfterFactory()
     {
         // arrange
-        var missing = new ServiceCollection();
-        var instanceOnly = new ServiceCollection().AddSingleton(new TestService("instance"));
+        var services = new ServiceCollection()
+            .AddSingleton(_ => new TestService("factory"))
+            .AddSingleton(new TestService("instance"));
 
         // act
-        var missingError = Assert.Throws<KeyNotFoundException>(
-            () => missing.ReplaceFactory<TestService>((_, f) => f()));
-        var instanceError = Assert.Throws<KeyNotFoundException>(
-            () => instanceOnly.ReplaceFactory<TestService>((_, f) => f()));
+        services.ReplaceFactory<TestService>((_, factory) => new TestService(factory().Name + "-wrapped"));
 
         // assert
-        missingError.Message.Should().Contain("not registered");
-        instanceError.Message.Should().Contain("as an instance");
+        using var provider = services.BuildServiceProvider();
+        provider.GetRequiredService<TestService>().Name.Should().Be("instance-wrapped");
+    }
+
+    [Fact]
+    public void ReplaceFactoryShouldWrapImplementationType()
+    {
+        // arrange
+        var services = new ServiceCollection()
+            .AddSingleton(new TestService("dependency"))
+            .AddTransient<TestDependent>();
+
+        // act
+        services.ReplaceFactory<TestDependent>((_, factory) => factory() with { IsWrapped = true });
+
+        // assert
+        using var provider = services.BuildServiceProvider();
+        var service = provider.GetRequiredService<TestDependent>();
+        service.Service.Name.Should().Be("dependency");
+        service.IsWrapped.Should().BeTrue();
+        provider.GetRequiredService<TestDependent>().Should().NotBeSameAs(service);
+    }
+
+#if NET8_0_OR_GREATER
+    [Fact]
+    public void ReplaceFactoryShouldSupportMultipleConstructors()
+    {
+        // arrange
+        var services = new ServiceCollection()
+            .AddSingleton(new TestService("dependency"))
+            .AddSingleton<TestMultiConstructor>();
+
+        // act
+        services.ReplaceFactory<TestMultiConstructor>((_, factory) => factory());
+
+        // assert
+        using var provider = services.BuildServiceProvider();
+        provider.GetRequiredService<TestMultiConstructor>().Service!.Name.Should().Be("dependency");
+    }
+
+    [Fact]
+    public void ReplaceFactoryShouldIgnoreKeyedServices()
+    {
+        // arrange
+        var services = new ServiceCollection()
+            .AddSingleton(_ => new TestService("regular"))
+            .AddKeyedSingleton("key", new TestService("keyed"));
+
+        // act
+        services.ReplaceFactory<TestService>((_, factory) => new TestService(factory().Name + "-wrapped"));
+
+        // assert
+        using var provider = services.BuildServiceProvider();
+        provider.GetRequiredService<TestService>().Name.Should().Be("regular-wrapped");
+        provider.GetRequiredKeyedService<TestService>("key").Name.Should().Be("keyed");
+    }
+#endif
+
+    [Fact]
+    public void ReplaceFactoryShouldThrowWhenServiceIsNotRegistered()
+    {
+        // arrange
+        var services = new ServiceCollection();
+
+        // act
+        var error = Assert.Throws<KeyNotFoundException>(
+            () => services.ReplaceFactory<TestService>((_, f) => f()));
+
+        // assert
+        error.Message.Should().Contain("not registered");
     }
 
     [Fact]
@@ -67,4 +133,19 @@ public class ServiceCollectionExtFactoryTest
     public interface ITestAlias;
 
     public sealed record TestService(string Name) : ITestAlias;
+
+    public sealed class TestMultiConstructor
+    {
+        public TestService? Service { get; }
+
+        public TestMultiConstructor() { }
+
+        public TestMultiConstructor(TestService service)
+            => Service = service;
+    }
+
+    public sealed record TestDependent(TestService Service)
+    {
+        public bool IsWrapped { get; init; }
+    }
 }

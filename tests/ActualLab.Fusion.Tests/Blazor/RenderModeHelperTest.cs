@@ -6,8 +6,9 @@ namespace ActualLab.Fusion.Tests.Blazor;
 public class RenderModeHelperTest
 {
     [Theory]
-    [InlineData("s", "/a b", "/fusion/renderMode/s?redirectTo=%2fa+b")]
-    [InlineData("w", null, "/fusion/renderMode/w?redirectTo=%2f")]
+    [InlineData("s", "/a b", "fusion/renderMode/s?redirectTo=%2fa+b")]
+    [InlineData("w", null, "fusion/renderMode/w?redirectTo=%7e%2f")]
+    [InlineData("a b", null, "fusion/renderMode/a%20b?redirectTo=%7e%2f")]
     public void GetModeChangeUrlShouldEncodeArguments(string key, string? redirectTo, string expected)
     {
         // arrange

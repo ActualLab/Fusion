@@ -62,8 +62,14 @@ public readonly struct FusionMvcWebServerBuilder
 
     public FusionMvcWebServerBuilder AddControllerFilter(Func<TypeInfo, bool> controllerFilter)
     {
-        Services.AddControllers().ConfigureApplicationPartManager(
-            m => m.FeatureProviders.Add(new ControllerFilter(controllerFilter)));
+        Services.AddControllers().ConfigureApplicationPartManager(m => {
+            // Filters are merged, coz each ControllerFilter also adds the controllers it accepts
+            var providers = m.FeatureProviders;
+            var oldFilter = providers.OfType<ControllerFilter>().FirstOrDefault();
+            if (oldFilter is not null)
+                providers.Remove(oldFilter);
+            providers.Add(oldFilter?.With(controllerFilter) ?? new ControllerFilter(controllerFilter));
+        });
         return this;
     }
 }

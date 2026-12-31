@@ -108,10 +108,10 @@ public readonly struct DbAuthServiceBuilder<TDbContext,
                 Expression<Func<IQueryable<TDbUser>, IQueryable<TDbUser>>> queryTransformer =
                     q => q.Include(u => u.Identities);
                 if (oldQueryTransformer is not null) {
-                    var pQuery = oldQueryTransformer.Parameters[0];
-                    var eBody = queryTransformer.Body.Replace(pQuery, oldQueryTransformer.Body);
+                    var eBody = queryTransformer.Body.Replace(
+                        queryTransformer.Parameters[0], oldQueryTransformer.Body);
                     queryTransformer = Expression.Lambda<Func<IQueryable<TDbUser>, IQueryable<TDbUser>>>(
-                        eBody, queryTransformer.Parameters[0]);
+                        eBody, oldQueryTransformer.Parameters[0]);
                 }
                 return options with { QueryTransformer = queryTransformer };
             });

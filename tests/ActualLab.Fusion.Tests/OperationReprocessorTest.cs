@@ -4,6 +4,8 @@ using ActualLab.Fusion.Operations.Reprocessing;
 using ActualLab.Fusion.Tests.DbModel;
 using ActualLab.Resilience;
 using MessagePack;
+using Microsoft.EntityFrameworkCore;
+using RetryLimitExceededException = Microsoft.EntityFrameworkCore.Storage.RetryLimitExceededException;
 
 namespace ActualLab.Fusion.Tests;
 
@@ -85,6 +87,54 @@ public abstract class OperationReprocessorTestBase(ITestOutputHelper @out) : Fus
 
         tester.ExecutionCount.Should().Be(1); // Committed-then-threw -> no retry
     }
+
+    [Fact, Regression]
+    public async Task TransientErrorWrappedIntoRetryLimitExceededExceptionShouldBeRetried()
+    {
+        // arrange
+        // Only DbOperationScope knows that this error is transient, OperationReprocessor doesn't
+        var tester = Services.GetRequiredService<ReprocessTester>();
+        tester.FailBeforeCommit = 1;
+        tester.ErrorFactory = () => new RetryLimitExceededException(
+            "Wrapper.", new DbUpdateConcurrencyException("A transient test error."));
+
+        // act
+        var attempt = await Services.Commander().Call(new ReprocessTester_Run());
+
+        // assert
+        attempt.Should().Be(2);
+    }
+
+    [Fact, Regression]
+    public async Task RetryLimitExceededExceptionShouldBeStrippedWithoutLosingTheStackTrace()
+    {
+        // arrange
+        var tester = Services.GetRequiredService<ReprocessTester>();
+        tester.FailBeforeCommit = 1;
+        tester.ErrorFactory = () => {
+            try {
+                ThrowInnerError();
+                return null!;
+            }
+            catch (Exception e) {
+                return new RetryLimitExceededException("Wrapper.", e);
+            }
+        };
+
+        // act
+        var error = await Assert.ThrowsAsync<NotSupportedException>(
+            () => Services.Commander().Call(new ReprocessTester_Run()));
+
+        // assert
+        error.StackTrace.Should().Contain(nameof(ThrowInnerError));
+        tester.ExecutionCount.Should().Be(1);
+    }
+
+    // Private methods
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static void ThrowInnerError()
+        => throw new NotSupportedException("A non-transient test error.");
 }
 
 public class ReprocessTester(IServiceProvider services) : DbServiceBase<TestDbContext>(services), IComputeService
@@ -93,6 +143,7 @@ public class ReprocessTester(IServiceProvider services) : DbServiceBase<TestDbCo
 
     public int FailBeforeCommit { get; set; }
     public bool CommitThenThrow { get; set; }
+    public Func<Exception> ErrorFactory { get; set; } = () => new ReprocessTestException();
     public int ExecutionCount => _executionCount;
     public List<string> ObservedUuids { get; } = [];
 
@@ -113,7 +164,7 @@ public class ReprocessTester(IServiceProvider services) : DbServiceBase<TestDbCo
             throw new ReprocessTestException();
         }
         if (attempt <= FailBeforeCommit)
-            throw new ReprocessTestException();
+            throw ErrorFactory.Invoke();
 
         return attempt;
     }

@@ -201,10 +201,13 @@ RenderModeDef GetOrDefault(string? key)
 ### Render Mode Switch URL Format
 
 ```
-/fusion/renderMode/{key}?redirectTo={url}
+fusion/renderMode/{key}?redirectTo={url}
 ```
 
-For example: `/fusion/renderMode/w?redirectTo=/dashboard`
+For example: `fusion/renderMode/w?redirectTo=%7e%2fdashboard`
+
+The URL is relative to the app's base URI (`<base href>`), so it works when the app is hosted under a sub-path.
+`redirectTo` defaults to `~/`, i.e., to the app's root.
 
 ### Usage Example
 

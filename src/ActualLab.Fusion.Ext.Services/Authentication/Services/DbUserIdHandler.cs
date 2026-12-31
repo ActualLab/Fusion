@@ -85,7 +85,7 @@ public class DbUserIdHandler<TDbUserId> : IDbUserIdHandler<TDbUserId>
         if (!Parser.TryConvert(userId).IsSome(out var parsed))
             return false;
 
-        if (parsed is null)
+        if (IsNone(parsed))
             return allowNone;
 
         result = parsed;

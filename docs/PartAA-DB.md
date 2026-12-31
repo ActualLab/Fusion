@@ -10,9 +10,14 @@ Fusion provides two authentication service implementations:
 | Service | Storage | Use Case |
 |---------|---------|----------|
 | `InMemoryAuthService` | Memory | Development, testing |
-| `DbAuthService<...>` | Database via EF Core | Production |
+| `DbAuthService<...>` | Database via EF Core | Apps that need persistent users and sessions |
 
 Both implement `IAuth` and `IAuthBackend`, so they can be used interchangeably.
+
+::: warning
+Treat both as a prototype to build on rather than the exact setup for production,
+see [Authentication in Fusion](PartAA.md).
+:::
 
 
 ## Registration

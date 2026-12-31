@@ -78,6 +78,16 @@ public class InMemoryInMemoryAuthServiceTest : AuthServiceTestBase
 
 public abstract class AuthServiceTestBase(ITestOutputHelper @out) : FusionTestBase(@out)
 {
+    protected override void ConfigureTestServices(IServiceCollection services, bool isClient)
+    {
+        base.ConfigureTestServices(services, isClient);
+        if (isClient)
+            return;
+
+        services.AddSingleton<SignOutInterceptor>();
+        services.AddCommander().AddHandlers<SignOutInterceptor>();
+    }
+
     [Fact]
     public async Task ContainerConfigTest()
     {
@@ -405,6 +415,84 @@ public abstract class AuthServiceTestBase(ITestOutputHelper @out) : FusionTestBa
         c.Value.Single(s => Equals(s.SessionHash, sessionB.Hash)).UserAgent.Should().Be("TestAgent");
     }
 
+    [Theory, Regression]
+    [InlineData(1)]
+    [InlineData(2)]
+    public async Task KickAllShouldSignOutOtherSessionsWhenSomeSignOutsFail(int failureCount)
+    {
+        // arrange
+        var auth = Services.GetRequiredService<IAuth>();
+        var sessions = await SignInMany(4);
+        Services.GetRequiredService<SignOutInterceptor>().Handler = (callIndex, _) => {
+            if (callIndex <= failureCount)
+                throw new InvalidOperationException($"Failure {callIndex}.");
+        };
+
+        // act
+        var kickAllCommand = new Auth_SignOut(sessions[0]) { KickAllUserSessions = true };
+        var error = await Assert.ThrowsAnyAsync<Exception>(() => Services.Commander().Call(kickAllCommand));
+
+        // assert
+        if (failureCount == 1)
+            error.Should().BeOfType<InvalidOperationException>().Which.Message.Should().Be("Failure 1.");
+        else
+            error.Should().BeOfType<AggregateException>().Which.InnerExceptions.Should().HaveCount(failureCount);
+        var signedInCount = 0;
+        foreach (var session in sessions)
+            if (await auth.GetUser(session) is not null)
+                signedInCount++;
+        signedInCount.Should().Be(failureCount);
+    }
+
+    [Theory, Regression]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task KickAllShouldStopOnCancellation(bool mustCompleteCurrentSignOut)
+    {
+        // arrange
+        var sessions = await SignInMany(3);
+        var interceptor = Services.GetRequiredService<SignOutInterceptor>();
+        using var cts = new CancellationTokenSource();
+        interceptor.Handler = (_, cancellationToken) => {
+            // ReSharper disable once AccessToDisposedClosure
+            cts.Cancel();
+            if (!mustCompleteCurrentSignOut)
+                cancellationToken.ThrowIfCancellationRequested();
+        };
+        interceptor.MustSkipHandlers = mustCompleteCurrentSignOut;
+
+        // act
+        var kickAllCommand = new Auth_SignOut(sessions[0]) { KickAllUserSessions = true };
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => Services.Commander().Call(kickAllCommand, cts.Token));
+
+        // assert
+        interceptor.CallCount.Should().Be(1);
+    }
+
+    [Fact, Regression]
+    public async Task GetUserShouldExposeIdentitySecretsOnlyToBackend()
+    {
+        // arrange
+        var auth = Services.GetRequiredService<IAuth>();
+        var authBackend = Services.GetRequiredService<IAuthBackend>();
+        var session = Session.New();
+        var bob = new User("Bob")
+            .WithIdentity("g:1", "secret1")
+            .WithIdentity("m:2", "secret2")
+            .WithIdentity("n:3");
+        await Services.Commander().Call(new AuthBackend_SignIn(session, bob, "g:1"));
+
+        // act
+        var user = (await auth.GetUser(session))!;
+        var backendUser = (await authBackend.GetUser(DbShard.Single, user.Id))!;
+
+        // assert
+        user.Identities.Keys.Should().BeEquivalentTo(bob.Identities.Keys);
+        user.Identities.Values.Should().OnlyContain(x => x == "");
+        backendUser.Identities.Should().BeEquivalentTo(bob.Identities);
+    }
+
     [Fact]
     public async Task SessionOptionsTest()
     {
@@ -534,5 +622,38 @@ public abstract class AuthServiceTestBase(ITestOutputHelper @out) : FusionTestBa
         await Assert.ThrowsAsync<SecurityException>(async() => {
             await commander.Call(new AuthBackend_SignIn(sessionB, bob));
         });
+    }
+
+    // Private methods
+
+    private async Task<Session[]> SignInMany(int count)
+    {
+        var bob = new User("Bob").WithIdentity("g:1");
+        var sessions = Enumerable.Range(0, count).Select(_ => Session.New()).ToArray();
+        foreach (var session in sessions)
+            await Services.Commander().Call(new AuthBackend_SignIn(session, bob));
+        return sessions;
+    }
+
+    // Nested types
+
+    public class SignOutInterceptor
+    {
+        public int CallCount { get; private set; }
+        public Action<int, CancellationToken>? Handler { get; set; }
+        public bool MustSkipHandlers { get; set; }
+
+        [CommandFilter(Priority = 1000)]
+        public Task OnSignOut(Auth_SignOut command, CommandContext context, CancellationToken cancellationToken)
+        {
+            var isKickCommand = command.KickAllUserSessions || !command.KickUserSessionHash.IsNullOrEmpty();
+            if (!isKickCommand) {
+                Handler?.Invoke(++CallCount, cancellationToken);
+                if (MustSkipHandlers)
+                    return Task.CompletedTask;
+            }
+
+            return context.InvokeRemainingHandlers(cancellationToken);
+        }
     }
 }
