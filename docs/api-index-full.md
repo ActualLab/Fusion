@@ -163,10 +163,6 @@ Processes items in batches using a dynamically-scaled pool of worker tasks.
 
 Default implementation of `IBatchProcessorWorkerPolicy` with configurable scaling thresholds.
 
-###### `Temporary<T>` (record struct)
-
-Wraps a value together with a `CancellationToken` indicating when the value is gone.
-
 ###### `AsyncEnumerableExt`
 
 Extension methods for `IAsyncEnumerable<T>`.
@@ -3488,11 +3484,11 @@ A Redis subscriber that deserializes messages to `T` and writes them to a `Chann
 
 ###### `RedisComponent<T>`
 
-Lazily resolves and caches a Redis component of type `T` (such as `IDatabase` or `ISubscriber`) from a `RedisConnector`, automatically reconnecting when needed.
+Lazily resolves and caches a Redis component of type `T` (such as `IDatabase` or `ISubscriber`) from a `RedisConnector`.
 
 ###### `RedisConnector`
 
-Manages a resilient connection to Redis with automatic reconnection, configurable retry delays, and a watchdog that detects disconnections.
+Creates the Redis connection shared by `RedisDb` components, retrying until the first connect succeeds. StackExchange.Redis restores a lost connection by itself.
 
 ###### `RedisDb<TContext>`, `RedisDbExt`
 

@@ -343,7 +343,7 @@ See also: [Full API Index](api-index-full.md) (~1000 lines).
 
 ## Redis Helpers (`ActualLab.Redis`)
 
-- `RedisConnector` — resilient Redis connection with auto-reconnect
+- `RedisConnector` — shared Redis connection, retries until the first connect succeeds
 - `RedisDb<T>` — typed Redis DB scoped by context
 - `RedisPub<T>` — typed pub/sub publisher
 - `RedisQueue<T>` — Redis-backed FIFO queue
