@@ -128,6 +128,10 @@ with the server.
   ([GHSA-4pfq-6gc2-qch5](https://github.com/Cysharp/MemoryPack/security/advisories/GHSA-4pfq-6gc2-qch5)), also in your own
   `VersionTolerant` types. The binary format is the same. On targets older than .NET 10, its generator warns about
   `DateTimeOffset` members (`MEMPACK043`), because their layout depends on the runtime.
+- MessagePack 4.1.2 is the minimum version now. If you stored your own `[DataContract]` collection classes, such as
+  `class Tags : List<string>`, with MessagePack 4.0.0 - 4.1.1, read its
+  [compatibility note](https://github.com/MessagePack-CSharp/MessagePack-CSharp/releases/tag/v4.1.2) before you update.
+  The format of `ApiList`, `ApiMap` and `ApiSet` is the same.
 - `ActualLab.Core` no longer depends on the `Microsoft.Extensions.Configuration` packages.
 
 ### Documentation
