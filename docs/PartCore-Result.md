@@ -95,7 +95,8 @@ For code that works with results of any type:
 ```cs
 public interface IResult
 {
-    object? Value { get; }
+    object? Value { get; }        // Throws Error if HasError
+    object? ValueOrNull { get; }  // null if HasError
     Exception? Error { get; }
     bool HasValue { get; }
     bool HasError { get; }

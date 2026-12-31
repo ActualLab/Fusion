@@ -13,6 +13,9 @@ public static unsafe class DecoderExt
 public static class DecoderExt
 #endif
 {
+    // A single character may need two UTF-16 chars, and Convert throws if the target can't fit it
+    private const int MinTargetLength = 4;
+
     public static string Convert(this Decoder decoder, ReadOnlySpan<byte> source)
     {
         var sb = ZString.CreateStringBuilder(); // Fine here: it is used zero-alloc IBufferWriter<char>
@@ -30,17 +33,15 @@ public static class DecoderExt
         while (true) {
             int charsUsed, bytesUsed;
             bool completed;
-            var freeSpan = target.GetSpan(source.Length);
+            var freeSpan = target.GetSpan(Math.Max(source.Length, MinTargetLength));
 #if NETSTANDARD2_0
             // An empty span pins as a null pointer, which .NET Framework rejects,
             // and returning early instead would skip the flush of the decoder's state.
-            // The target span can be empty too: a full string builder returns one for a zero size hint.
             byte emptySource = default;
-            char emptyTarget = default;
             fixed (byte* sourcePtr = &source.GetPinnableReference())
             fixed (char* freeSpanPtr = &freeSpan.GetPinnableReference())
                 decoder.Convert(sourcePtr is null ? &emptySource : sourcePtr, source.Length,
-                    freeSpanPtr is null ? &emptyTarget : freeSpanPtr, freeSpan.Length,
+                    freeSpanPtr, freeSpan.Length,
                     flush, out bytesUsed, out charsUsed, out completed);
 #else
             decoder.Convert(source, freeSpan, flush, out bytesUsed, out charsUsed, out completed);
@@ -58,17 +59,15 @@ public static class DecoderExt
         while (true) {
             int charsUsed, bytesUsed;
             bool completed;
-            var freeSpan = target.GetSpan(source.Length);
+            var freeSpan = target.GetSpan(Math.Max(source.Length, MinTargetLength));
 #if NETSTANDARD2_0
             // An empty span pins as a null pointer, which .NET Framework rejects,
             // and returning early instead would skip the flush of the decoder's state.
-            // The target span can be empty too: a full string builder returns one for a zero size hint.
             byte emptySource = default;
-            char emptyTarget = default;
             fixed (byte* sourcePtr = &source.GetPinnableReference())
             fixed (char* freeSpanPtr = &freeSpan.GetPinnableReference())
                 decoder.Convert(sourcePtr is null ? &emptySource : sourcePtr, source.Length,
-                    freeSpanPtr is null ? &emptyTarget : freeSpanPtr, freeSpan.Length,
+                    freeSpanPtr, freeSpan.Length,
                     flush, out bytesUsed, out charsUsed, out completed);
 #else
             decoder.Convert(source, freeSpan, flush, out bytesUsed, out charsUsed, out completed);

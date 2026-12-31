@@ -34,6 +34,8 @@ public class UICommanderTest(ITestOutputHelper @out) : UITestBase(@out)
         var typedResult = await uiCommander.Run(command);
         var untypedResult = await uiCommander.Run((ICommand)command);
         var callError = await Assert.ThrowsAsync<DivideByZeroException>(() => uiCommander.Call(command));
+        var untypedCallError = await Assert.ThrowsAsync<DivideByZeroException>(
+            () => uiCommander.Call((ICommand)command));
 
         // assert
         typedResult.HasError.Should().BeTrue();
@@ -42,6 +44,7 @@ public class UICommanderTest(ITestOutputHelper @out) : UITestBase(@out)
         untypedResult.HasError.Should().BeTrue();
         untypedResult.Error.Should().BeOfType<DivideByZeroException>();
         callError.Message.Should().Contain("by zero");
+        untypedCallError.Message.Should().Contain("by zero");
     }
 
     [Fact]

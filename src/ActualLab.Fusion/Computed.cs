@@ -142,6 +142,8 @@ public abstract partial class Computed : IComputed, IGenericTimeoutHandler
         get => UntypedOutput.Value;
     }
 
+    object? IResult.ValueOrNull => UntypedOutput.ValueOrNull;
+
     public Exception? Error {
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         get => UntypedOutput.Error;
@@ -178,10 +180,7 @@ public abstract partial class Computed : IComputed, IGenericTimeoutHandler
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     void IResult.Deconstruct(out object? untypedValue, out Exception? error)
-    {
-        untypedValue = Value;
-        error = Error;
-    }
+        => UntypedOutput.Deconstruct(out untypedValue, out error);
 
     public object? GetUntypedValueOrErrorBox()
         => Error is not null ? new ErrorBox(Error) : Value;

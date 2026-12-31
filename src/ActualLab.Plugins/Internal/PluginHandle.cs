@@ -54,7 +54,7 @@ public class PluginHandle<TPlugin> : IPluginHandle<TPlugin>
     {
         var requestedType = typeof(TPlugin);
         var pluginImplTypes = Plugins.TypesByBaseTypeOrderedByDependency.GetValueOrDefault(requestedType);
-        if (pluginImplTypes.IsEmpty)
+        if (pluginImplTypes.IsDefaultOrEmpty)
             return Enumerable.Empty<object>();
 
         var pluginInfos = (

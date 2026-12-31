@@ -21,7 +21,7 @@ public static partial class Bits
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static bool IsPowerOf2(ulong n)
-        => (n & (n - 1)) == 0;
+        => n != 0 && (n & (n - 1)) == 0;
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static ulong GreaterOrEqualPowerOf2(ulong n)

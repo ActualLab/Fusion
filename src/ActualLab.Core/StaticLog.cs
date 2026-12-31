@@ -29,7 +29,7 @@ public static class StaticLog
     }
 
     public static ILogger<T> For<T>()
-        => (ILogger<T>)Cache.GetOrAdd(typeof(T),
+        => (ILogger<T>)Cache.GetOrAdd(TypedLoggerKey<T>.Value,
             static _ => new Logger<T>(Factory)); // See ILoggerFactory.CreateLogger<T>()
 
     public static ILogger For(Type type)
@@ -39,4 +39,15 @@ public static class StaticLog
     public static ILogger For(string category)
         => Cache.GetOrAdd(category,
             static key => Factory.CreateLogger((string)key));
+
+    // Nested types
+
+    /// <summary>
+    /// The <see cref="Cache"/> key for <see cref="ILogger{T}"/>, which never matches
+    /// a <see cref="Type"/> key: these may resolve to an untyped logger.
+    /// </summary>
+    private static class TypedLoggerKey<T>
+    {
+        public static readonly object Value = new();
+    }
 }

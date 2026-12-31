@@ -56,7 +56,7 @@ public static class GenerationHelpers
     public static readonly IdentifierNameSyntax GetMethodInfoMethodName = IdentifierName("GetMethodInfo");
     public static readonly IdentifierNameSyntax GetAndCacheHandlerMethodName = IdentifierName("GetAndCacheHandler");
     public static readonly IdentifierNameSyntax InvokeMethodName = IdentifierName("Invoke");
-    public static readonly IdentifierNameSyntax ReferenceEqualsMethodName = IdentifierName("ReferenceEquals");
+    public static readonly ExpressionSyntax ReferenceEqualsMethodName = ParseExpression("object.ReferenceEquals");
     public static readonly IdentifierNameSyntax NoHandlerFieldName = IdentifierName("NoHandler");
     public static readonly IdentifierNameSyntax InvocationArgumentsPropertyName = IdentifierName("Arguments");
     public static readonly IdentifierNameSyntax NoInterceptorMethodName = IdentifierName("NoInterceptor");
@@ -77,11 +77,20 @@ public static class GenerationHelpers
     public static readonly IdentifierNameSyntax MethodTableFieldName = IdentifierName("__methodTable");
     public static readonly IdentifierNameSyntax BindingFieldName = IdentifierName("__binding");
     public static readonly IdentifierNameSyntax ValueParameterName = IdentifierName("value");
-    public static readonly IdentifierNameSyntax InterceptedVarName = IdentifierName("intercepted");
-    public static readonly IdentifierNameSyntax InvocationVarName = IdentifierName("invocation");
-    public static readonly IdentifierNameSyntax HandlerVarName = IdentifierName("handler");
 
     // Helpers
+
+    // Local variables share the scope with the proxied method's parameters, so their names must differ
+    public static IdentifierNameSyntax GetLocalName(string name, IMethodSymbol method)
+    {
+        while (method.Parameters.Any(p => string.Equals(p.Name, name, StringComparison.Ordinal)))
+            name += "_";
+        return IdentifierName(name);
+    }
+
+    // Unlike a simple name, this one can't be shadowed by the proxied method's parameter
+    public static MemberAccessExpressionSyntax ThisMember(IdentifierNameSyntax name)
+        => MemberAccessExpression(SyntaxKind.SimpleMemberAccessExpression, ThisExpression(), name);
 
     public static NameSyntax GetArgumentListSTypeName(int itemCount)
         => itemCount == 0

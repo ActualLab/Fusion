@@ -164,10 +164,123 @@ public class ProxyGeneratorAuditRegressionTest
         runResult.Results.Single().GeneratedSources.Should().BeEmpty();
     }
 
-    private static (Compilation OutputCompilation, ImmutableArray<Diagnostic> GeneratorDiagnostics,
-        GeneratorDriverRunResult RunResult) RunGenerator(string source)
+    [Fact]
+    public void ParameterNamesShouldNotConflictWithGeneratedOnes()
     {
-        var compilation = CreateCompilation(source);
+        const string source = """
+            using System.Threading.Tasks;
+            using ActualLab.Interception;
+
+            namespace GeneratorCases;
+
+            public class NameConflictService : IRequiresFullProxy
+            {
+                public virtual Task<int> Locals(
+                    int intercepted, int invocation, int handler,
+                    int args, int ga, int sa)
+                    => Task.FromResult(sa);
+                public virtual int Suffixed(string args, string args_, string handler, string handler_) => 1;
+                public virtual void Fields(int __handler0, int __cachedIntercepted2, int __handler2, int __binding) { }
+                public virtual void MethodTable(int __methodTable, int __handler3) { }
+                public virtual void Types(int NameConflictServiceProxy, int ReferenceEquals) { }
+            }
+
+            public class GenericNameConflictService<T> : IRequiresFullProxy
+            {
+                public virtual void Types(T GenericNameConflictServiceProxy, int ReferenceEquals) { }
+            }
+
+            public class Container<T>
+            {
+                public class NestedService<T1> : IRequiresFullProxy
+                {
+                    public virtual void Types(T Container, T1 NestedServiceProxy) { }
+                }
+            }
+
+            public interface INameConflictService : IRequiresFullProxy
+            {
+                Task Locals(
+                    int intercepted, int invocation, int handler,
+                    int args, int ga, int sa);
+                Task Members(int ProxyTarget, int __binding, int __methodTable);
+            }
+            """;
+
+        var (outputCompilation, generatorDiagnostics, runResult) = RunGenerator(source);
+
+        generatorDiagnostics.Should().NotContain(d => d.Severity == DiagnosticSeverity.Error);
+        GetErrors(outputCompilation).Should().BeEmpty();
+        runResult.Results.Single().GeneratedSources.Should().NotBeEmpty();
+    }
+
+    [Fact]
+    public void ProtectedInternalMethodShouldBeOverridden()
+    {
+        const string source = """
+            using System.Threading.Tasks;
+            using ActualLab.Interception;
+
+            namespace GeneratorCases;
+
+            public class ProtectedInternalService : IRequiresAsyncProxy
+            {
+                protected internal virtual Task<int> Get() => Task.FromResult(1);
+                protected virtual Task<int> GetProtected() => Task.FromResult(1);
+                private protected virtual Task<int> GetPrivateProtected() => Task.FromResult(1);
+            }
+            """;
+
+        var (outputCompilation, _, _) = RunGenerator(source);
+
+        GetErrors(outputCompilation).Should().BeEmpty();
+        var proxyType = outputCompilation
+            .GetTypeByMetadataName("GeneratorCases.ActualLabProxies.ProtectedInternalServiceProxy")!;
+        proxyType.GetMembers("Get").Single().DeclaredAccessibility.Should().Be(Accessibility.ProtectedOrInternal);
+        proxyType.GetMembers("GetProtected").Single().DeclaredAccessibility.Should().Be(Accessibility.Protected);
+        proxyType.GetMembers("GetPrivateProtected").Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData(false, Accessibility.Protected)]
+    [InlineData(true, Accessibility.ProtectedOrInternal)]
+    public void ProtectedInternalMethodOfAnotherAssemblyShouldBeOverridden(
+        bool hasInternalsAccess, Accessibility expectedAccessibility)
+    {
+        var assemblyAttribute = hasInternalsAccess
+            ? "[assembly: System.Runtime.CompilerServices.InternalsVisibleTo(\"GeneratorAuditCases\")]"
+            : "";
+        var baseSource = $$"""
+            using System.Threading.Tasks;
+            {{assemblyAttribute}}
+            namespace GeneratorCases;
+
+            public class BaseService
+            {
+                protected internal virtual Task<int> Get() => Task.FromResult(1);
+            }
+            """;
+        const string source = """
+            using ActualLab.Interception;
+
+            namespace GeneratorCases;
+
+            public class DerivedService : BaseService, IRequiresAsyncProxy { }
+            """;
+        var baseReference = CreateCompilation(baseSource).WithAssemblyName("BaseAssembly").ToMetadataReference();
+
+        var (outputCompilation, _, _) = RunGenerator(source, baseReference);
+
+        GetErrors(outputCompilation).Should().BeEmpty();
+        var proxyType = outputCompilation
+            .GetTypeByMetadataName("GeneratorCases.ActualLabProxies.DerivedServiceProxy")!;
+        proxyType.GetMembers("Get").Single().DeclaredAccessibility.Should().Be(expectedAccessibility);
+    }
+
+    private static (Compilation OutputCompilation, ImmutableArray<Diagnostic> GeneratorDiagnostics,
+        GeneratorDriverRunResult RunResult) RunGenerator(string source, params MetadataReference[] references)
+    {
+        var compilation = CreateCompilation(source).AddReferences(references);
         GeneratorDriver driver = CSharpGeneratorDriver.Create(
             [new ProxyGenerator().AsSourceGenerator()],
             parseOptions: ParseOptions);

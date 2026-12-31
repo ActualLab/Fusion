@@ -22,80 +22,68 @@
 
   <ItemGroup Condition="$(TargetFramework.StartsWith('net11'))">
     <PackageReference Include="MessagePack" />
-    <PackageReference Include="Microsoft.Extensions.Configuration.Abstractions" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" />
     <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
     <PackageReference Include="Microsoft.Extensions.Logging" />
     <PackageReference Include="Microsoft.Extensions.Hosting.Abstractions" />
     <PackageReference Include="Microsoft.Extensions.Options" />
-    <PackageReference Include="Microsoft.Extensions.Configuration.Binder" />
     <PackageReference Include="System.IO.Hashing" />
   </ItemGroup>
   <ItemGroup Condition="$(TargetFramework.StartsWith('net10'))">
     <PackageReference Include="MessagePack" />
-    <PackageReference Include="Microsoft.Extensions.Configuration.Abstractions" VersionOverride="$(MicrosoftExtensionsVersion10)" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" VersionOverride="$(MicrosoftExtensionsVersion10)" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" VersionOverride="$(MicrosoftExtensionsVersion10)" />
     <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" VersionOverride="$(MicrosoftExtensionsVersion10)" />
     <PackageReference Include="Microsoft.Extensions.Logging" VersionOverride="$(MicrosoftExtensionsVersion10)" />
     <PackageReference Include="Microsoft.Extensions.Hosting.Abstractions" VersionOverride="$(MicrosoftExtensionsVersion10)" />
     <PackageReference Include="Microsoft.Extensions.Options" VersionOverride="$(MicrosoftExtensionsVersion10)" />
-    <PackageReference Include="Microsoft.Extensions.Configuration.Binder" VersionOverride="$(MicrosoftExtensionsVersion10)" />
     <PackageReference Include="System.IO.Hashing" VersionOverride="$(MicrosoftExtensionsVersion10)" />
   </ItemGroup>
   <ItemGroup Condition="$(TargetFramework.StartsWith('net9'))">
     <PackageReference Include="MessagePack" />
-    <PackageReference Include="Microsoft.Extensions.Configuration.Abstractions" VersionOverride="$(MicrosoftExtensionsVersion9)" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" VersionOverride="$(MicrosoftExtensionsVersion9)" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" VersionOverride="$(MicrosoftExtensionsVersion9)" />
     <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" VersionOverride="$(MicrosoftExtensionsVersion9)" />
     <PackageReference Include="Microsoft.Extensions.Logging" VersionOverride="$(MicrosoftExtensionsVersion9)" />
     <PackageReference Include="Microsoft.Extensions.Hosting.Abstractions" VersionOverride="$(MicrosoftExtensionsVersion9)" />
     <PackageReference Include="Microsoft.Extensions.Options" VersionOverride="$(MicrosoftExtensionsVersion9)" />
-    <PackageReference Include="Microsoft.Extensions.Configuration.Binder" VersionOverride="$(MicrosoftExtensionsVersion9)" />
     <PackageReference Include="System.Collections.Immutable" VersionOverride="$(MicrosoftExtensionsVersion9)" />
     <PackageReference Include="System.IO.Hashing" VersionOverride="$(MicrosoftExtensionsVersion9)" />
     <PackageReference Include="System.Threading.Channels" VersionOverride="$(MicrosoftExtensionsVersion9)" />
   </ItemGroup>
   <ItemGroup Condition="$(TargetFramework.StartsWith('net8'))">
     <PackageReference Include="MessagePack" />
-    <PackageReference Include="Microsoft.Extensions.Configuration.Abstractions" VersionOverride="$(MicrosoftExtensionsVersion8)" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" VersionOverride="$(MicrosoftExtensionsVersion8)" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" VersionOverride="$(MicrosoftExtensionsVersion8)" />
     <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" VersionOverride="$(MicrosoftExtensionsVersion8)" />
     <PackageReference Include="Microsoft.Extensions.Logging" VersionOverride="$(MicrosoftExtensionsVersion8)" />
     <PackageReference Include="Microsoft.Extensions.Hosting.Abstractions" VersionOverride="$(MicrosoftExtensionsVersion8)" />
     <PackageReference Include="Microsoft.Extensions.Options" VersionOverride="$(MicrosoftExtensionsVersion8)" />
-    <PackageReference Include="Microsoft.Extensions.Configuration.Binder" VersionOverride="$(MicrosoftExtensionsVersion8)" />
     <PackageReference Include="System.Collections.Immutable" VersionOverride="$(MicrosoftExtensionsVersion8)" />
     <PackageReference Include="System.IO.Hashing" VersionOverride="$(MicrosoftExtensionsVersion8)" />
     <PackageReference Include="System.Threading.Channels" VersionOverride="$(MicrosoftExtensionsVersion8)" />
   </ItemGroup>
   <ItemGroup Condition="$(TargetFramework.StartsWith('net7'))">
     <PackageReference Include="MessagePack" />
-    <PackageReference Include="Microsoft.Extensions.Configuration.Abstractions" VersionOverride="$(MicrosoftExtensionsVersion7)" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" VersionOverride="$(MicrosoftExtensionsVersion7)" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" VersionOverride="$(MicrosoftExtensionsVersion7)" />
     <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" VersionOverride="$(MicrosoftExtensionsVersion7)" />
     <PackageReference Include="Microsoft.Extensions.Logging" VersionOverride="$(MicrosoftExtensionsVersion7)" />
     <PackageReference Include="Microsoft.Extensions.Hosting.Abstractions" VersionOverride="$(MicrosoftExtensionsVersion7)" />
     <PackageReference Include="Microsoft.Extensions.Options" VersionOverride="$(MicrosoftExtensionsVersion7)" />
-    <PackageReference Include="Microsoft.Extensions.Configuration.Binder" VersionOverride="$(MicrosoftExtensionsVersion7)" />
     <PackageReference Include="System.Collections.Immutable" VersionOverride="$(MicrosoftExtensionsVersion8)" />  <!-- MessagePack v4 needs 8.0+ -->
     <PackageReference Include="System.IO.Hashing" VersionOverride="$(MicrosoftExtensionsVersion8)" /> <!-- Intended! -->
     <PackageReference Include="System.Threading.Channels" VersionOverride="$(MicrosoftExtensionsVersion7)" />
   </ItemGroup>
   <ItemGroup Condition="!($(TargetFramework.StartsWith('net11')) or $(TargetFramework.StartsWith('net10')) or $(TargetFramework.StartsWith('net9')) or $(TargetFramework.StartsWith('net8')) or $(TargetFramework.StartsWith('net7')))">
     <PackageReference Include="MessagePack" />
-    <PackageReference Include="Microsoft.Extensions.Configuration.Abstractions" VersionOverride="$(MicrosoftExtensionsVersion6)" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" VersionOverride="$(MicrosoftExtensionsVersion6)" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" VersionOverride="$(MicrosoftExtensionsVersion6)" />
     <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" VersionOverride="$(MicrosoftExtensionsVersion6)" />
     <PackageReference Include="Microsoft.Extensions.Logging" VersionOverride="$(MicrosoftExtensionsVersion6)" />
     <PackageReference Include="Microsoft.Extensions.Hosting.Abstractions" VersionOverride="$(MicrosoftExtensionsVersion6)" />
     <PackageReference Include="Microsoft.Extensions.Options" VersionOverride="$(MicrosoftExtensionsVersion6)" />
-    <PackageReference Include="Microsoft.Extensions.Configuration.Binder" VersionOverride="$(MicrosoftExtensionsVersion6)" />
     <PackageReference Include="System.Collections.Immutable" VersionOverride="$(MicrosoftExtensionsVersion8)" />  <!-- MessagePack v4 needs 8.0+ -->
     <PackageReference Include="System.IO.Hashing" VersionOverride="$(MicrosoftExtensionsVersion8)" />  <!-- Intended! -->
     <PackageReference Include="System.Threading.Channels" VersionOverride="$(MicrosoftExtensionsVersion6)" />
@@ -104,7 +92,7 @@
     <PackageReference Include="System.Text.Json" VersionOverride="$(MessagePackSystemTextJsonVersion)" />
   </ItemGroup>
 
-  <!-- System.ComponentModel.DataAnnotations (ConfigurationExt, TransiencyResolvers) is in the shared framework,
+  <!-- System.ComponentModel.DataAnnotations (TransiencyResolvers) is in the shared framework,
        but not in .NET Standard -->
   <ItemGroup Condition="$(TargetFramework.StartsWith('netstandard'))">
     <PackageReference Include="System.ComponentModel.Annotations" />
@@ -120,8 +108,20 @@
 
   <ItemGroup>
     <None Update="Collections\Fixed\FixedArray.tt">
-      <Generator>TextTemplatingFilePreprocessor</Generator>
+      <Generator>TextTemplatingFileGenerator</Generator>
       <LastGenOutput>FixedArray.cs</LastGenOutput>
+    </None>
+    <None Update="Collections\Slim\HashSetSlim.tt">
+      <Generator>TextTemplatingFileGenerator</Generator>
+      <LastGenOutput>HashSetSlim.cs</LastGenOutput>
+    </None>
+    <None Update="Collections\Slim\RefHashSetSlim.tt">
+      <Generator>TextTemplatingFileGenerator</Generator>
+      <LastGenOutput>RefHashSetSlim.cs</LastGenOutput>
+    </None>
+    <None Update="Collections\Slim\SafeHashSetSlim.tt">
+      <Generator>TextTemplatingFileGenerator</Generator>
+      <LastGenOutput>SafeHashSetSlim.cs</LastGenOutput>
     </None>
   </ItemGroup>
 
@@ -130,6 +130,21 @@
       <AutoGen>True</AutoGen>
       <DesignTime>True</DesignTime>
       <DependentUpon>FixedArray.tt</DependentUpon>
+    </Compile>
+    <Compile Update="Collections\Slim\HashSetSlim.cs">
+      <AutoGen>True</AutoGen>
+      <DesignTime>True</DesignTime>
+      <DependentUpon>HashSetSlim.tt</DependentUpon>
+    </Compile>
+    <Compile Update="Collections\Slim\RefHashSetSlim.cs">
+      <AutoGen>True</AutoGen>
+      <DesignTime>True</DesignTime>
+      <DependentUpon>RefHashSetSlim.tt</DependentUpon>
+    </Compile>
+    <Compile Update="Collections\Slim\SafeHashSetSlim.cs">
+      <AutoGen>True</AutoGen>
+      <DesignTime>True</DesignTime>
+      <DependentUpon>SafeHashSetSlim.tt</DependentUpon>
     </Compile>
   </ItemGroup>
 

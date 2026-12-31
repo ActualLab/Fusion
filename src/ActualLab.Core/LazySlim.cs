@@ -134,8 +134,8 @@ public sealed class LazySlim<TArg0, TValue> : ILazySlim<TValue>
                 default:
                     throw new InvalidOperationException("Invalid factory type.");
                 }
-                _factory = null;
                 _arg0 = default!;
+                Volatile.Write(ref _factory, null);
             }
             return field;
         }
@@ -198,9 +198,9 @@ public sealed class LazySlim<TArg0, TArg1, TValue> : ILazySlim<TValue>
                 default:
                     throw new InvalidOperationException("Invalid factory type.");
                 }
-                _factory = null;
                 _arg0 = default!;
                 _arg1 = default!;
+                Volatile.Write(ref _factory, null);
             }
 
             return field;

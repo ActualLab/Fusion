@@ -126,9 +126,11 @@ public readonly partial struct Option<T>(bool hasValue, T? valueOrDefault)
             return default;
         if (ValueOrDefault is TCast value)
             return new Option<TCast>(true, value);
+        if (ValueOrDefault is null && default(TCast) is null)
+            return new Option<TCast>(true, default!);
+
         throw new InvalidCastException();
     }
-
 
     // Equality
 

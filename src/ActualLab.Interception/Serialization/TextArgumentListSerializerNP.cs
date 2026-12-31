@@ -22,7 +22,9 @@ public sealed class TextArgumentListSerializerNP(ITextSerializer baseSerializer)
     {
         // Items are serialized with Read/WriteUnscoped in a single scope per argument list
         using var _ = new ByteSerializer.Scope(BaseSerializerRoot);
-        var writer = _utf8Buffer ??= new Utf8TextWriter();
+        // The writer is taken, so a nested call made by an item's serializer gets another one
+        var writer = _utf8Buffer ?? new Utf8TextWriter();
+        _utf8Buffer = null;
         try {
             var itemTypes = arguments.Type.ItemTypes;
             for (var i = 0; i < itemTypes.Length; i++) {
@@ -49,7 +51,12 @@ public sealed class TextArgumentListSerializerNP(ITextSerializer baseSerializer)
             buffer.Advance(span.Length);
         }
         finally {
-            writer.Renew(Utf8BufferReplaceCapacity);
+            if (_utf8Buffer is null) {
+                writer.Renew(Utf8BufferReplaceCapacity);
+                _utf8Buffer = writer;
+            }
+            else
+                writer.Dispose(); // A nested call has already put its own writer back
         }
     }
 

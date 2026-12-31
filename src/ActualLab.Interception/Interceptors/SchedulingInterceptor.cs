@@ -29,8 +29,12 @@ public sealed class SchedulingInterceptor : Interceptor
         [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.All)] TUnwrapped>(
         Invocation initialInvocation, MethodDef methodDef)
     {
+        // Handles the calls that don't need scheduling
+        Func<Invocation, object?> directInvoker = NextInterceptor is not null
+            ? NextInterceptor.InterceptUntyped
+            : static invocation => invocation.InvokeInterceptedUntyped();
         if (!methodDef.IsAsyncMethod)
-            return static invocation => invocation.InvokeInterceptedUntyped();
+            return directInvoker;
 
         var asyncInvoker = NextInterceptor is not null
             ? invocation => methodDef.InterceptorAsyncInvoker.Invoke(NextInterceptor, invocation)
@@ -39,7 +43,7 @@ public sealed class SchedulingInterceptor : Interceptor
         return invocation => {
             var taskFactory = taskFactoryResolver.Invoke(invocation);
             if (taskFactory is null)
-                return invocation.InvokeInterceptedUntyped();
+                return directInvoker.Invoke(invocation);
 
 #pragma warning disable CA2008 // Do not create tasks without passing a TaskScheduler
             var task = taskFactory.StartNew(() => (Task<TUnwrapped>)asyncInvoker.Invoke(invocation)).Unwrap();

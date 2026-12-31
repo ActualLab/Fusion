@@ -14,7 +14,7 @@ public static class ServiceCollectionExt
     public static IServiceCollection UseTypedFactories(this IServiceCollection services)
     {
         services.AddSingleton(_ => TypedFactoryInterceptor.Options.Default);
-        services.AddScoped<TypedFactoryInterceptor>();
+        services.AddTransient<TypedFactoryInterceptor>(); // It uses the services of the scope that resolves it
         return services;
     }
 

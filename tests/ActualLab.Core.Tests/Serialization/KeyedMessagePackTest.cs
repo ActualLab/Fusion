@@ -326,11 +326,34 @@ public class KeyedMessagePackTest(ITestOutputHelper @out) : TestBase(@out)
             Items = [new KeyedItem { Value = "x" }],
         };
 
+    [Fact]
+    public void EnumWithDataContractShouldBeWrittenAsNumber()
+    {
+        // arrange
+        var serializer = MessagePackByteSerializer.DefaultKeyed;
+
+        // act
+        using var buffer = serializer.Write(KeyedEnum.B, typeof(KeyedEnum));
+        var data = buffer.WrittenMemory;
+        var copy = (KeyedEnum)serializer.Read(data, typeof(KeyedEnum), out _)!;
+
+        // assert
+        data.ToArray().Should().Equal(5);
+        copy.Should().Be(KeyedEnum.B);
+    }
+
     private static string ToJson<T>(MessagePackByteSerializer serializer, T value)
     {
         using var buffer = serializer.Write(value, typeof(T));
         return MessagePackSerializer.ConvertToJson(buffer.WrittenSpan);
     }
+}
+
+[DataContract]
+public enum KeyedEnum
+{
+    [EnumMember] A = 0,
+    [EnumMember] B = 5,
 }
 
 [DataContract, MessagePackObject]

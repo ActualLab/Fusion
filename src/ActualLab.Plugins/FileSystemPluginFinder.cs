@@ -22,15 +22,18 @@ public class FileSystemPluginFinder : CachingPluginFinderBase
     public new record Options : CachingPluginFinderBase.Options
     {
         public FilePath PluginDir { get; init; } =
-            Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location) ?? ".";
+            Assembly.GetExecutingAssembly().Location is { Length: > 0 } location
+                ? Path.GetDirectoryName(location) ?? AppContext.BaseDirectory
+                : AppContext.BaseDirectory; // Location is empty in single-file apps
 
         public string AssemblyNamePattern { get; init; } = "*.dll";
+        // Matched against the file name, i.e. without its directory
         public Regex ExcludedAssemblyNamesRegex { get; init; } = new(
-            @"((System)|(Microsoft)|(Google)|(WindowsBase)|(mscorlib))\.(.*)\.dll",
+            @"^(System|Microsoft|Google|WindowsBase|mscorlib|netstandard)(\..*)?\.dll$",
             RegexOptions.Singleline | RegexOptions.IgnoreCase | RegexOptions.ExplicitCapture);
         public bool UseCache { get; init; } = true;
         public bool DetectIndirectAssemblyDependencies { get; init; } = true;
-        public FilePath CacheDir { get; init; } = FilePath.GetApplicationCacheDirectory();
+        public FilePath CacheDir { get; init; } // Empty = FilePath.GetApplicationCacheDirectory()
     }
 
     public new Options Settings { get; }
@@ -50,7 +53,15 @@ public class FileSystemPluginFinder : CachingPluginFinderBase
             return new EmptyCache<string, string>();
         }
 
-        var cacheDir = GetCacheDir();
+        FilePath cacheDir;
+        try {
+            cacheDir = GetCacheDir();
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) {
+            Log.LogWarning(e, "Cache directory isn't available, so the cache isn't used");
+            return new EmptyCache<string, string>();
+        }
+
         if (FilePath.IsWritableByOtherUsers(cacheDir)) {
             Log.LogWarning("Cache directory is writable by other users, so it isn't used: {CacheDirectory}", cacheDir);
             return new EmptyCache<string, string>();
@@ -62,7 +73,9 @@ public class FileSystemPluginFinder : CachingPluginFinderBase
     }
 
     protected virtual FilePath GetCacheDir()
-        => Settings.CacheDir;
+        => Settings.CacheDir.IsEmpty
+            ? FilePath.GetApplicationCacheDirectory()
+            : Settings.CacheDir;
 
     protected override string GetCacheKey()
     {
@@ -73,8 +86,9 @@ public class FileSystemPluginFinder : CachingPluginFinderBase
         ).ToArray();
         var detectIndirectDependencies = Settings.DetectIndirectAssemblyDependencies ? 1 : 0;
         // v2 = System.Text.Json; a v1 entry is Newtonsoft JSON, which reads back with silently
-        // empty capabilities, so the version prefix must keep the two apart.
-        return $"v2:{detectIndirectDependencies}:{files.ToDelimitedString()}";
+        // empty capabilities; a v2 entry may lack assembly dependencies.
+        // So the version prefix must keep them apart.
+        return $"v3:{detectIndirectDependencies}:{files.ToDelimitedString()}";
     }
 
     protected override bool IsValidCachedPluginSet(PluginSetInfo pluginSetInfo)
@@ -99,7 +113,7 @@ public class FileSystemPluginFinder : CachingPluginFinderBase
         => Directory
             .EnumerateFiles(Settings.PluginDir, Settings.AssemblyNamePattern, SearchOption.TopDirectoryOnly)
             .Select(FilePath.New)
-            .Where(path => !Settings.ExcludedAssemblyNamesRegex.IsMatch(path.Value))
+            .Where(path => !Settings.ExcludedAssemblyNamesRegex.IsMatch(path.FileName.Value))
             .OrderBy(path => path)
             .ToArray();
 
@@ -128,7 +142,11 @@ public class FileSystemPluginFinder : CachingPluginFinderBase
                         plugins.Add(type);
                 }
             }
-            catch (Exception e) when (e is TypeLoadException or FileNotFoundException or FileLoadException) {
+            catch (Exception e) when (e
+                is TypeLoadException
+                or FileNotFoundException
+                or FileLoadException
+                or BadImageFormatException) { // E.g. a native DLL
                 Log.LogWarning(e, "Assembly load failed: {AssemblyName}", assemblyPath);
             }
         }

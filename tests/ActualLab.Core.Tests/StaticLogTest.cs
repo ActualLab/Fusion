@@ -42,4 +42,23 @@ public class StaticLogTest
         }
         StaticLog.For(category).Should().NotBeSameAs(categoryLogger, "the cache is cleared on every factory change");
     }
+
+    [Fact]
+    public void TypedLoggerShouldBeAvailableAfterUntypedOne()
+    {
+        // act
+        var untyped = StaticLog.For(typeof(TypedLoggerTestCategory));
+        var untypedInterface = StaticLog.For(typeof(ILogger<TypedLoggerTestCategory>));
+        var typed = StaticLog.For<TypedLoggerTestCategory>();
+
+        // assert
+        untyped.Should().NotBeNull();
+        untypedInterface.Should().NotBeNull();
+        typed.Should().BeSameAs(StaticLog.For<TypedLoggerTestCategory>());
+        StaticLog.For(typeof(TypedLoggerTestCategory)).Should().BeSameAs(untyped);
+    }
+
+    // Nested types
+
+    private sealed class TypedLoggerTestCategory;
 }

@@ -31,4 +31,17 @@ public class FixedArrayTest
         a2.Should().NotBe(a0);
         a2.GetHashCode().Should().NotBe(a0.GetHashCode());
     }
+
+    [Fact]
+    public void HashCodeShouldDependOnItemsBeforeNull()
+    {
+        // act
+        var h1 = FixedArray4<string?>.New("a", "b", null, null).GetHashCode();
+        var h2 = FixedArray4<string?>.New("a", "c", null, null).GetHashCode();
+        var h3 = FixedArray4<string?>.New("d", "b", null, null).GetHashCode();
+
+        // assert
+        h1.Should().NotBe(0);
+        new[] { h1, h2, h3 }.Should().OnlyHaveUniqueItems();
+    }
 }

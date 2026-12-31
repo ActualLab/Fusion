@@ -22,7 +22,7 @@ public class TypedFactoryTest(ITestOutputHelper @out) : TestBase(@out)
         var services = new ServiceCollection()
             .UseTypedFactories()
             .AddTypedFactory<ITestTypedFactory>()
-            .BuildServiceProvider();
+            .BuildServiceProvider(new ServiceProviderOptions() { ValidateScopes = true });
 
         // act
         var factory = services.GetRequiredService<ITestTypedFactory>();

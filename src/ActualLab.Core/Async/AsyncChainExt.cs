@@ -140,7 +140,7 @@ public static class AsyncChainExt
         }, asyncChain.TransiencyResolver);
 
     public static AsyncChain AppendDelay(this AsyncChain asyncChain, Func<RandomTimeSpan> delayFactory, MomentClock? clock = null)
-        => asyncChain.AppendDelay(() => delayFactory.Invoke().Next());
+        => asyncChain.AppendDelay(() => delayFactory.Invoke().Next(), clock);
     public static AsyncChain AppendDelay(this AsyncChain asyncChain, Func<TimeSpan> delayFactory, MomentClock? clock = null)
     {
         clock ??= MomentClockSet.Default.CpuClock;
@@ -159,7 +159,7 @@ public static class AsyncChainExt
     }
 
     public static AsyncChain PrependDelay(this AsyncChain asyncChain, Func<RandomTimeSpan> delayFactory, MomentClock? clock = null)
-        => asyncChain.PrependDelay(() => delayFactory.Invoke().Next());
+        => asyncChain.PrependDelay(() => delayFactory.Invoke().Next(), clock);
     public static AsyncChain PrependDelay(this AsyncChain asyncChain, Func<TimeSpan> delayFactory, MomentClock? clock = null)
     {
         clock ??= MomentClockSet.Default.CpuClock;

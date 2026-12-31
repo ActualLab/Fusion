@@ -25,4 +25,8 @@ public class BitsTest(ITestOutputHelper @out) : TestBase(@out)
             Bits.IsPowerOf2(xl).Should().Be(x == xl);
         }
     }
+
+    [Fact]
+    public void ZeroShouldNotBePowerOf2()
+        => Bits.IsPowerOf2(0).Should().BeFalse();
 }

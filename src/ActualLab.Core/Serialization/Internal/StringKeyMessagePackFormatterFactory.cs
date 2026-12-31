@@ -48,7 +48,7 @@ public sealed class StringKeyMessagePackFormatterFactory : MessagePackFormatterF
 
     private static bool IsKeyed(Type type)
     {
-        if (type.IsAbstract || type.IsInterface || type.IsGenericTypeDefinition || type.IsPrimitive)
+        if (type.IsAbstract || type.IsInterface || type.IsGenericTypeDefinition || type.IsPrimitive || type.IsEnum)
             return false;
         // Types with a formatter of their own keep it: ActualLab's types without [MessagePackObject]
         // (Option<T>, ApiArray<T>, ...) have one registered with MessagePack

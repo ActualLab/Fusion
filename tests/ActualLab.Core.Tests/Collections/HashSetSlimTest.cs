@@ -82,4 +82,29 @@ public class HashSetSlimTest
             array.Should().BeEquivalentTo(hs);
         }
     }
+
+    [Fact]
+    public void AddShouldReturnFalseForDuplicates()
+    {
+        // act + assert
+        TestAdd(new HashSetSlim1<string>());
+        TestAdd(new HashSetSlim2<string>());
+        TestAdd(new HashSetSlim3<string>());
+        TestAdd(new HashSetSlim4<string>());
+        TestAdd(new SafeHashSetSlim1<string>());
+        TestAdd(new SafeHashSetSlim2<string>());
+        TestAdd(new SafeHashSetSlim3<string>());
+        TestAdd(new SafeHashSetSlim4<string>());
+        return;
+
+        void TestAdd<THashSet>(THashSet set)
+            where THashSet : struct, IHashSetSlim<string> {
+            for (var count = 1; count <= 6; count++) {
+                set.Add(Items[count - 1]).Should().BeTrue();
+                for (var i = 0; i < count; i++)
+                    set.Add(Items[i]).Should().BeFalse($"item #{i} of {count} is already there");
+                set.Count.Should().Be(count);
+            }
+        }
+    }
 }

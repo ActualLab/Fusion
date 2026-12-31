@@ -27,6 +27,7 @@ public class UIActionResultTest
         value.Should().Be(3);
         error.Should().BeNull();
         untypedResult.Value.Should().Be(3);
+        untypedResult.ValueOrNull.Should().Be(3);
         untypedResult.UntypedAction.Should().BeSameAs(action);
         result.GetUntypedValueOrErrorBox().Should().Be(3);
         result.ActionId.Should().Be(action.ActionId);
@@ -57,7 +58,8 @@ public class UIActionResultTest
         result.Error.Should().BeSameAs(error);
         result.ValueOrDefault.Should().Be(0);
         result.Duration.Should().Be(TimeSpan.Zero);
-        untypedValue.Should().Be(0);
+        untypedValue.Should().BeNull();
+        untypedResult.ValueOrNull.Should().BeNull();
         untypedError.Should().BeSameAs(error);
         Assert.Throws<DivideByZeroException>(() => result.Value);
     }

@@ -142,8 +142,9 @@ public abstract class State : ComputedInput, IState
     }
 
     // IResult implementation
+    object? IResult.ValueOrNull => ((IResult)UntypedComputed).ValueOrNull;
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public void Deconstruct(out object? untypedValue, out Exception? error)
+    void IResult.Deconstruct(out object? untypedValue, out Exception? error)
         => ((IResult)UntypedComputed).Deconstruct(out untypedValue, out error);
     public object? GetUntypedValueOrErrorBox()
         => UntypedComputed.GetUntypedValueOrErrorBox();

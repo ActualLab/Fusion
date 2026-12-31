@@ -131,6 +131,7 @@ public class RpcTypeScriptGeneratorTest
             "export interface TsGenBox_Int32 {\n    value: number;\n}",
             "    delete: number;\n    'x-y': number;\n",
             "    Process(function_: string): Promise<void>;\n",
+            "    ProcessMany(arguments_: number, arguments__: number, eval_: number): Promise<void>;\n",
             "export type TsGenColor = 'Red' | 'DarkBlue';",
             "export interface TsGenScalars {\n    symbol: string;\n    numbers: number[];\n    guid: string;\n"
             + "    amount: number;\n    duration: string;\n}");
@@ -201,6 +202,7 @@ public interface ITsGenEdgeService : IRpcService
     Task<TsGenKeywords> GetKeywords();
     Task<TsGenScalars> GetScalars();
     Task Process(string function);
+    Task ProcessMany(int arguments, int arguments_, int eval);
     [RpcMethod(Name = "Renamed")]
     Task<int> GetRenamed();
 }

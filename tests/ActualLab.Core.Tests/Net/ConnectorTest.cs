@@ -73,6 +73,42 @@ public class ConnectorTest(ITestOutputHelper @out) : TestBase(@out)
         c4.Should().NotBeSameAs(c3);
     }
 
+    [Fact]
+    public async Task DropConnectionShouldWorkRightAfterConnect()
+    {
+        // arrange
+        await using var c = new Connector<Connection>(static _ => Task.FromResult(new Connection()));
+
+        for (var i = 0; i < 2000; i++) {
+            // act
+            var connection = await c.GetConnection(CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(10));
+            c.DropConnection(connection, null);
+            var newConnection = await c.GetConnection(CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(10));
+
+            // assert
+            newConnection.Should().NotBeSameAs(connection, $"it was dropped (iteration #{i})");
+        }
+    }
+
+    [Fact]
+    public async Task DisposeShouldPublishDisconnectedState()
+    {
+        // arrange
+        var c = new Connector<Connection>(static _ => Task.FromResult(new Connection()));
+        var connection = await c.GetConnection(CancellationToken.None);
+        var connectedState = await c.IsConnected
+            .When(x => x.ValueOrDefault, CancellationToken.None)
+            .WaitAsync(TimeSpan.FromSeconds(10));
+
+        // act
+        await c.DisposeAsync();
+
+        // assert
+        var nextState = await connectedState.WhenNext().WaitAsync(TimeSpan.FromSeconds(10));
+        nextState!.Value.Should().Be(new Result<bool>(false));
+        c.DropConnection(connection, null); // Shouldn't throw
+    }
+
     // Nested types
 
     public class Connection

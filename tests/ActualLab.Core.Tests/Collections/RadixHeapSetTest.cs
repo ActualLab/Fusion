@@ -211,4 +211,20 @@ public class RadixHeapSetTest(ITestOutputHelper @out) : TestBase(@out)
                 minSet.Single().Value.Should().Be(i);
         }
     }
+
+    [Fact]
+    public void ExtractedEmptySetShouldNotChange()
+    {
+        // arrange
+        var heap = new RadixHeapSet<int>();
+        heap.Add(5, 5);
+
+        // act
+        var minSet = heap.ExtractMinSet(0);
+        heap.Add(0, 0);
+
+        // assert
+        minSet.Should().BeEmpty();
+        heap.ExtractMinSet(0).Keys.Should().Equal(0);
+    }
 }

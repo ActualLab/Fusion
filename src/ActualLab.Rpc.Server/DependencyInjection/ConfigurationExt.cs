@@ -2,6 +2,7 @@ using System.ComponentModel.DataAnnotations;
 using ActualLab.Internal;
 using Microsoft.Extensions.Configuration;
 
+// ReSharper disable once CheckNamespace
 namespace ActualLab.DependencyInjection;
 
 /// <summary>
@@ -36,7 +37,7 @@ public static class ConfigurationExt
         section.Bind(settings);
         if (mustValidate) {
             var validationContext = new ValidationContext(settings, null);
-            Validator.ValidateObject(settings, validationContext);
+            Validator.ValidateObject(settings, validationContext, validateAllProperties: true);
         }
         return settings;
     }

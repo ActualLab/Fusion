@@ -4,6 +4,18 @@ namespace ActualLab.Tests.Api;
 public class ApiNullableTest(ITestOutputHelper @out) : TestBase(@out)
 {
     [Fact]
+    public void ApiNullable8FromOptionShouldReturnApiNullable8()
+    {
+        // act
+        ApiNullable8<long> some = ApiNullable8.From(Option.Some(1L));
+        ApiNullable8<long> none = ApiNullable8.From(Option.None<long>());
+
+        // assert
+        some.Value.Should().Be(1L);
+        none.HasValue.Should().BeFalse();
+    }
+
+    [Fact]
     public void BasicTest()
     {
         Test(0);

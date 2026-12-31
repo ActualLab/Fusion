@@ -50,6 +50,9 @@ var interceptor = new SchedulingInterceptor(SchedulingInterceptor.Options.Defaul
 // TaskFactory is resolved from the proxy itself
 ```
 
+Sync methods run on the caller's thread: they can't be scheduled. `MustInterceptSyncCalls = true`
+only makes the interceptor pass them to its `NextInterceptor`, and it requires `IRequiresFullProxy`.
+
 ## ScopedServiceInterceptor
 
 Creates a new `IServiceScope` for each method call, resolving the service from that scope.

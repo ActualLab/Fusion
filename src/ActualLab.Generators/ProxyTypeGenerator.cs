@@ -68,6 +68,7 @@ public class ProxyTypeGenerator
     private string ProxyTypeName { get; } = "";
     private ClassDeclarationSyntax ProxyDef { get; } = null!;
     private TypeSyntax ProxyRef { get; } = null!;
+    private ExpressionSyntax ProxyExpression { get; } = null!;
     private List<MemberDeclarationSyntax> StaticFields { get; } = new();
     private List<MemberDeclarationSyntax> Fields { get; } = new();
     private List<MemberDeclarationSyntax> Properties { get; } = new();
@@ -121,6 +122,17 @@ public class ProxyTypeGenerator
             ? GenericName(Identifier(ProxyTypeName), TypeArgumentList(CommaSeparatedList<TypeSyntax>(
                 TypeDef.TypeParameterList?.Parameters.Select(x => IdentifierName(x.Identifier.Text)) ?? [])))
             : IdentifierName(ProxyTypeName);
+        // Method parameters can't hide a fully qualified name
+        var proxyContainerNames = GetContainingTypesAndSelf(typeSymbol).Skip(1).Reverse()
+            .Select(t => t.Arity == 0
+                ? t.Name
+                : $"{t.Name}<{string.Join(", ", t.TypeParameters.Select(p => p.Name))}>");
+        var proxyPath = string.Join(".", proxyContainerNames
+            .Prepend(ProxyNamespaceSuffix)
+            .Append(ProxyRef.NormalizeWhitespace().ToString()));
+        ProxyExpression = ParseExpression(typeSymbol.ContainingNamespace.IsGlobalNamespace
+            ? $"global::{proxyPath}"
+            : $"global::{NamespaceRef}.{proxyPath}");
 
         KeepCodeMethodStatements.Add(ExpressionStatement(
             InvocationExpression(
@@ -298,10 +310,7 @@ public class ProxyTypeGenerator
         var methodIndex = 0;
         foreach (var (method, unwrappedReturnType) in proxyMethods) {
             var methodTypeRef = IsInterfaceProxy ? method.ContainingType.ToTypeRef() : typeRef;
-            var modifiers = TokenList(
-                method.DeclaredAccessibility.HasFlag(Accessibility.Protected)
-                    ? Token(SyntaxKind.ProtectedKeyword)
-                    : Token(SyntaxKind.PublicKeyword));
+            var modifiers = GetAccessibilityModifiers(method);
             if (!IsInterfaceProxy)
                 modifiers = modifiers.Add(Token(SyntaxKind.OverrideKeyword));
 
@@ -324,6 +333,9 @@ public class ProxyTypeGenerator
             Fields.Add(PrivateFieldDef(NullableType(HandlerFuncTypeName), handlerFieldName.Identifier));
 
             // Method body
+            var interceptedVarName = GetLocalName("intercepted", method);
+            var invocationVarName = GetLocalName("invocation", method);
+            var handlerVarName = GetLocalName("handler", method);
             var methodIndexLiteral = LiteralExpression(
                 SyntaxKind.NumericLiteralExpression, Literal(methodIndex));
             var argumentList = CreateArgumentList(
@@ -332,52 +344,53 @@ public class ProxyTypeGenerator
                     .ToArray());
             var getHandlerExpression = BinaryExpression(
                 SyntaxKind.CoalesceExpression,
-                handlerFieldName,
+                ThisMember(handlerFieldName),
                 InvocationExpression(
                     MemberAccessExpression(
                         SyntaxKind.SimpleMemberAccessExpression,
                         InterceptorBindingTypeName,
                         GetAndCacheHandlerMethodName))
                     .WithArgumentList(ArgumentList(CommaSeparatedList(
-                        Argument(handlerFieldName).WithRefKindKeyword(Token(SyntaxKind.RefKeyword)),
-                        Argument(BindingFieldName),
-                        Argument(InvocationVarName)))));
+                        Argument(ThisMember(handlerFieldName)).WithRefKindKeyword(Token(SyntaxKind.RefKeyword)),
+                        Argument(ThisMember(BindingFieldName)),
+                        Argument(invocationVarName)))));
             var invokeHandlerExpression = InvocationExpression(
                 MemberAccessExpression(
                     SyntaxKind.SimpleMemberAccessExpression,
-                    HandlerVarName,
+                    handlerVarName,
                     InvokeMethodName))
-                .WithArgumentList(ArgumentList(SingletonSeparatedList(Argument(InvocationVarName))));
+                .WithArgumentList(ArgumentList(SingletonSeparatedList(Argument(invocationVarName))));
             var invokeInterceptedExpression = InvocationExpression(
                 MemberAccessExpression(
                     SyntaxKind.SimpleMemberAccessExpression,
-                    InterceptedVarName,
+                    interceptedVarName,
                     InvokeMethodName))
                 .WithArgumentList(ArgumentList(SingletonSeparatedList(Argument(
                     MemberAccessExpression(
                         SyntaxKind.SimpleMemberAccessExpression,
-                        InvocationVarName,
+                        invocationVarName,
                         InvocationArgumentsPropertyName)))));
             var body = Block(
-                VarStatement(InterceptedVarName.Identifier,
+                VarStatement(interceptedVarName.Identifier,
                     CoalesceAssignmentExpression(
-                        IdentifierName(cachedInterceptedFieldName),
+                        ThisMember(IdentifierName(cachedInterceptedFieldName)),
                         CreateInterceptedLambda(method, parameters))),
-                VarStatement(InvocationVarName.Identifier,
+                VarStatement(invocationVarName.Identifier,
                     NewExpression(
                         InvocationTypeName,
                         ThisExpression(),
-                        MethodTableFieldName,
+                        MemberAccessExpression(
+                            SyntaxKind.SimpleMemberAccessExpression, ProxyExpression, MethodTableFieldName),
                         methodIndexLiteral,
                         argumentList,
-                        InterceptedVarName)),
-                VarStatement(HandlerVarName.Identifier, getHandlerExpression),
+                        interceptedVarName)),
+                VarStatement(handlerVarName.Identifier, getHandlerExpression),
                 // The NoHandler marker branch calls the typed original-call delegate
                 // directly, avoiding boxed results of the untyped handler shape
                 IfStatement(
                     InvocationExpression(ReferenceEqualsMethodName)
                         .WithArgumentList(ArgumentList(CommaSeparatedList(
-                            Argument(HandlerVarName),
+                            Argument(handlerVarName),
                             Argument(MemberAccessExpression(
                                 SyntaxKind.SimpleMemberAccessExpression,
                                 InterceptorBindingTypeName,
@@ -539,9 +552,10 @@ public class ProxyTypeGenerator
                 WriteDebug?.Invoke("  [-] Sealed, static, or generic");
                 continue;
             }
-            if (!(method.DeclaredAccessibility.HasFlag(Accessibility.Public)
-                    || method.DeclaredAccessibility.HasFlag(Accessibility.Protected))) {
-                WriteDebug?.Invoke($"  [-] Private: {method.DeclaredAccessibility}");
+            var isAccessible = method.DeclaredAccessibility is Accessibility.Public or Accessibility.Protected
+                || (method.DeclaredAccessibility is Accessibility.ProtectedOrInternal && !IsInterfaceProxy);
+            if (!isAccessible) {
+                WriteDebug?.Invoke($"  [-] Not accessible: {method.DeclaredAccessibility}");
                 continue;
             }
 
@@ -586,6 +600,22 @@ public class ProxyTypeGenerator
             }
             yield return (method, unwrappedReturnType);
         }
+    }
+
+    private SyntaxTokenList GetAccessibilityModifiers(IMethodSymbol method)
+    {
+        if (method.DeclaredAccessibility is Accessibility.Public)
+            return TokenList(Token(SyntaxKind.PublicKeyword));
+
+        // C# requires "protected override" when the base method's internals aren't visible to this assembly
+        var assembly = SemanticModel.Compilation.Assembly;
+        var methodAssembly = method.ContainingAssembly;
+        var mustAddInternal = method.DeclaredAccessibility is Accessibility.ProtectedOrInternal
+            && (SymbolEqualityComparer.Default.Equals(methodAssembly, assembly)
+                || methodAssembly.GivesAccessTo(assembly));
+        return mustAddInternal
+            ? TokenList(Token(SyntaxKind.ProtectedKeyword), Token(SyntaxKind.InternalKeyword))
+            : TokenList(Token(SyntaxKind.ProtectedKeyword));
     }
 
     private static ExpressionSyntax GetMethodInfoExpression(
@@ -637,9 +667,9 @@ public class ProxyTypeGenerator
         var argTypes = parameters.Parameters.Select(p => p.Type!).ToArray();
         var argListGType = GetArgumentListGTypeName(argTypes);
         var argListSType = GetArgumentListSTypeName(argTypes.Length);
-        var args = IdentifierName("args");
-        var ga = IdentifierName("ga");
-        var sa = IdentifierName("sa");
+        var args = GetLocalName("args", method);
+        var ga = GetLocalName("ga", method);
+        var sa = GetLocalName("sa", method);
 
         var statements = new List<StatementSyntax>();
         if (argTypes.Length != 0)
@@ -666,7 +696,7 @@ public class ProxyTypeGenerator
             var callTarget = IsInterfaceProxy
                 ? (ExpressionSyntax)ParenthesizedExpression(
                     SuppressNullWarning(
-                        CastExpression(method.ContainingType.ToTypeRef(), ProxyTargetPropertyName)))
+                        CastExpression(method.ContainingType.ToTypeRef(), ThisMember(ProxyTargetPropertyName))))
                 : BaseExpression();
             var call = InvocationExpression(
                 MemberAccessExpression(

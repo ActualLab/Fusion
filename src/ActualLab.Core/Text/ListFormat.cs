@@ -44,7 +44,7 @@ public readonly struct ListFormat(char delimiter, char escape = '\\')
     public List<string> Parse(string source, List<string>? target = null)
     {
         target ??= new List<string>();
-        var p = CreateParser(source);
+        using var p = CreateParser(source);
         while (p.TryParseNext())
             target.Add(p.Item);
         return target;

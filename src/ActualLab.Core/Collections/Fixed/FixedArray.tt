@@ -13,8 +13,12 @@ namespace ActualLab.Collections.Fixed;
     {
         var className = $"FixedArray{itemCount}<T>";
         var ctorName = $"FixedArray{itemCount}";
+        var elements = itemCount == 1 ? "1 element" : $"{itemCount} elements";
 #>
 
+/// <summary>
+/// A fixed-size inline array of <#= elements #>, stored on the stack via sequential layout.
+/// </summary>
 [StructLayout(LayoutKind.Sequential, Pack = 1)] // Important!
 public struct <#= className #> : IEquatable<<#= className #>>
 {
@@ -139,14 +143,14 @@ public struct <#= className #> : IEquatable<<#= className #>>
 <#
     for (var i = 1; i < itemCount; i++) {
 #>
-        hashCode = (359 * hashCode) + _item<#= i #>?.GetHashCode() ?? 0;
+        hashCode = (359 * hashCode) + (_item<#= i #>?.GetHashCode() ?? 0);
 <#
     }
 #>
 #else
         var hashCode = 0;
         foreach (var item in _items)
-            hashCode = (359 * hashCode) + item?.GetHashCode() ?? 0;
+            hashCode = (359 * hashCode) + (item?.GetHashCode() ?? 0);
 #endif
         return hashCode;
     }

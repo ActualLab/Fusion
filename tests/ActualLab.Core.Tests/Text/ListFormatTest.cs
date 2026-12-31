@@ -42,6 +42,10 @@ public class ListFormatTest(ITestOutputHelper @out) : TestBase(@out)
     [InlineData("a\\\\", new[] {"a\\"}, null)]
     [InlineData("a\\", new[] {"a\\"}, "a\\\\")]
     [InlineData("a|\\", new[] {"a", "\\"}, "a|\\\\")]
+    [InlineData("a|", new[] {"a", ""}, null)]
+    [InlineData("|", new[] {"", ""}, null)]
+    [InlineData("a||b", new[] {"a", "", "b"}, null)]
+    [InlineData("a||", new[] {"a", "", ""}, null)]
     public void AdvancedTest(string value, string[] segments, string? expectedValue = null)
     {
         // arrange

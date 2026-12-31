@@ -140,6 +140,9 @@ public class NewtonsoftJsonSerializer : TextSerializerBase
         private int _lastBufferLineNumber;
         private int _lastBufferLinePosition;
         private bool _lastBufferIsAfterCarriageReturn;
+        // Set when the caller's buffer fits just one char of a surrogate pair
+        private char _pendingLowSurrogate;
+        private bool _isLastBufferLowSurrogate;
 
         public Utf8PositionTrackingTextReader(ReadOnlyMemory<byte> data)
         {
@@ -151,7 +154,17 @@ public class NewtonsoftJsonSerializer : TextSerializerBase
 
         public override int Read(char[] buffer, int index, int count)
         {
-            if (count == 0 || _bytePosition >= _data.Length)
+            if (count == 0)
+                return 0;
+
+            if (_pendingLowSurrogate != default) {
+                buffer[index] = _pendingLowSurrogate;
+                _pendingLowSurrogate = default;
+                SetLastBuffer(buffer, index, 1, isLowSurrogate: true);
+                return 1;
+            }
+
+            if (_bytePosition >= _data.Length)
                 return 0;
 
             var source = _data.Span[_bytePosition..];
@@ -159,6 +172,9 @@ public class NewtonsoftJsonSerializer : TextSerializerBase
                 var sourceLength = count;
                 while (sourceLength > 0 && (source[sourceLength] & 0xC0) == 0x80)
                     sourceLength--;
+                if (sourceLength == 0)
+                    return ReadSequence(buffer, index, count, source);
+
                 source = source[..sourceLength];
             }
             var charsUsed = 0;
@@ -169,15 +185,8 @@ public class NewtonsoftJsonSerializer : TextSerializerBase
 #else
             charsUsed = EncodingExt.Utf8NoBom.GetChars(source, buffer.AsSpan(index, count));
 #endif
-            _lastBuffer = buffer;
-            _lastBufferIndex = index;
-            _lastBufferCount = charsUsed;
-            _lastBufferBytePosition = _bytePosition;
-            _lastBufferLineNumber = _lineNumber;
-            _lastBufferLinePosition = _linePosition;
-            _lastBufferIsAfterCarriageReturn = _isAfterCarriageReturn;
+            SetLastBuffer(buffer, index, charsUsed);
             _bytePosition += source.Length;
-            AdvancePosition(buffer.AsSpan(index, charsUsed));
             return charsUsed;
         }
 
@@ -192,8 +201,7 @@ public class NewtonsoftJsonSerializer : TextSerializerBase
                 && relativeLinePosition <= _lastBufferCount) {
                 var prefix = _lastBuffer.AsSpan(_lastBufferIndex, relativeLinePosition);
                 if (prefix.IndexOfAny('\r', '\n') < 0)
-                    return _lastBufferBytePosition
-                        + EncodingExt.Utf8NoBom.GetByteCount(_lastBuffer, _lastBufferIndex, relativeLinePosition);
+                    return GetLastBufferBytePosition(relativeLinePosition);
             }
 
             var currentLineNumber = _lastBufferLineNumber;
@@ -201,8 +209,7 @@ public class NewtonsoftJsonSerializer : TextSerializerBase
             var isAfterCarriageReturn = _lastBufferIsAfterCarriageReturn;
             for (var i = 0; i <= _lastBufferCount; i++) {
                 if (currentLineNumber == lineNumber && currentLinePosition == linePosition)
-                    return _lastBufferBytePosition
-                        + EncodingExt.Utf8NoBom.GetByteCount(_lastBuffer, _lastBufferIndex, i);
+                    return GetLastBufferBytePosition(i);
                 if (i == _lastBufferCount)
                     break;
 
@@ -211,6 +218,59 @@ public class NewtonsoftJsonSerializer : TextSerializerBase
             }
             throw new InvalidOperationException("The JSON reader position isn't in its latest input buffer.");
         }
+
+        // Private methods
+
+        // Reads a single UTF-8 sequence, which has more bytes than the caller's buffer has chars
+        private int ReadSequence(char[] buffer, int index, int count, ReadOnlySpan<byte> source)
+        {
+            var length = source[0] switch {
+                >= 0xF0 and <= 0xF4 => 4,
+                >= 0xE0 and < 0xF0 => 3,
+                >= 0xC2 and < 0xE0 => 2,
+                _ => 1,
+            };
+            var bytes = source[..Math.Min(length, source.Length)].ToArray();
+            var chars = EncodingExt.Utf8NoBom.GetString(bytes);
+            if (chars.Length != 1 && !(chars.Length == 2 && char.IsSurrogatePair(chars[0], chars[1]))) {
+                // An invalid sequence: decoding its first byte produces a single replacement char
+                length = 1;
+                chars = EncodingExt.Utf8NoBom.GetString(bytes, 0, 1);
+            }
+
+            buffer[index] = chars[0];
+            var charsUsed = 1;
+            if (chars.Length == 2) {
+                if (count == 1)
+                    _pendingLowSurrogate = chars[1];
+                else {
+                    buffer[index + 1] = chars[1];
+                    charsUsed = 2;
+                }
+            }
+            SetLastBuffer(buffer, index, charsUsed);
+            _bytePosition += Math.Min(length, source.Length);
+            return charsUsed;
+        }
+
+        private void SetLastBuffer(char[] buffer, int index, int count, bool isLowSurrogate = false)
+        {
+            _lastBuffer = buffer;
+            _lastBufferIndex = index;
+            _lastBufferCount = count;
+            _lastBufferBytePosition = _bytePosition;
+            _lastBufferLineNumber = _lineNumber;
+            _lastBufferLinePosition = _linePosition;
+            _lastBufferIsAfterCarriageReturn = _isAfterCarriageReturn;
+            _isLastBufferLowSurrogate = isLowSurrogate;
+            AdvancePosition(buffer.AsSpan(index, count));
+        }
+
+        private int GetLastBufferBytePosition(int charCount)
+            => _isLastBufferLowSurrogate
+                ? _lastBufferBytePosition // The bytes of the whole pair are consumed with its high surrogate
+                : _lastBufferBytePosition
+                    + EncodingExt.Utf8NoBom.GetByteCount(_lastBuffer!, _lastBufferIndex, charCount);
 
         private void AdvancePosition(ReadOnlySpan<char> source)
         {

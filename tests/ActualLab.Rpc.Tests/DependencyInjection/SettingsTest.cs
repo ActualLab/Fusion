@@ -1,3 +1,4 @@
+#if !NETFRAMEWORK // These extensions live in ActualLab.Rpc.Server
 using System.ComponentModel.DataAnnotations;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Configuration.Memory;
@@ -36,6 +37,11 @@ public class SettingsTest
         [Required] public string Value { get; set; } = "";
     }
 
+    public class RangeSettings
+    {
+        [Range(1, 10)] public int Value { get; set; }
+    }
+
     [Fact]
     public void BasicTest()
     {
@@ -57,6 +63,19 @@ public class SettingsTest
         // act + assert: validation
         Assert.Throws<ValidationException>(() => services.GetRequiredService<FSettings>());
         Assert.Throws<ValidationException>(() => services.GetRequiredService<NoSettings>());
+    }
+
+    [Fact]
+    public void GetSettingsShouldValidateAllProperties()
+    {
+        // arrange
+        var cfg = new ConfigurationBuilder()
+            .AddInMemoryCollection([new("Range:Value", "11")])
+            .Build();
+
+        // act + assert
+        Assert.Throws<ValidationException>(() => cfg.GetSettings<RangeSettings>());
+        cfg.GetSettings<RangeSettings>(mustValidate: false).Value.Should().Be(11);
     }
 
     private static IServiceProvider CreateServices()
@@ -89,3 +108,5 @@ public class SettingsTest
         return services.BuildServiceProvider();
     }
 }
+
+#endif

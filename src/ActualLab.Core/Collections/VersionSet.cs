@@ -122,6 +122,9 @@ public sealed partial record VersionSet(
         using var parser = ListFormat.CreateParser(s);
         while (parser.TryParseNext()) {
             var item = parser.Item;
+            if (item.Length == 0)
+                continue; // E.g. a trailing delimiter
+
             var equalsIndex = item.IndexOf('=', StringComparison.Ordinal);
             if (equalsIndex < 0) {
                 if (ignoreErrors)

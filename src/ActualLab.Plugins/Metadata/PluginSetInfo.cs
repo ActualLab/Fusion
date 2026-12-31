@@ -106,12 +106,15 @@ public class PluginSetInfo
                 a => a,
                 a => ToHashSet(GetAssemblyDependencies(a).Where(assemblies.Contains)));
 
-        var assemblyNames = assemblies.ToDictionary(a => a.GetName(), a => a);
+        // AssemblyName has no equality, and a reference may name another version of the loaded assembly
+        var assemblyByName = new Dictionary<string, Assembly>(StringComparer.OrdinalIgnoreCase);
+        foreach (var assembly in assemblies)
+            assemblyByName[assembly.GetName().Name ?? ""] = assembly;
         return assemblies.ToDictionary(
             a => a,
             a => ToHashSet(
                 a.GetReferencedAssemblies()
-                    .Select(assemblyNames.GetValueOrDefault)
+                    .Select(x => assemblyByName.GetValueOrDefault(x.Name ?? ""))
                     .Where(x => x is not null)))!;
     }
 

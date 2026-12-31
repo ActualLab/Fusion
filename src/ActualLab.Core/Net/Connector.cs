@@ -67,8 +67,8 @@ public sealed class Connector<TConnection> : WorkerBase
         AsyncState<State> prevState;
         lock (Lock) {
             prevState = _state;
-            if (!prevState.Value.ConnectionTask.IsCompleted)
-                return; // Nothing to do: not yet connected
+            if (!prevState.Value.ConnectionTask.IsCompletedSuccessfully)
+                return; // Nothing to do: not connected
 #pragma warning disable VSTHRD104
             if (connection != prevState.Value.ConnectionTask.GetAwaiter().GetResult())
                 return; // The connection is already renewed
@@ -114,11 +114,17 @@ public sealed class Connector<TConnection> : WorkerBase
 
             if (connection is not null) {
                 lock (Lock) {
-                    state = _state.SetNext(new State(connectionSource));
-                    Volatile.Write(ref _state, state);
-                    IsConnected = IsConnected.SetNext(true);
+                    if (state == _state) {
+                        state = _state.SetNext(new State(connectionSource));
+                        Volatile.Write(ref _state, state);
+                        IsConnected = IsConnected.SetNext(true);
+                    }
+                    else // DropConnection was called right after TrySetResult
+                        connection = null;
                 }
+            }
 
+            if (connection is not null) {
                 Log.IfEnabled(LogLevel)?.Log(LogLevel, "{LogTag}: Connected", LogTag);
                 try {
                     if (Connected is not null)
@@ -196,7 +202,7 @@ public sealed class Connector<TConnection> : WorkerBase
             prevState.Value.Dispose();
 
             var (isConnected, error) = IsConnected.Value;
-            if (error is not null && isConnected)
+            if (error is null && isConnected)
                 IsConnected = IsConnected.SetNext(false);
             IsConnected.SetFinal(Errors.AlreadyDisposed(GetType()));
         }

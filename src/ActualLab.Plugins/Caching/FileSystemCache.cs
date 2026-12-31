@@ -1,4 +1,5 @@
 using System.Text;
+using System.Text.Json;
 using ActualLab.Caching;
 using ActualLab.IO;
 
@@ -29,7 +30,7 @@ public abstract class FileSystemCacheBase<TKey, TValue> : AsyncCacheBase<TKey, T
             var pairs = Deserialize(await GetText(fileStream, cancellationToken).ConfigureAwait(false));
             return pairs is not null && pairs.TryGetValue(key, out var v) ? v : Option<TValue>.None;
         }
-        catch (IOException) {
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException) {
             return default;
         }
     }
@@ -49,9 +50,14 @@ public abstract class FileSystemCacheBase<TKey, TValue> : AsyncCacheBase<TKey, T
 #pragma warning restore CA2007
                 var fileStream = fileStreamWrapper.Target;
                 var originalText = await GetText(fileStream, cancellationToken).ConfigureAwait(false);
-                var pairs =
-                    Deserialize(originalText)
-                    ?? new Dictionary<TKey, TValue>();
+                Dictionary<TKey, TValue>? pairs = null;
+                try {
+                    pairs = Deserialize(originalText);
+                }
+                catch (JsonException) {
+                    // The file is corrupted, so it has to be overwritten
+                }
+                pairs ??= new Dictionary<TKey, TValue>();
                 if (value.IsSome(out var v))
                     pairs[key] = v;
                 else
@@ -62,7 +68,9 @@ public abstract class FileSystemCacheBase<TKey, TValue> : AsyncCacheBase<TKey, T
             if (newText is null)
                 File.Delete(fileName);
         }
-        catch (IOException) {}
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) {
+            // The cache is optional
+        }
     }
 
     protected abstract FilePath GetFileName(TKey key);

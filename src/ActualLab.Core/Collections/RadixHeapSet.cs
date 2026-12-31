@@ -300,11 +300,12 @@ public class RadixHeapSet<T> : IEnumerable<(long Priority, T Value)>
     private IReadOnlyDictionary<T, long> ExtractBucket0()
     {
         var bucket = _buckets[0];
-        if (bucket.Count != 0) {
-            _buckets[0] = new Dictionary<T, long>();
-            foreach (var pair in bucket)
-                _bucketIndexes.Remove(pair.Key);
-        }
+        if (bucket.Count == 0)
+            return Empty; // The bucket itself is reused, so the caller would see its future items
+
+        _buckets[0] = new Dictionary<T, long>();
+        foreach (var pair in bucket)
+            _bucketIndexes.Remove(pair.Key);
         return bucket;
     }
 

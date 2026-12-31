@@ -12,6 +12,12 @@ public static class RequireExt
     public static T Require<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.All)] T>(
         [NotNull] this T? target, string? targetName = null)
     {
+        if (target is IRequirementTarget) {
+            // The type may declare its own MustExist requirement
+            Requirement<T>.MustExist.Check(target, targetName);
+            return target;
+        }
+
         var mustThrow = typeof(T).IsValueType
             ? EqualityComparer<T>.Default.Equals(target!, default!)
             : ReferenceEquals(target, null);

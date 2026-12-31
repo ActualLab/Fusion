@@ -56,4 +56,80 @@ public class AsyncTaskMethodBuilderExtTest(ITestOutputHelper @out) : TestBase(@o
         => (int)task.GetType()
             .GetField("m_stateFlags", BindingFlags.Instance | BindingFlags.NonPublic)!
             .GetValue(task)!;
+
+    [Theory]
+    [InlineData("SetFromTask")]
+    [InlineData("TrySetFromTask")]
+    [InlineData("SetFromTaskAsync")]
+    [InlineData("TrySetFromTaskAsync")]
+    public async Task UntypedSetFromTaskShouldPropagateCancellation(string method)
+    {
+        // arrange
+        using var cts = new CancellationTokenSource();
+        await cts.CancelAsync();
+        var task = Task.FromCanceled(cts.Token);
+        var target = AsyncTaskMethodBuilderExt.New();
+
+        // act
+        switch (method) {
+        case "SetFromTask":
+            target.SetFromTask(task);
+            break;
+        case "TrySetFromTask":
+            target.TrySetFromTask(task);
+            break;
+        case "SetFromTaskAsync":
+            _ = target.SetFromTaskAsync(task);
+            break;
+        default:
+            _ = target.TrySetFromTaskAsync(task);
+            break;
+        }
+
+        // assert
+        await AssertCancelled(target.Task, cts.Token);
+    }
+
+    [Theory]
+    [InlineData("SetFromTask")]
+    [InlineData("TrySetFromTask")]
+    [InlineData("SetFromTaskAsync")]
+    [InlineData("TrySetFromTaskAsync")]
+    public async Task TypedSetFromTaskShouldPropagateCancellation(string method)
+    {
+        // arrange
+        using var cts = new CancellationTokenSource();
+        await cts.CancelAsync();
+        var task = Task.FromCanceled<int>(cts.Token);
+        var target = AsyncTaskMethodBuilderExt.New<int>();
+
+        // act
+        switch (method) {
+        case "SetFromTask":
+            target.SetFromTask(task);
+            break;
+        case "TrySetFromTask":
+            target.TrySetFromTask(task);
+            break;
+        case "SetFromTaskAsync":
+            _ = target.SetFromTaskAsync(task);
+            break;
+        default:
+            _ = target.TrySetFromTaskAsync(task);
+            break;
+        }
+
+        // assert
+        await AssertCancelled(target.Task, cts.Token);
+    }
+
+    // Private methods
+
+    private static async Task AssertCancelled(Task task, CancellationToken expectedToken)
+    {
+        var error = await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => task.WaitAsync(TimeSpan.FromSeconds(10)));
+        error.CancellationToken.Should().Be(expectedToken);
+        task.IsCanceled.Should().BeTrue();
+    }
 }
