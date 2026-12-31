@@ -11,6 +11,195 @@ It isn't included into the NuGet package version.
 To track updates in real time, see ["Fusion/🎉Releases" on Voxt.ai](https://voxt.ai/chat/s-1KCdcYy9z2-uJVPKZsbEo).
 
 
+## Unreleased
+
+This release contains the fixes from a large audit of the Fusion codebase. Three things matter most:
+the RPC call of a remote computed value is released once nothing references the value, servers are
+better protected from untrusted clients, and calls and streams survive reconnects more reliably.
+Read "Breaking Changes" before you update, especially if you have clients you can't update together
+with the server.
+
+### Breaking Changes
+
+**RPC: compatibility with older peers**
+- `RequireReconnectProof` is `true` by default. A server rejects reconnects without a proof to a live
+  peer. Set it to `false` while you still have clients that don't send one: .NET clients of earlier versions
+  with a custom `ConnectionUriResolver`, .NET and TypeScript clients older than v14.2, and TypeScript clients
+  in a page served over plain `http`. A custom `connectionUrlResolver` in TypeScript has to add
+  `peer.computeReconnectProof()` itself. See [RequireReconnectProof](./PartR-CO.md#requirereconnectproof).
+- `RpcStream.AckAdvance` can't exceed the new `RpcLimits.MaxAckAdvance` (2048), and `AckPeriod` can exceed
+  neither `RpcLimits.MaxAckPeriod` (1024) nor `AckAdvance`. Sending a stream with other values fails, and so does
+  receiving one whose `AckAdvance` is over the limit. If you use larger values, lower them or raise the limits on
+  both sides.
+- The keyed MessagePack formats write a `[DataContract]` enum as a number instead of a map. Older and newer
+  peers can't read each other's values of such enums, so update both sides together if you use these formats.
+- The HTTP/2 RPC endpoint responds with 415 unless the content type is `application/octet-stream`.
+  Fusion clients send it already.
+
+**RPC and commands**
+- `ISystemCommand` is an `IBackendCommand<Unit>` now, and `AuthBackend_SetSessionOptions` is a backend command,
+  so only backend peers can send them. `ILocalCommand` never runs via RPC, even from a backend peer.
+- `[RpcMethod]` without an explicit `RemoteExecutionMode` keeps the mode of its service instead of resetting it.
+- Disconnected server peers are removed sooner, and their number is limited: they're kept for 1 minute, or for 25%
+  of the total connected time (3-15 minutes) if the client was connected for at least a minute. See
+  `RpcPeerOptions.ServerPeerShutdownTimeoutProvider` and `ServerPeerPoolFactory`.
+- `RpcMethodDef.HasPolymorphicArguments` is a property, and `RpcFrameBasedTransport.DecodeFrame` requires
+  `maxFrameSize`. This affects only custom transports and code compiled against an earlier version.
+
+**Fusion**
+- Waiting for a remote computed value doesn't keep it alive, same as for a local one. If nothing else references
+  the value, `WhenInvalidated`, `When` and `Changes` may never complete, and `Invalidated` handlers may never run;
+  an unreferenced `ComputedState<T>` stops updating. Reference the value or a state that uses it, or pass
+  a `CancellationToken` that stays in use, such as the `stoppingToken` of a hosted service. The same is true
+  in TypeScript. See
+  [Waiting Doesn't Keep Computed Values Alive](./PartF-MM.md#waiting-doesn-t-keep-computed-values-alive).
+- Custom implementations of `IRemoteComputed` and `IComputedMethodComputed` must implement
+  `IRegisteredComputed.WeakRef`. `RemoteComputed.Dispose` invalidates the computed.
+- A distributed service fails at startup if its implementation enables consolidation for an RPC method.
+  Such a setting was silently ignored before. Remove it, or move it to a compute method that isn't called via RPC.
+- `OperationEvent.SetDelayBy` throws if `LoggedAt` isn't set yet, so call it after `Operation.AddEvent`. This also
+  affects `IOperationEventSource` implementations calling it in `ToOperationEvent`. Previously such an event
+  was due immediately.
+- An invalidation recorded for an inherited method of a client proxy names the client's own interface. If its base
+  interface is registered as a service too, hosts running an earlier version drop such invalidations during
+  a rolling update.
+
+**Authentication and servers**
+- `IAuth.GetUser(session)` returns identities with blank secrets. Use `IAuthBackend.GetUser` if you need them.
+- `Auth_SignOut` that kicks several sessions tries all of them, and throws if any of the sign-outs fails.
+- `AddControllerFilter` removes the controllers its filter rejects. It had no effect before, so check your filters.
+- `RenderModeHelper.GetModeChangeUrl` returns a URL relative to the app's base URI.
+
+**Core**
+- `IConfiguration.GetSettings` and `IServiceCollection.AddSettings` moved to the `ActualLab.Rpc.Server` package.
+  The namespace is the same, so you only need to reference the package. It doesn't target .NET Standard and
+  .NET Framework; bind settings with `Microsoft.Extensions.Configuration.Binder` there. Settings are also validated
+  against every validation attribute rather than just `[Required]`.
+- `IResult.Value` throws if the result is an error, like `Result<T>.Value`, and so does the untyped
+  `UICommander.Call(ICommand)` when its command fails. Use the new `IResult.ValueOrNull` to get `null` instead;
+  custom `IResult` implementations must add it.
+- The untyped `Deconstruct` gives `null` rather than `default(T)` for a failed `Result<T>` or `UIActionResult<T>`,
+  and the one of `State` is an explicit `IResult` member.
+- `ListParser` keeps a trailing empty item: `"a,"` is `["a", ""]` rather than `["a"]`.
+- `Require()` uses the `MustExist` requirement declared by the type, if there is one.
+- `Add` of `HashSetSlim`, `RefHashSetSlim` and `SafeHashSetSlim` types returns `false` for a duplicate.
+- `StochasticCounter` stops at its bounds.
+- `Temporary<T>` is removed.
+- `ApiNullable8.From` returns `ApiNullable8<T>` rather than `ApiNullable<T>`.
+
+**Redis**
+- `RedisConnector` no longer replaces its connection after a disconnect, because StackExchange.Redis restores it,
+  along with the subscriptions. `Reconnect`, `WatchdogTestPeriod` and `WatchdogReconnectDelay` are removed,
+  `ReconnectDelays` is renamed to `ConnectRetryDelays`, `GetMultiplexer` returns the multiplexer itself, and
+  `RedisComponent<T>.GetTemporary` is removed: use `Get`. The connection factory isn't called again once
+  connected, so new credentials it could return aren't picked up.
+- `AddRedisDb<T>` doesn't replace the connector of the untyped `RedisDb`.
+
+**RestEase and dependency injection**
+- The handler turning HTTP 500 responses into exceptions is added only to the clients registered with
+  `AddClient`, not to every `IHttpClientFactory` client. `AddHttpMessageHandlerToAllClients()` brings the old behavior back.
+- `services.Configure<TOptions>(...)` callbacks accumulate. Fusion's overload used to drop the callback if the same
+  options were already configured.
+- `ReplaceFactory` wraps the last registration of any kind, not only a factory.
+
+**Interception and plugins**
+- `protected internal` virtual methods are proxied, and the interceptor of typed factories is transient.
+- `FileSystemPluginFinder` matches its exclusion regex against file names rather than full paths, and its
+  `CacheDir` is empty by default: the directory is resolved on use.
+
+### Added
+- `TypeRef.ResolveFilter` can reject a type name before the type is loaded. Set it if untrusted clients can send
+  polymorphic arguments. See
+  [Limiting the Types a Client Can Name](./PartR-Serialization.md#limiting-the-types-a-client-can-name).
+- `RpcServerPeerPool` limits the number of disconnected server peers.
+- `RpcLimits.ReconnectCallTimeout` (30 seconds): if a peer doesn't reply to `$sys.Reconnect` in time, the calls with
+  `AllowResend` are resent, and the others fail.
+- `Invalidation.IsActiveOrCapturing`, `User.WithoutIdentitySecrets()` and `ValueTaskExt.AsTaskSafely`.
+- `StatefulComponentBase.OwnsState`: set it to `false` if the state is shared, so the component won't dispose it.
+
+### Changed
+- The command duration metric has a new `reroute` outcome, and a cancellation that the caller didn't ask for is
+  an `error` rather than `cancel`, so check your dashboards and alerts.
+- `ComputedStateComponent` uses `UseParametersSetAsyncRenderPoint` for its second render point again, so render
+  counts change for components that enable only one of the two.
+- TypeScript stream senders use the same defaults as .NET: an ack period of 30 and an ack advance of 61, rather
+  than 256 and 128.
+- MemoryPack 1.22.0 is the minimum version now. It fixes reads outside of the buffer on malformed data
+  ([GHSA-4pfq-6gc2-qch5](https://github.com/Cysharp/MemoryPack/security/advisories/GHSA-4pfq-6gc2-qch5)), also in your own
+  `VersionTolerant` types. The binary format is the same. On targets older than .NET 10, its generator warns about
+  `DateTimeOffset` members (`MEMPACK043`), because their layout depends on the runtime.
+- `ActualLab.Core` no longer depends on the `Microsoft.Extensions.Configuration` packages.
+
+### Documentation
+- [Memory management](./PartF-MM.md) describes the lifetime of remote computed values.
+- The [commands](./PartC-CI.md) docs warn about exposing methods that accept any command via RPC.
+- The [authentication](./PartAA.md) docs say that Fusion's authentication is a prototype to build on.
+
+### Fixed
+
+**RPC and Fusion clients**
+- The RPC call of a remote computed value is released once nothing references the value. Previously every value
+  that wasn't invalidated stayed in memory and in the call lists of both peers. TypeScript clients no longer
+  evict compute calls as completed ones.
+- An idle peer no longer keeps its last inbound call in memory, with its computed value and everything
+  the value depends on. Cancellation callbacks see `RpcInboundContext.Current` of their own call.
+- A peer could stay "connected" to a dead connection forever, because concurrent `Cancel` and
+  `CancelAndDisposeSilently` calls could drop cancellation callbacks.
+- A new non-reconnectable stream could fail right after connecting, and a stream sent from TypeScript to .NET
+  didn't survive a reconnect.
+- A stream sender stops its source as soon as the client is done, even while the source is pending.
+- Value-type items of polymorphic streams are delivered.
+- A call cancelled before it's sent isn't sent, a call whose message can't be prepared fails instead of
+  hanging, and a reconnect doesn't make the server send the same result twice.
+- An error in one call's routing or delay handler doesn't affect other calls.
+- A new connection of a server peer doesn't wait for the handshake of the one it replaces.
+- A failed cache write doesn't fail the call, and an explicit flush of the remote computed cache can't deadlock.
+
+**Security and untrusted input**
+- Malformed or deeply nested data fails with an exception instead of a stack overflow or
+  a read outside of the buffer, in the MemoryPack formatters, the LZ4 decoder and serialized envelopes.
+- Arguments of abstract types are checked on every call from a non-backend peer, so a backend command
+  can't be passed as an argument of another type.
+- The size limit that applies before the handshake covers decompressed frames.
+- The redirect for an invalid session stays on the same site, and `RedirectUrlHelper` accepts only `http` and
+  `https` URLs.
+- Sanitized values are masked in the command payload on traces, and the query is masked in the
+  WebSocket server's logs on .NET Framework.
+
+**Commands and invalidation**
+- Recorded calls of inherited and overloaded methods are invalidated properly, and invalidation failures of
+  `ValueTask<T>` methods are reported.
+- Handlers of a service added twice are registered once, and `[DeferredInvalidationMode]` works on
+  `ICommandHandler<T>` implementations.
+- Client interfaces sharing an inherited compute method have their own options.
+- `ComputedCancellationReprocessingOptions.None` turns the retries off; it still allowed one before.
+- Operation scopes and deferred invalidation contexts can't be opened while invalidations are captured, same as
+  during invalidation.
+
+**Entity Framework**
+- `DbEntityResolver` no longer queries the keys left from earlier batches.
+- Operation and event log trimmers work with EF Core versions without `ExecuteDeleteAsync`.
+- A transient error wrapped into `RetryLimitExceededException` is retried.
+- Paging extensions support nullable keys.
+
+**Servers and Blazor**
+- `AddAuthControllers` registers everything `AuthController` needs.
+- `exposeBackend: true` keeps the RPC server options configured earlier.
+- Render mode URLs work when the app is hosted under a sub-path.
+- `StatefulComponentBase` removes its state event handler on disposal, `SuspendStateHasChanged` suspends renders, and
+  a component may override a parameter of its base type.
+
+**Core, serialization and plugins**
+- `IndexOf` and `LastIndexOf` for `IReadOnlyList<T>` no longer overflow the stack for `List<T>`.
+- The untyped `Deconstruct` of a failed `Computed<T>` or state returns the error instead of throwing it.
+- `Connector<T>` doesn't publish a connection that was dropped right after it was established.
+- Serializing an argument list while another one is being serialized on the same thread doesn't corrupt it.
+- `NewtonsoftJsonSerializer` reads characters that don't fit into the caller's buffer.
+- Method parameters named like something in the generated code don't break generated proxies and TypeScript clients.
+- A native DLL in the plugin folder and a corrupted plugin cache don't fail the startup.
+- A failed subscription of `RedisSubBase` descendants, such as `RedisActionSub`, can be retried.
+- Many smaller fixes in `ActualLab.Core` types, such as `ArrayBuffer<T>`, `RefHolder`, `RadixHeapSet` and `ExceptionExt`.
+
 ## 16.2.63+d59064f79 | npm: 16.2.63
 
 Release date: 2026-12-22
