@@ -5,7 +5,7 @@ namespace ActualLab.Redis;
 /// <summary>
 /// Lazily resolves and caches a Redis component of type <typeparamref name="T"/>
 /// (such as <see cref="IDatabase"/> or <see cref="ISubscriber"/>) from a
-/// <see cref="RedisConnector"/>, automatically reconnecting when needed.
+/// <see cref="RedisConnector"/>.
 /// </summary>
 public sealed class RedisComponent<T>(RedisConnector connector, Func<IConnectionMultiplexer, T> factory)
 {
@@ -14,7 +14,7 @@ public sealed class RedisComponent<T>(RedisConnector connector, Func<IConnection
 #else
     private readonly object _lock = new();
 #endif
-    private Task<Temporary<T>>? _resultTask;
+    private Task<T>? _resultTask; // Written under _lock
 
     public RedisComponent(RedisDb redisDb, Func<IConnectionMultiplexer, T> factory)
         : this(redisDb.Connector, factory)
@@ -22,59 +22,23 @@ public sealed class RedisComponent<T>(RedisConnector connector, Func<IConnection
 
     public ValueTask<T> Get(CancellationToken cancellationToken = default)
     {
-        var valueTask = GetTemporary(cancellationToken);
-        return valueTask.IsCompletedSuccessfully
-            ? new ValueTask<T>(valueTask.Result.Value)
-            : Unwrap(valueTask);
+        var resultTask = Volatile.Read(ref _resultTask);
+        if (resultTask is null || resultTask.IsFaultedOrCancelled())
+            lock (_lock) {
+                resultTask = _resultTask;
+                if (resultTask is null || resultTask.IsFaultedOrCancelled()) {
+                    resultTask = Create();
+                    Volatile.Write(ref _resultTask, resultTask);
+                }
+            }
 
-        static async ValueTask<T> Unwrap(ValueTask<Temporary<T>> valueTask1)
-        {
-            var (result, _) = await valueTask1.ConfigureAwait(false);
-            return result;
-        }
-    }
-
-    public ValueTask<Temporary<T>> GetTemporary(CancellationToken cancellationToken = default)
-    {
-        if (TryGetTask(out var resultTask))
-            return resultTask.WaitAsync(cancellationToken).ToValueTask();
-
-        lock (_lock) {
-            if (TryGetTask(out resultTask))
-                return resultTask.WaitAsync(cancellationToken).ToValueTask();
-
-            resultTask = NewTask();
-            Volatile.Write(ref _resultTask, resultTask); // TryGetTask reads it lock-free
-            return resultTask.ToValueTask();
-        }
+        return resultTask.IsCompletedSuccessfully
+            ? new ValueTask<T>(resultTask.GetAwaiter().GetResult())
+            : new ValueTask<T>(resultTask.WaitAsync(cancellationToken));
     }
 
     // Private methods
 
-    private bool TryGetTask([NotNullWhen(true)] out Task<Temporary<T>>? resultTask)
-    {
-        resultTask = _resultTask;
-        if (resultTask is null)
-            return false;
-
-        if (!resultTask.IsCompletedSuccessfully)
-            return true;
-
-        var (_, goneToken) = resultTask.GetAwaiter().GetResult();
-        return !goneToken.IsCancellationRequested;
-    }
-
-    private async Task<Temporary<T>> NewTask()
-    {
-        while (true) {
-            try {
-                var (multiplexer, goneToken) = await connector.GetMultiplexer().ConfigureAwait(false);
-                var result = factory.Invoke(multiplexer);
-                return (result, goneToken);
-            }
-            catch {
-                // Intended
-            }
-        }
-    }
+    private async Task<T> Create()
+        => factory.Invoke(await connector.GetMultiplexer().ConfigureAwait(false));
 }

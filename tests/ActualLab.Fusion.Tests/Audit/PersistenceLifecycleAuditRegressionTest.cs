@@ -50,9 +50,7 @@ public class PersistenceLifecycleAuditRegressionTest
         multiplexer
             .Setup(x => x.GetSubscriber(It.IsAny<object>()))
             .Returns(subscriber.Object);
-        var connector = new RedisConnector(() => Task.FromResult(multiplexer.Object)) {
-            WatchdogTestPeriod = default,
-        };
+        var connector = new RedisConnector(() => Task.FromResult(multiplexer.Object));
         var streamer = new RedisDb(connector).GetStreamer<int>("stream", new RedisStreamer<int>.Options {
             AppendCheckPeriod = TimeSpan.FromMilliseconds(20),
         });
