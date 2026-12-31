@@ -16,6 +16,7 @@ public ref struct ListParser
     public ReadOnlySpan<char> Source;
     public StringBuilder ItemBuilder;
     public int ItemIndex;
+    private bool _isAfterDelimiter;
     public string Item => ItemBuilder.ToString();
 
 #pragma warning disable RCS1242
@@ -40,6 +41,8 @@ public ref struct ListParser
         if (clearItemBuilder)
             ItemBuilder.Clear();
         ItemIndex++;
+        var isAfterDelimiter = _isAfterDelimiter;
+        _isAfterDelimiter = false;
         for (var index = 0; index < Source.Length; index++) {
             var c = Source[index];
             if (c == Escape) {
@@ -55,13 +58,14 @@ public ref struct ListParser
             }
             else if (c == Delimiter) {
                 Source = Source[(index + 1)..];
+                _isAfterDelimiter = true;
                 return true;
             }
             ItemBuilder.Append(Source[index]);
         }
 
         Source = Source[..0];
-        return ItemIndex == 1 || ItemBuilder.Length > 0;
+        return ItemIndex == 1 || isAfterDelimiter || ItemBuilder.Length > 0;
     }
 
     public void ParseNext(bool clearItemBuilder = true)

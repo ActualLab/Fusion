@@ -35,16 +35,25 @@ public sealed record RetryLogger(
         if (Log?.IsEnabled(LogLevel.Warning) != true)
             return;
 
-        var delayPart = retryDelay > TimeSpan.Zero ? $" in {retryDelay.ToShortString()}" : "";
+        if (retryDelay <= TimeSpan.Zero) {
+            if (tryCount.HasValue)
+                Log.LogWarning(error,
+                    "{Action} failed (#{FailedTryCount}/{TryCount}), will retry",
+                    Action, failedTryCount, tryCount.GetValueOrDefault());
+            else
+                Log.LogWarning(error,
+                    "{Action} failed (#{FailedTryCount}), will retry",
+                    Action, failedTryCount);
+            return;
+        }
+
         if (tryCount.HasValue)
             Log.LogWarning(error,
-                // ReSharper disable once TemplateIsNotCompileTimeConstantProblem
-                "{Action} failed (#{FailedTryCount}/{TryCount}), will retry" + delayPart,
-                Action, failedTryCount, tryCount.GetValueOrDefault());
+                "{Action} failed (#{FailedTryCount}/{TryCount}), will retry in {RetryDelay}",
+                Action, failedTryCount, tryCount.GetValueOrDefault(), retryDelay.ToShortString());
         else
             Log.LogWarning(error,
-                // ReSharper disable once TemplateIsNotCompileTimeConstantProblem
-                "{Action} failed (#{FailedTryCount}), will retry" + delayPart,
-                Action, failedTryCount);
+                "{Action} failed (#{FailedTryCount}), will retry in {RetryDelay}",
+                Action, failedTryCount, retryDelay.ToShortString());
     }
 }

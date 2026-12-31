@@ -26,9 +26,19 @@ public interface IPluginInstanceHandle<out TPluginImpl> : IPluginInstanceHandle
 public class PluginInstanceHandle<TPluginImpl> : IPluginInstanceHandle<TPluginImpl>
     where TPluginImpl : notnull
 {
+    private readonly object _lock = new();
     private Lazy<TPluginImpl>? _lazyInstance;
-    public TPluginImpl Instance =>
-        (_lazyInstance ?? throw new ObjectDisposedException(GetType().Name)).Value;
+
+    public TPluginImpl Instance {
+        get {
+            if (_lazyInstance is { IsValueCreated: true } lazyInstance)
+                return lazyInstance.Value;
+
+            lock (_lock) // Dispose must wait for the running plugin constructor
+                return (_lazyInstance ?? throw new ObjectDisposedException(GetType().Name)).Value;
+        }
+    }
+
     // ReSharper disable once HeapView.BoxingAllocation
     object IPluginInstanceHandle.Instance => Instance;
 
@@ -49,10 +59,13 @@ public class PluginInstanceHandle<TPluginImpl> : IPluginInstanceHandle<TPluginIm
     {
         if (!disposing) return;
 
-        var lazyInstance = _lazyInstance;
-        _lazyInstance = null;
-        var disposable = lazyInstance is null ? null : lazyInstance.Value as IDisposable;
-        disposable?.Dispose();
+        Lazy<TPluginImpl>? lazyInstance;
+        lock (_lock) {
+            lazyInstance = _lazyInstance;
+            _lazyInstance = null;
+        }
+        if (lazyInstance is { IsValueCreated: true, Value: IDisposable disposable })
+            disposable.Dispose();
     }
 
     public void Dispose()

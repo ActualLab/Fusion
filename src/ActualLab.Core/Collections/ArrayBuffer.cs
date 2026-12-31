@@ -155,6 +155,9 @@ public struct ArrayBuffer<T>
 
     public void EnsureCapacity(int capacity)
     {
+        if (capacity <= Capacity)
+            return;
+
         capacity = ComputeCapacity(capacity, Capacity);
         var newLease = Pool.Rent(capacity);
         Span.CopyTo(newLease.AsSpan());

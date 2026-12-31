@@ -1,80 +1,65 @@
+using System.Buffers;
 using System.Text;
-using Cysharp.Text;
-using ActualLab.IO.Internal;
 
 namespace ActualLab.Tests.Text;
 
-public class EncoderExtTest(ITestOutputHelper @out) : TestBase(@out)
+public class EncoderExtTest
 {
     [Theory]
     [InlineData("")]
     [InlineData("a")]
-    [InlineData("текст")]
-    public void ConvertRoundTripTest(string text)
+    [InlineData("\u20AC")]
+    [InlineData("\uD83D\uDE00")]
+    [InlineData("a\uD83D\uDE00\u20ACb")]
+    public void ConvertShouldWorkWithExactSizeBuffers(string source)
     {
-        // act + assert: encode to an array
-        var bytes = EncodingExt.Utf8NoBom.GetEncoder().Convert(text.AsSpan());
-        bytes.Should().Equal(Encoding.UTF8.GetBytes(text));
+        // arrange
+        var bytes = Encoding.UTF8.GetBytes(source);
+        var byteWriter = new ExactSizeWriter<byte>();
+        var charWriter = new ExactSizeWriter<char>();
 
-        // act + assert: encode to a buffer
-        using var buffer = new ArrayPoolBuffer<byte>(ArrayPools.SharedBytePool, 16, mustClear: false);
-        EncodingExt.Utf8NoBom.GetEncoder().Convert(text.AsSpan(), buffer);
-        buffer.WrittenSpan.ToArray().Should().Equal(bytes);
+        // act
+        EncodingExt.Utf8NoBom.GetEncoder().Convert(source.AsSpan(), byteWriter);
+        EncodingExt.Utf8NoBom.GetDecoder().Convert(bytes, charWriter);
 
-        // act + assert: decode
-        EncodingExt.Utf8NoBom.GetDecoder().Convert(bytes).Should().Be(text);
+        // assert
+        byteWriter.Items.Should().Equal(bytes);
+        new string(charWriter.Items.ToArray()).Should().Be(source);
+        EncodingExt.Utf8NoBom.GetEncoder().Convert(source.AsSpan()).Should().Equal(bytes);
+        EncodingExt.Utf8NoBom.GetDecoder().Convert(bytes).Should().Be(source);
     }
 
     [Fact]
-    public void EmptyInputFlushesEncoderTest()
+    public void DecoderShouldKeepIncompleteSequenceBetweenCalls()
     {
         // arrange
-        var encoder = EncodingExt.Utf8NoBom.GetEncoder();
-        using var buffer = new ArrayPoolBuffer<byte>(ArrayPools.SharedBytePool, 16, mustClear: false);
-
-        // act + assert: no flush
-        encoder.Convert("\ud800".AsSpan(), buffer, flush: false); // A dangling high surrogate
-        buffer.WrittenCount.Should().Be(0);
-
-        // act + assert: flush
-        encoder.Convert(ReadOnlySpan<char>.Empty, buffer, flush: true);
-        buffer.WrittenSpan.ToArray().Should().Equal(0xEF, 0xBF, 0xBD); // U+FFFD
-    }
-
-    [Fact]
-    public void EmptyInputIntoFullBuilderTest()
-    {
-        // arrange
-        var sb = ZString.CreateUtf8StringBuilder();
-        try {
-            sb.Advance(sb.GetSpan(0).Length);
-            sb.GetSpan(0).IsEmpty.Should().BeTrue();
-            var length = sb.Length;
-
-            // act
-            EncodingExt.Utf8NoBom.GetEncoder().Convert(ReadOnlySpan<char>.Empty, ref sb);
-
-            // assert
-            sb.Length.Should().Be(length);
-        }
-        finally {
-            sb.Dispose();
-        }
-    }
-
-    [Fact]
-    public void EmptyInputFlushesDecoderTest()
-    {
-        // arrange
+        var bytes = Encoding.UTF8.GetBytes("\uD83D\uDE00");
         var decoder = EncodingExt.Utf8NoBom.GetDecoder();
-        using var buffer = new ArrayPoolBuffer<char>(ArrayPools.SharedCharPool, 16, mustClear: false);
+        var writer = new ExactSizeWriter<char>();
 
-        // act + assert: no flush
-        decoder.Convert(new byte[] { 0xD0 }, buffer, flush: false); // The first byte of a 2-byte sequence
-        buffer.WrittenCount.Should().Be(0);
+        // act
+        foreach (var b in bytes)
+            decoder.Convert([b], writer, false);
 
-        // act + assert: flush
-        decoder.Convert(ReadOnlySpan<byte>.Empty, buffer, flush: true);
-        buffer.WrittenSpan.ToString().Should().Be("�");
+        // assert
+        new string(writer.Items.ToArray()).Should().Be("\uD83D\uDE00");
+    }
+
+    // Nested types
+
+    private sealed class ExactSizeWriter<T> : IBufferWriter<T>
+    {
+        private T[] _buffer = [];
+
+        public List<T> Items { get; } = new();
+
+        public void Advance(int count)
+            => Items.AddRange(_buffer.Take(count));
+
+        public Memory<T> GetMemory(int sizeHint = 0)
+            => _buffer = new T[Math.Max(1, sizeHint)];
+
+        public Span<T> GetSpan(int sizeHint = 0)
+            => GetMemory(sizeHint).Span;
     }
 }

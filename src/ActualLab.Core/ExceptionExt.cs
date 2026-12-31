@@ -40,7 +40,7 @@ public static class ExceptionExt
                     if (e is not null)
                         Traverse(list, e);
             }
-            if (ex.InnerException is { } ie)
+            else if (ex.InnerException is { } ie) // AggregateException.InnerException is InnerExceptions[0]
                 Traverse(list, ie);
             list.Add(ex);
         }
@@ -57,7 +57,10 @@ public static class ExceptionExt
             foreach (var e in ae.InnerExceptions)
                 if (Any(e, predicate))
                     return true;
+
+            return false; // AggregateException.InnerException is InnerExceptions[0]
         }
+
         return exception.InnerException is { } ie && Any(ie, predicate);
     }
 
@@ -80,10 +83,10 @@ public static class ExceptionExt
     public static T LogError<T>(this Exception error, ILogger? log, T replacement)
     {
 #if NET5_0_OR_GREATER
-        ExceptionDispatchInfo.SetCurrentStackTrace(error);
+        if (error.StackTrace is null) // SetCurrentStackTrace throws otherwise
+            ExceptionDispatchInfo.SetCurrentStackTrace(error);
 #endif
-        // ReSharper disable once TemplateIsNotCompileTimeConstantProblem
-        log?.LogError(error, error.Message);
+        log?.LogError(error, "{Message}", error.Message);
         return replacement;
     }
 
@@ -92,10 +95,10 @@ public static class ExceptionExt
     public static T LogWarning<T>(this Exception error, ILogger? log, T result)
     {
 #if NET5_0_OR_GREATER
-        ExceptionDispatchInfo.SetCurrentStackTrace(error);
+        if (error.StackTrace is null) // SetCurrentStackTrace throws otherwise
+            ExceptionDispatchInfo.SetCurrentStackTrace(error);
 #endif
-        // ReSharper disable once TemplateIsNotCompileTimeConstantProblem
-        log?.LogWarning(error, error.Message);
+        log?.LogWarning(error, "{Message}", error.Message);
         return result;
     }
 }

@@ -545,10 +545,6 @@ Marks a constructor as the preferred constructor for DI service activation.
 
 A marker class registered in DI containers to indicate that the service provider is used in a test environment.
 
-###### `ConfigurationExt`
-
-Extension methods for `IConfiguration` to bind and validate settings.
-
 ###### `ServiceCollectionExt`
 
 Extension methods for `IServiceCollection`.
@@ -1988,6 +1984,11 @@ Retains RPC proxy and serialization code that would otherwise be trimmed by the 
 ## ActualLab.Rpc.Server
 
 ### ActualLab.Rpc.Server
+
+###### `ConfigurationExt`, `SettingsServiceCollectionExt`
+
+Extension methods for `IConfiguration` and `IServiceCollection` to bind, validate and register settings
+(in the `ActualLab.DependencyInjection` namespace).
 
 ###### `RpcHttpServer`
 

@@ -115,4 +115,15 @@ public class VersionSetTest(ITestOutputHelper @out) : TestBase(@out)
         }
         return [];
     }
+
+    [Fact]
+    public void ParseShouldSkipEmptyItems()
+    {
+        // act
+        var isParsed = VersionSet.TryParse("a=1.0,,b=2.0,", out var versions);
+
+        // assert
+        isParsed.Should().BeTrue();
+        versions.Should().Be(new VersionSet(("a", "1.0"), ("b", "2.0")));
+    }
 }

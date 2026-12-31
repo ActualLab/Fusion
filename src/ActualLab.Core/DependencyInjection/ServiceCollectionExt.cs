@@ -1,8 +1,6 @@
-using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 using ActualLab.DependencyInjection.Internal;
-using ActualLab.Internal;
 
 namespace ActualLab.DependencyInjection;
 
@@ -43,7 +41,7 @@ public static class ServiceCollectionExt
             throw new ArgumentNullException(nameof(configureOptions));
 
         services.AddOptions();
-        services.TryAddSingleton<IConfigureOptions<TOptions>>(
+        services.AddSingleton<IConfigureOptions<TOptions>>(
             c => new ConfigureAllNamedOptions<TOptions>(c, configureOptions));
         return services;
     }
@@ -138,29 +136,6 @@ public static class ServiceCollectionExt
         services.TryAdd(descriptor);
         return services;
     }
-
-    // AddSettings
-
-    [RequiresUnreferencedCode(UnreferencedCode.Reflection)]
-    public static IServiceCollection AddSettings<TSettings>(
-        this IServiceCollection services,
-        bool mustValidate = true)
-        where TSettings : class, new()
-        => services.AddSingleton<TSettings>(c => {
-            var cfg = c.GetRequiredService<IConfiguration>();
-            return cfg.GetSettings<TSettings>(mustValidate);
-        });
-
-    [RequiresUnreferencedCode(UnreferencedCode.Reflection)]
-    public static IServiceCollection AddSettings<TSettings>(
-        this IServiceCollection services,
-        string? sectionName,
-        bool mustValidate = true)
-        where TSettings : class, new()
-        => services.AddSingleton<TSettings>(c => {
-            var cfg = c.GetRequiredService<IConfiguration>();
-            return cfg.GetSettings<TSettings>(sectionName, mustValidate);
-        });
 
     // FindInstance, AddInstance
 

@@ -17,8 +17,8 @@ public static class ReadOnlyListExt
         if (source is T[] array && ReferenceEquals(comparer, defaultComparer))
             return Array.IndexOf(array, value);
 
-        if (source is List<T> list)
-            return list.IndexOf(value, comparer);
+        if (source is List<T> list && ReferenceEquals(comparer, defaultComparer))
+            return list.IndexOf(value);
 
         var index = 0;
         foreach (var item in source) {
@@ -41,8 +41,8 @@ public static class ReadOnlyListExt
         comparer ??= defaultComparer;
         if (source is T[] array && ReferenceEquals(comparer, defaultComparer))
             return Array.LastIndexOf(array, value);
-        if (source is List<T> list)
-            return list.LastIndexOf(value, comparer);
+        if (source is List<T> list && ReferenceEquals(comparer, defaultComparer))
+            return list.LastIndexOf(value);
 
         var lastIndex = -1;
         var index = 0;

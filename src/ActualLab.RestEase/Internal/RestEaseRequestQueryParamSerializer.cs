@@ -84,7 +84,7 @@ public class RestEaseRequestQueryParamSerializer : RequestQueryParamSerializer
 
         // Complex type
         var prefix = name.IsNullOrEmpty() ? "" : $"{name}.";
-        var properties = value.GetType().GetProperties();
+        var properties = value.GetType().GetProperties(BindingFlags.Public | BindingFlags.Instance);
         foreach (var property in properties) {
             if (!property.CanRead || property.GetIndexParameters().Length != 0)
                 continue;

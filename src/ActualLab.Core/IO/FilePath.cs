@@ -114,13 +114,13 @@ public readonly partial struct FilePath : IEquatable<FilePath>, IComparable<File
         => s2.IsNullOrEmpty()
             ? s1
             : Path.IsPathFullyQualified(s2)
-                ? throw new ArgumentOutOfRangeException(s2)
+                ? throw new ArgumentOutOfRangeException(nameof(s2))
                 : Path.Join(s1, s2);
 #else
         => s2.IsNullOrEmpty()
             ? s1
             : PathCompatExt.IsPathFullyQualified(s2)
-                ? throw new ArgumentOutOfRangeException(s2)
+                ? throw new ArgumentOutOfRangeException(nameof(s2))
                 : PathCompatExt.Join(s1, s2);
 #endif
 }

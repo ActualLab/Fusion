@@ -101,4 +101,25 @@ public class ArrayBufferTest
             }
         });
     }
+
+    [Fact]
+    public void EnsureCapacityShouldKeepBufferWhenItFits()
+    {
+        // arrange
+        var b = ArrayBuffer<int>.Lease(true, 16);
+        try {
+            b.Add(1);
+            var buffer = b.Buffer;
+
+            // act
+            b.EnsureCapacity(b.Capacity);
+
+            // assert
+            b.Buffer.Should().BeSameAs(buffer);
+            b.ToArray().Should().Equal(1);
+        }
+        finally {
+            b.Release();
+        }
+    }
 }

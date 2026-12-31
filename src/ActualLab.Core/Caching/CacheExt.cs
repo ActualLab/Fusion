@@ -11,7 +11,7 @@ public static class CacheExt
         [EnumeratorCancellation] CancellationToken cancellationToken = default)
         where TKey : notnull
     {
-        await foreach (var key in keys.ConfigureAwait(false)) {
+        await foreach (var key in keys.WithCancellation(cancellationToken).ConfigureAwait(false)) {
             var valueOpt = await cache.TryGet(key, cancellationToken).ConfigureAwait(false);
             yield return valueOpt.IsSome(out var value) ? value : throw new KeyNotFoundException();
         }
@@ -23,7 +23,7 @@ public static class CacheExt
         [EnumeratorCancellation] CancellationToken cancellationToken = default)
         where TKey : notnull
     {
-        await foreach (var key in keys.ConfigureAwait(false))
+        await foreach (var key in keys.WithCancellation(cancellationToken).ConfigureAwait(false))
             yield return await cache.TryGet(key, cancellationToken).ConfigureAwait(false);
     }
 }

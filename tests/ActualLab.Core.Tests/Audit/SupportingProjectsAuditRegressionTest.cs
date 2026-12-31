@@ -101,6 +101,17 @@ public class SupportingProjectsAuditRegressionTest
     }
 
     [Fact]
+    public void QuerySerializerShouldIgnoreStaticProperties()
+    {
+        var serializer = new ExposedQuerySerializer();
+
+        var result = serializer.SerializeComplex("model", new ModelWithStaticProperty());
+
+        Assert.Single(result);
+        Assert.Equal("value", result["model.Name"]);
+    }
+
+    [Fact]
     public void QuerySerializerShouldIgnoreUnreadableProperties()
     {
         var serializer = new ExposedQuerySerializer();
@@ -188,6 +199,12 @@ public class SupportingProjectsAuditRegressionTest
     {
         public string Name => "value";
         public string this[int index] => index.ToString(CultureInfo.InvariantCulture);
+    }
+
+    private sealed class ModelWithStaticProperty
+    {
+        public static string Default => "default";
+        public string Name => "value";
     }
 
     private sealed class WriteOnlyModel

@@ -102,7 +102,7 @@ public readonly partial record struct CpuTimestamp(
                 }
                 else {
                     // .NET Framework
-                    TickFrequency = 10_000_000;
+                    TickFrequency = Stopwatch.Frequency;
                     GetTimestamp = Stopwatch.GetTimestamp;
                 }
             }

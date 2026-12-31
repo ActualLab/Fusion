@@ -30,4 +30,22 @@ public class RefHolderTest
         // assert
         holder.IsEmpty.Should().BeTrue();
     }
+
+    [Fact]
+    public void DoubleDisposeShouldBeNoOp()
+    {
+        // arrange
+        var holder = new RefHolder(1);
+        var hold = holder.Hold("a");
+        var otherHold = holder.Hold("b");
+
+        // act
+        hold.Dispose();
+        hold.Dispose();
+
+        // assert
+        holder.IsEmpty.Should().BeFalse();
+        otherHold.Dispose();
+        holder.IsEmpty.Should().BeTrue();
+    }
 }

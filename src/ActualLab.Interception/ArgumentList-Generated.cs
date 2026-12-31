@@ -181,7 +181,8 @@ public sealed record ArgumentListG1<T0> : ArgumentList1
 {
     private static ArgumentListType? _cachedType;
     // ReSharper disable once InconsistentNaming
-    private static ArgumentListType _type => _cachedType ??= ArgumentListType.Get(typeof(T0));
+    private static ArgumentListType _type
+        => _cachedType ??= ArgumentListType.Get(true, typeof(T0));
 
     private T0 _item0;
 
@@ -787,7 +788,8 @@ public sealed record ArgumentListG2<T0, T1> : ArgumentList2
 {
     private static ArgumentListType? _cachedType;
     // ReSharper disable once InconsistentNaming
-    private static ArgumentListType _type => _cachedType ??= ArgumentListType.Get(typeof(T0), typeof(T1));
+    private static ArgumentListType _type
+        => _cachedType ??= ArgumentListType.Get(true, typeof(T0), typeof(T1));
 
     private T0 _item0;
     private T1 _item1;
@@ -1528,7 +1530,8 @@ public sealed record ArgumentListG3<T0, T1, T2> : ArgumentList3
 {
     private static ArgumentListType? _cachedType;
     // ReSharper disable once InconsistentNaming
-    private static ArgumentListType _type => _cachedType ??= ArgumentListType.Get(typeof(T0), typeof(T1), typeof(T2));
+    private static ArgumentListType _type
+        => _cachedType ??= ArgumentListType.Get(true, typeof(T0), typeof(T1), typeof(T2));
 
     private T0 _item0;
     private T1 _item1;
@@ -2402,7 +2405,8 @@ public sealed record ArgumentListG4<T0, T1, T2, T3> : ArgumentList4
 {
     private static ArgumentListType? _cachedType;
     // ReSharper disable once InconsistentNaming
-    private static ArgumentListType _type => _cachedType ??= ArgumentListType.Get(typeof(T0), typeof(T1), typeof(T2), typeof(T3));
+    private static ArgumentListType _type
+        => _cachedType ??= ArgumentListType.Get(true, typeof(T0), typeof(T1), typeof(T2), typeof(T3));
 
     private T0 _item0;
     private T1 _item1;

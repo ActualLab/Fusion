@@ -37,6 +37,7 @@ public class UIActionResult<T>(UIAction<T> action, Result<T> result, Moment comp
     // IResult<T> implementation
     public T Value => Result.Value;
     object? IResult.Value => (Result as IResult).Value;
+    object? IResult.ValueOrNull => (Result as IResult).ValueOrNull;
     public T? ValueOrDefault => Result.ValueOrDefault;
     public Exception? Error => Result.Error;
     public bool HasValue => Result.HasValue;

@@ -6,6 +6,7 @@ namespace ActualLab.Collections;
 /// <summary>
 /// An immutable, serializable set of named options.
 /// Consider using <see cref="PropertyBag"/> instead.
+/// Deserialize it only from trusted input: the data names the .NET types to create.
 /// </summary>
 #if !NET5_0
 [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.All)]

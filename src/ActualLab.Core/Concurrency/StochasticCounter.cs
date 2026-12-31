@@ -57,12 +57,14 @@ public struct StochasticCounter
 
     // Overloads with random
 
+    // The value may exceed max by up to Precision - 1: a sampled increment that crosses max must stay,
+    // otherwise the value never reaches max, and unsampled calls succeed forever
     public bool TryIncrement(int random, int max)
     {
-        if (Volatile.Read(ref _value) > max)
+        if (Volatile.Read(ref _value) >= max)
             return false;
 
-        if (Increment(random) is { } value && value > max) {
+        if (Increment(random) is { } value && value - Precision >= max) {
             Interlocked.Add(ref _value, -Precision); // Revert increment
             return false;
         }
@@ -72,10 +74,10 @@ public struct StochasticCounter
 
     public bool TryDecrement(int random, int min)
     {
-        if (Volatile.Read(ref _value) < min)
+        if (Volatile.Read(ref _value) <= min)
             return false;
 
-        if (Decrement(random) is { } value && value < min) {
+        if (Decrement(random) is { } value && value + Precision <= min) {
             Interlocked.Add(ref _value, Precision); // Revert decrement
             return false;
         }

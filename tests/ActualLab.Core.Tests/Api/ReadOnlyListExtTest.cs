@@ -133,4 +133,20 @@ public class ReadOnlyListExtTest(ITestOutputHelper @out) : TestBase(@out)
         a.WithUpdate(i => i != 5, i => i + 100).Should().BeEquivalentTo([100, 101, 102, 103, 104], o => o.WithStrictOrdering());
         a.Should().BeEquivalentTo([0, 1, 2, 3, 4], o => o.WithStrictOrdering());
     }
+
+    [Fact]
+    public void IndexOfShouldUseCustomComparerForLists()
+    {
+        // arrange
+        IReadOnlyList<string> list = new List<string> { "a", "B", "b" };
+        var comparer = StringComparer.OrdinalIgnoreCase;
+
+        // act + assert
+        list.IndexOf("b", comparer).Should().Be(1);
+        list.LastIndexOf("B", comparer).Should().Be(2);
+        list.IndexOf("b").Should().Be(2);
+        list.LastIndexOf("B").Should().Be(1);
+        list.IndexOf("c", comparer).Should().Be(-1);
+        list.LastIndexOf("c", comparer).Should().Be(-1);
+    }
 }

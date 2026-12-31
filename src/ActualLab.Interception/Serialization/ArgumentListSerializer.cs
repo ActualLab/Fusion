@@ -18,46 +18,41 @@ public abstract class ArgumentListSerializer
 
     public byte[] Serialize(ArgumentList arguments, bool needsPolymorphism)
     {
-        var buffer = GetWriteBuffer();
-        try {
-            Serialize(arguments, needsPolymorphism, buffer);
-            return GetWriteBufferMemory(buffer).ToArray();
-        }
-        finally {
-            buffer.Reset();
-        }
+        using var buffer = new ArrayPoolBuffer<byte>(WriteBufferCapacity, false);
+        Serialize(arguments, needsPolymorphism, buffer);
+        return buffer.ToArray();
     }
 
     public ArgumentList Deserialize(ReadOnlyMemory<byte> data, ArgumentListType argumentListType, bool needsPolymorphism)
     {
-        var buffer = GetWriteBuffer();
-        try {
-            var arguments = argumentListType.Factory.Invoke();
-            Deserialize(ref arguments, needsPolymorphism, data);
-            return arguments;
-        }
-        finally {
-            buffer.Reset();
-        }
+        var arguments = argumentListType.Factory.Invoke();
+        Deserialize(ref arguments, needsPolymorphism, data);
+        return arguments;
     }
 
-    // Gets a thread-local write buffer for cases where caller needs to serialize arguments independently
+    // Takes the thread-local write buffer, so a nested call made during the serialization gets another one.
+    // GetWriteBufferMemory puts it back.
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static ArrayPoolBuffer<byte> GetWriteBuffer()
-        => ArrayPoolBuffer<byte>.NewOrRenew(ref _writeBuffer, WriteBufferCapacity, WriteBufferReplaceCapacity, false);
+    {
+        var buffer = _writeBuffer;
+        _writeBuffer = null;
+        return ArrayPoolBuffer<byte>.NewOrRenew(ref buffer, WriteBufferCapacity, WriteBufferReplaceCapacity, false);
+    }
 
-    // Gets the written memory from the buffer, handling copy-on-small-size for pooled buffers
+    // The buffer must come from GetWriteBuffer, and it can't be used after this call
     public static ReadOnlyMemory<byte> GetWriteBufferMemory(ArrayPoolBuffer<byte> buffer)
     {
         var memory = buffer.WrittenMemory;
-        if (!ReferenceEquals(buffer, _writeBuffer))
-            return memory; // This buffer isn't pooled, so it's safe to return its memory directly
+        if (memory.Length > CopyThreshold)
+            return memory; // The result owns the buffer's array now, so the buffer can't be reused
 
-        if (memory.Length <= CopyThreshold)
-            return memory.ToArray();
-
-        _writeBuffer = null;
-        return memory; // We don't copy the memory here, but also "release" the buffer
+        var result = memory.ToArray();
+        if (_writeBuffer is null)
+            _writeBuffer = buffer;
+        else
+            buffer.Dispose(); // A nested call has already put its own buffer back
+        return result;
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]

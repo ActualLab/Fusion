@@ -1,3 +1,4 @@
+using ActualLab.Interception.Internal;
 using ActualLab.Interception.Serialization.Internal;
 using ActualLab.IO.Internal;
 
@@ -21,7 +22,9 @@ public sealed class TextArgumentListSerializer(ITextSerializer baseSerializer) :
     public override void Serialize(ArgumentList arguments, bool needsPolymorphism, ArrayPoolBuffer<byte> buffer)
     {
         // Items are serialized with Read/WriteUnscoped in a single scope per argument list
-        var writer = _utf8Buffer ??= new Utf8TextWriter();
+        // The writer is taken, so a nested call made by an item's serializer gets another one
+        var writer = _utf8Buffer ?? new Utf8TextWriter();
+        _utf8Buffer = null;
         using var _ = new ByteSerializer.Scope(BaseSerializerRoot);
         try {
             var itemTypes = arguments.Type.ItemTypes;
@@ -55,7 +58,12 @@ public sealed class TextArgumentListSerializer(ITextSerializer baseSerializer) :
             buffer.Advance(span.Length);
         }
         finally {
-            writer.Renew(Utf8BufferReplaceCapacity);
+            if (_utf8Buffer is null) {
+                writer.Renew(Utf8BufferReplaceCapacity);
+                _utf8Buffer = writer;
+            }
+            else
+                writer.Dispose(); // A nested call has already put its own writer back
         }
     }
 
@@ -73,13 +81,28 @@ public sealed class TextArgumentListSerializer(ITextSerializer baseSerializer) :
             object? item;
             if (needsPolymorphism && IsPolymorphic(type)) {
                 var itemType = TextTypeSerializer.ReadDerivedItemType(ref data, type);
-                item = itemType != typeof(NullValue)
-                    ? BaseSerializer.ReadDelimitedUnscoped(ref data, itemType, Delimiter)
-                    : null;
+                if (itemType != typeof(NullValue))
+                    item = BaseSerializer.ReadDelimitedUnscoped(ref data, itemType, Delimiter);
+                else {
+                    item = null;
+                    SkipDelimiter(ref data);
+                }
             }
             else
                 item = BaseSerializer.ReadDelimitedUnscoped(ref data, type, Delimiter);
             arguments.SetUntyped(i, item);
         }
+    }
+
+    // Private methods
+
+    private static void SkipDelimiter(ref ReadOnlyMemory<byte> data)
+    {
+        if (data.IsEmpty)
+            return; // The last item has no delimiter
+        if (data.Span[0] != Delimiter)
+            throw Errors.InvalidItemTypeFormat();
+
+        data = data[1..];
     }
 }

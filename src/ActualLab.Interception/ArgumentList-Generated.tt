@@ -184,7 +184,8 @@ public sealed record <#=className#> : ArgumentList<#=itemCount#>
 <# if (simpleItemCount == 0) { #>
     private static ArgumentListType? _cachedType;
     // ReSharper disable once InconsistentNaming
-    private static ArgumentListType _type => _cachedType ??= ArgumentListType.Get(<#=ItemList("typeof(T{0})", genericItemCount)#>);
+    private static ArgumentListType _type
+        => _cachedType ??= ArgumentListType.Get(true, <#=ItemList("typeof(T{0})", genericItemCount)#>);
 <# } else { #>
     private readonly ArgumentListType _type;
 <# } #>

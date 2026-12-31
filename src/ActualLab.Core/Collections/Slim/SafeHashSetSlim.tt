@@ -1,0 +1,221 @@
+<#@ template debug="false" hostspecific="false" language="C#" #>
+<#@ output extension=".cs" encoding="utf-8" #>
+<#@ assembly Name="System.Core.dll" #>
+<#@ import namespace="System.Linq" #>
+<#
+    const int maxItemCount = 4;
+#>
+namespace ActualLab.Collections.Slim;
+<#
+    for (var itemCount = 1; itemCount <= maxItemCount; itemCount++) {
+        var className = $"SafeHashSetSlim{itemCount}<T>";
+        var elements = itemCount == 1 ? "1 item" : $"{itemCount} items";
+        var indexes = Enumerable.Range(1, itemCount).ToArray();
+        var items = indexes.Select(i => itemCount == 1 ? "_item" : $"_tuple.Item{i}").ToArray();
+        var storage = itemCount == 1 ? "_item" : "_tuple";
+        var storageType = itemCount == 1 ? "T" : $"({string.Join(", ", indexes.Select(_ => "T"))})";
+        var emptyStorage = itemCount == 1 ? "default!" : "default";
+#>
+
+/// <summary>
+/// A thread-safe compact <see cref="IHashSetSlim{T}"/> that stores up to <#= elements #> inline
+/// before falling back to an <see cref="ImmutableHashSet{T}"/>.
+/// </summary>
+public struct <#= className #> : IHashSetSlim<T>
+    where T : notnull
+{
+    private int _count;
+    private <#= storageType #> <#= storage #>;
+    private ImmutableHashSet<T>? _set;
+
+    private readonly bool HasSet {
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        get => _set is not null;
+    }
+
+    public readonly int Count {
+        get {
+            if (HasSet) return _set!.Count;
+            return _count;
+        }
+    }
+
+    public readonly bool Contains(T item)
+    {
+        if (HasSet) return _set!.Contains(item);
+<#
+        foreach (var i in indexes) {
+#>
+        if (_count >= <#= i #> && EqualityComparer<T>.Default.Equals(<#= items[i - 1] #>, item)) return true;
+<#
+        }
+#>
+        return false;
+    }
+
+    public bool Add(T item)
+    {
+        if (HasSet) {
+            var set = _set!.Add(item);
+            if (set == _set) return false;
+            _set = set;
+            return true;
+        }
+
+<#
+        foreach (var i in indexes) {
+#>
+        // Item <#= i #>
+        if (_count < <#= i #>) {
+            <#= items[i - 1] #> = item;
+            _count++;
+            return true;
+        }
+        if (EqualityComparer<T>.Default.Equals(<#= items[i - 1] #>, item))
+            return false;
+
+<#
+        }
+#>
+        _set = ImmutableHashSet<T>.Empty
+<#
+        foreach (var item in items) {
+#>
+            .Add(<#= item #>)
+<#
+        }
+#>
+            .Add(item);
+        <#= storage #> = <#= emptyStorage #>;
+        return true;
+    }
+
+    public bool Remove(T item)
+    {
+        if (HasSet) {
+            var set = _set!.Remove(item);
+            if (set == _set) return false;
+            _set = set;
+            return true;
+        }
+
+<#
+        foreach (var i in indexes) {
+            var otherItems = items.Where((_, index) => index != i - 1);
+            var newStorage = itemCount == 1
+                ? "default!"
+                : $"({string.Join(", ", otherItems)}, default)!";
+#>
+        // Item <#= i #>
+        if (_count < <#= i #>) return false;
+        if (EqualityComparer<T>.Default.Equals(<#= items[i - 1] #>, item)) {
+            <#= storage #> = <#= newStorage #>;
+            _count--;
+            return true;
+        }
+
+<#
+        }
+#>
+        return false;
+    }
+
+    public void Clear()
+    {
+        _set = null;
+        <#= storage #> = <#= emptyStorage #>;
+        _count = 0;
+    }
+
+    public readonly IEnumerable<T> Items {
+        get {
+            if (HasSet) {
+                foreach (var item in _set!)
+                    yield return item;
+                yield break;
+            }
+<#
+        foreach (var i in indexes) {
+#>
+            if (_count < <#= i #>) yield break;
+            yield return <#= items[i - 1] #>;
+<#
+        }
+#>
+        }
+    }
+
+    public readonly void Apply<TState>(TState state, Action<TState, T> action)
+    {
+        if (HasSet) {
+            foreach (var item in _set!)
+                action(state, item);
+            return;
+        }
+<#
+        foreach (var i in indexes) {
+#>
+        if (_count < <#= i #>) return;
+        action(state, <#= items[i - 1] #>);
+<#
+        }
+#>
+    }
+
+    public readonly void Aggregate<TState>(ref TState state, Aggregator<TState, T> aggregator)
+    {
+        if (HasSet) {
+            foreach (var item in _set!)
+                aggregator(ref state, item);
+            return;
+        }
+<#
+        foreach (var i in indexes) {
+#>
+        if (_count < <#= i #>) return;
+        aggregator(ref state, <#= items[i - 1] #>);
+<#
+        }
+#>
+    }
+
+    public readonly TState Aggregate<TState>(TState state, Func<TState, T, TState> aggregator)
+    {
+        if (HasSet) {
+            foreach (var item in _set!)
+                state = aggregator(state, item);
+            return state;
+        }
+<#
+        foreach (var i in indexes) {
+#>
+        if (_count < <#= i #>) return state;
+        state = aggregator(state, <#= items[i - 1] #>);
+<#
+        }
+#>
+        return state;
+    }
+
+    public readonly void CopyTo(Span<T> target)
+    {
+        var index = 0;
+        if (HasSet) {
+            foreach (var item in _set!)
+                target[index++] = item;
+            return;
+        }
+<#
+        foreach (var i in indexes) {
+            var targetIndex = i == itemCount ? "index" : "index++";
+#>
+        if (_count < <#= i #>) return;
+        target[<#= targetIndex #>] = <#= items[i - 1] #>;
+<#
+        }
+#>
+    }
+}
+<#
+    }
+#>

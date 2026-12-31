@@ -110,16 +110,16 @@ public static partial class AsyncTaskMethodBuilderExt
 
     public static void SetFromTask(this AsyncTaskMethodBuilder target, Task task)
     {
-        if (task.Exception is not null)
-            target.SetException(task.Exception.GetBaseException());
+        if (task.IsFaulted || task.IsCanceled)
+            target.SetException(task.GetBaseException());
         else
             target.SetResult();
     }
 
     public static void TrySetFromTask(this AsyncTaskMethodBuilder target, Task task)
     {
-        if (task.Exception is not null)
-            target.TrySetException(task.Exception.GetBaseException());
+        if (task.IsFaulted || task.IsCanceled)
+            target.TrySetException(task.GetBaseException());
         else
             target.TrySetResult();
     }

@@ -105,7 +105,7 @@ public struct FixedArray1<T> : IEquatable<FixedArray1<T>>
 #else
         var hashCode = 0;
         foreach (var item in _items)
-            hashCode = (359 * hashCode) + item?.GetHashCode() ?? 0;
+            hashCode = (359 * hashCode) + (item?.GetHashCode() ?? 0);
 #endif
         return hashCode;
     }
@@ -223,11 +223,11 @@ public struct FixedArray2<T> : IEquatable<FixedArray2<T>>
     {
 #if !NETSTANDARD2_0
         var hashCode = _item0?.GetHashCode() ?? 0;
-        hashCode = (359 * hashCode) + _item1?.GetHashCode() ?? 0;
+        hashCode = (359 * hashCode) + (_item1?.GetHashCode() ?? 0);
 #else
         var hashCode = 0;
         foreach (var item in _items)
-            hashCode = (359 * hashCode) + item?.GetHashCode() ?? 0;
+            hashCode = (359 * hashCode) + (item?.GetHashCode() ?? 0);
 #endif
         return hashCode;
     }
@@ -355,12 +355,12 @@ public struct FixedArray3<T> : IEquatable<FixedArray3<T>>
     {
 #if !NETSTANDARD2_0
         var hashCode = _item0?.GetHashCode() ?? 0;
-        hashCode = (359 * hashCode) + _item1?.GetHashCode() ?? 0;
-        hashCode = (359 * hashCode) + _item2?.GetHashCode() ?? 0;
+        hashCode = (359 * hashCode) + (_item1?.GetHashCode() ?? 0);
+        hashCode = (359 * hashCode) + (_item2?.GetHashCode() ?? 0);
 #else
         var hashCode = 0;
         foreach (var item in _items)
-            hashCode = (359 * hashCode) + item?.GetHashCode() ?? 0;
+            hashCode = (359 * hashCode) + (item?.GetHashCode() ?? 0);
 #endif
         return hashCode;
     }
@@ -498,13 +498,13 @@ public struct FixedArray4<T> : IEquatable<FixedArray4<T>>
     {
 #if !NETSTANDARD2_0
         var hashCode = _item0?.GetHashCode() ?? 0;
-        hashCode = (359 * hashCode) + _item1?.GetHashCode() ?? 0;
-        hashCode = (359 * hashCode) + _item2?.GetHashCode() ?? 0;
-        hashCode = (359 * hashCode) + _item3?.GetHashCode() ?? 0;
+        hashCode = (359 * hashCode) + (_item1?.GetHashCode() ?? 0);
+        hashCode = (359 * hashCode) + (_item2?.GetHashCode() ?? 0);
+        hashCode = (359 * hashCode) + (_item3?.GetHashCode() ?? 0);
 #else
         var hashCode = 0;
         foreach (var item in _items)
-            hashCode = (359 * hashCode) + item?.GetHashCode() ?? 0;
+            hashCode = (359 * hashCode) + (item?.GetHashCode() ?? 0);
 #endif
         return hashCode;
     }
@@ -652,14 +652,14 @@ public struct FixedArray5<T> : IEquatable<FixedArray5<T>>
     {
 #if !NETSTANDARD2_0
         var hashCode = _item0?.GetHashCode() ?? 0;
-        hashCode = (359 * hashCode) + _item1?.GetHashCode() ?? 0;
-        hashCode = (359 * hashCode) + _item2?.GetHashCode() ?? 0;
-        hashCode = (359 * hashCode) + _item3?.GetHashCode() ?? 0;
-        hashCode = (359 * hashCode) + _item4?.GetHashCode() ?? 0;
+        hashCode = (359 * hashCode) + (_item1?.GetHashCode() ?? 0);
+        hashCode = (359 * hashCode) + (_item2?.GetHashCode() ?? 0);
+        hashCode = (359 * hashCode) + (_item3?.GetHashCode() ?? 0);
+        hashCode = (359 * hashCode) + (_item4?.GetHashCode() ?? 0);
 #else
         var hashCode = 0;
         foreach (var item in _items)
-            hashCode = (359 * hashCode) + item?.GetHashCode() ?? 0;
+            hashCode = (359 * hashCode) + (item?.GetHashCode() ?? 0);
 #endif
         return hashCode;
     }
@@ -817,15 +817,15 @@ public struct FixedArray6<T> : IEquatable<FixedArray6<T>>
     {
 #if !NETSTANDARD2_0
         var hashCode = _item0?.GetHashCode() ?? 0;
-        hashCode = (359 * hashCode) + _item1?.GetHashCode() ?? 0;
-        hashCode = (359 * hashCode) + _item2?.GetHashCode() ?? 0;
-        hashCode = (359 * hashCode) + _item3?.GetHashCode() ?? 0;
-        hashCode = (359 * hashCode) + _item4?.GetHashCode() ?? 0;
-        hashCode = (359 * hashCode) + _item5?.GetHashCode() ?? 0;
+        hashCode = (359 * hashCode) + (_item1?.GetHashCode() ?? 0);
+        hashCode = (359 * hashCode) + (_item2?.GetHashCode() ?? 0);
+        hashCode = (359 * hashCode) + (_item3?.GetHashCode() ?? 0);
+        hashCode = (359 * hashCode) + (_item4?.GetHashCode() ?? 0);
+        hashCode = (359 * hashCode) + (_item5?.GetHashCode() ?? 0);
 #else
         var hashCode = 0;
         foreach (var item in _items)
-            hashCode = (359 * hashCode) + item?.GetHashCode() ?? 0;
+            hashCode = (359 * hashCode) + (item?.GetHashCode() ?? 0);
 #endif
         return hashCode;
     }
@@ -993,16 +993,16 @@ public struct FixedArray7<T> : IEquatable<FixedArray7<T>>
     {
 #if !NETSTANDARD2_0
         var hashCode = _item0?.GetHashCode() ?? 0;
-        hashCode = (359 * hashCode) + _item1?.GetHashCode() ?? 0;
-        hashCode = (359 * hashCode) + _item2?.GetHashCode() ?? 0;
-        hashCode = (359 * hashCode) + _item3?.GetHashCode() ?? 0;
-        hashCode = (359 * hashCode) + _item4?.GetHashCode() ?? 0;
-        hashCode = (359 * hashCode) + _item5?.GetHashCode() ?? 0;
-        hashCode = (359 * hashCode) + _item6?.GetHashCode() ?? 0;
+        hashCode = (359 * hashCode) + (_item1?.GetHashCode() ?? 0);
+        hashCode = (359 * hashCode) + (_item2?.GetHashCode() ?? 0);
+        hashCode = (359 * hashCode) + (_item3?.GetHashCode() ?? 0);
+        hashCode = (359 * hashCode) + (_item4?.GetHashCode() ?? 0);
+        hashCode = (359 * hashCode) + (_item5?.GetHashCode() ?? 0);
+        hashCode = (359 * hashCode) + (_item6?.GetHashCode() ?? 0);
 #else
         var hashCode = 0;
         foreach (var item in _items)
-            hashCode = (359 * hashCode) + item?.GetHashCode() ?? 0;
+            hashCode = (359 * hashCode) + (item?.GetHashCode() ?? 0);
 #endif
         return hashCode;
     }
@@ -1180,17 +1180,17 @@ public struct FixedArray8<T> : IEquatable<FixedArray8<T>>
     {
 #if !NETSTANDARD2_0
         var hashCode = _item0?.GetHashCode() ?? 0;
-        hashCode = (359 * hashCode) + _item1?.GetHashCode() ?? 0;
-        hashCode = (359 * hashCode) + _item2?.GetHashCode() ?? 0;
-        hashCode = (359 * hashCode) + _item3?.GetHashCode() ?? 0;
-        hashCode = (359 * hashCode) + _item4?.GetHashCode() ?? 0;
-        hashCode = (359 * hashCode) + _item5?.GetHashCode() ?? 0;
-        hashCode = (359 * hashCode) + _item6?.GetHashCode() ?? 0;
-        hashCode = (359 * hashCode) + _item7?.GetHashCode() ?? 0;
+        hashCode = (359 * hashCode) + (_item1?.GetHashCode() ?? 0);
+        hashCode = (359 * hashCode) + (_item2?.GetHashCode() ?? 0);
+        hashCode = (359 * hashCode) + (_item3?.GetHashCode() ?? 0);
+        hashCode = (359 * hashCode) + (_item4?.GetHashCode() ?? 0);
+        hashCode = (359 * hashCode) + (_item5?.GetHashCode() ?? 0);
+        hashCode = (359 * hashCode) + (_item6?.GetHashCode() ?? 0);
+        hashCode = (359 * hashCode) + (_item7?.GetHashCode() ?? 0);
 #else
         var hashCode = 0;
         foreach (var item in _items)
-            hashCode = (359 * hashCode) + item?.GetHashCode() ?? 0;
+            hashCode = (359 * hashCode) + (item?.GetHashCode() ?? 0);
 #endif
         return hashCode;
     }
@@ -1378,18 +1378,18 @@ public struct FixedArray9<T> : IEquatable<FixedArray9<T>>
     {
 #if !NETSTANDARD2_0
         var hashCode = _item0?.GetHashCode() ?? 0;
-        hashCode = (359 * hashCode) + _item1?.GetHashCode() ?? 0;
-        hashCode = (359 * hashCode) + _item2?.GetHashCode() ?? 0;
-        hashCode = (359 * hashCode) + _item3?.GetHashCode() ?? 0;
-        hashCode = (359 * hashCode) + _item4?.GetHashCode() ?? 0;
-        hashCode = (359 * hashCode) + _item5?.GetHashCode() ?? 0;
-        hashCode = (359 * hashCode) + _item6?.GetHashCode() ?? 0;
-        hashCode = (359 * hashCode) + _item7?.GetHashCode() ?? 0;
-        hashCode = (359 * hashCode) + _item8?.GetHashCode() ?? 0;
+        hashCode = (359 * hashCode) + (_item1?.GetHashCode() ?? 0);
+        hashCode = (359 * hashCode) + (_item2?.GetHashCode() ?? 0);
+        hashCode = (359 * hashCode) + (_item3?.GetHashCode() ?? 0);
+        hashCode = (359 * hashCode) + (_item4?.GetHashCode() ?? 0);
+        hashCode = (359 * hashCode) + (_item5?.GetHashCode() ?? 0);
+        hashCode = (359 * hashCode) + (_item6?.GetHashCode() ?? 0);
+        hashCode = (359 * hashCode) + (_item7?.GetHashCode() ?? 0);
+        hashCode = (359 * hashCode) + (_item8?.GetHashCode() ?? 0);
 #else
         var hashCode = 0;
         foreach (var item in _items)
-            hashCode = (359 * hashCode) + item?.GetHashCode() ?? 0;
+            hashCode = (359 * hashCode) + (item?.GetHashCode() ?? 0);
 #endif
         return hashCode;
     }
@@ -1587,19 +1587,19 @@ public struct FixedArray10<T> : IEquatable<FixedArray10<T>>
     {
 #if !NETSTANDARD2_0
         var hashCode = _item0?.GetHashCode() ?? 0;
-        hashCode = (359 * hashCode) + _item1?.GetHashCode() ?? 0;
-        hashCode = (359 * hashCode) + _item2?.GetHashCode() ?? 0;
-        hashCode = (359 * hashCode) + _item3?.GetHashCode() ?? 0;
-        hashCode = (359 * hashCode) + _item4?.GetHashCode() ?? 0;
-        hashCode = (359 * hashCode) + _item5?.GetHashCode() ?? 0;
-        hashCode = (359 * hashCode) + _item6?.GetHashCode() ?? 0;
-        hashCode = (359 * hashCode) + _item7?.GetHashCode() ?? 0;
-        hashCode = (359 * hashCode) + _item8?.GetHashCode() ?? 0;
-        hashCode = (359 * hashCode) + _item9?.GetHashCode() ?? 0;
+        hashCode = (359 * hashCode) + (_item1?.GetHashCode() ?? 0);
+        hashCode = (359 * hashCode) + (_item2?.GetHashCode() ?? 0);
+        hashCode = (359 * hashCode) + (_item3?.GetHashCode() ?? 0);
+        hashCode = (359 * hashCode) + (_item4?.GetHashCode() ?? 0);
+        hashCode = (359 * hashCode) + (_item5?.GetHashCode() ?? 0);
+        hashCode = (359 * hashCode) + (_item6?.GetHashCode() ?? 0);
+        hashCode = (359 * hashCode) + (_item7?.GetHashCode() ?? 0);
+        hashCode = (359 * hashCode) + (_item8?.GetHashCode() ?? 0);
+        hashCode = (359 * hashCode) + (_item9?.GetHashCode() ?? 0);
 #else
         var hashCode = 0;
         foreach (var item in _items)
-            hashCode = (359 * hashCode) + item?.GetHashCode() ?? 0;
+            hashCode = (359 * hashCode) + (item?.GetHashCode() ?? 0);
 #endif
         return hashCode;
     }
@@ -1807,20 +1807,20 @@ public struct FixedArray11<T> : IEquatable<FixedArray11<T>>
     {
 #if !NETSTANDARD2_0
         var hashCode = _item0?.GetHashCode() ?? 0;
-        hashCode = (359 * hashCode) + _item1?.GetHashCode() ?? 0;
-        hashCode = (359 * hashCode) + _item2?.GetHashCode() ?? 0;
-        hashCode = (359 * hashCode) + _item3?.GetHashCode() ?? 0;
-        hashCode = (359 * hashCode) + _item4?.GetHashCode() ?? 0;
-        hashCode = (359 * hashCode) + _item5?.GetHashCode() ?? 0;
-        hashCode = (359 * hashCode) + _item6?.GetHashCode() ?? 0;
-        hashCode = (359 * hashCode) + _item7?.GetHashCode() ?? 0;
-        hashCode = (359 * hashCode) + _item8?.GetHashCode() ?? 0;
-        hashCode = (359 * hashCode) + _item9?.GetHashCode() ?? 0;
-        hashCode = (359 * hashCode) + _item10?.GetHashCode() ?? 0;
+        hashCode = (359 * hashCode) + (_item1?.GetHashCode() ?? 0);
+        hashCode = (359 * hashCode) + (_item2?.GetHashCode() ?? 0);
+        hashCode = (359 * hashCode) + (_item3?.GetHashCode() ?? 0);
+        hashCode = (359 * hashCode) + (_item4?.GetHashCode() ?? 0);
+        hashCode = (359 * hashCode) + (_item5?.GetHashCode() ?? 0);
+        hashCode = (359 * hashCode) + (_item6?.GetHashCode() ?? 0);
+        hashCode = (359 * hashCode) + (_item7?.GetHashCode() ?? 0);
+        hashCode = (359 * hashCode) + (_item8?.GetHashCode() ?? 0);
+        hashCode = (359 * hashCode) + (_item9?.GetHashCode() ?? 0);
+        hashCode = (359 * hashCode) + (_item10?.GetHashCode() ?? 0);
 #else
         var hashCode = 0;
         foreach (var item in _items)
-            hashCode = (359 * hashCode) + item?.GetHashCode() ?? 0;
+            hashCode = (359 * hashCode) + (item?.GetHashCode() ?? 0);
 #endif
         return hashCode;
     }
@@ -2038,21 +2038,21 @@ public struct FixedArray12<T> : IEquatable<FixedArray12<T>>
     {
 #if !NETSTANDARD2_0
         var hashCode = _item0?.GetHashCode() ?? 0;
-        hashCode = (359 * hashCode) + _item1?.GetHashCode() ?? 0;
-        hashCode = (359 * hashCode) + _item2?.GetHashCode() ?? 0;
-        hashCode = (359 * hashCode) + _item3?.GetHashCode() ?? 0;
-        hashCode = (359 * hashCode) + _item4?.GetHashCode() ?? 0;
-        hashCode = (359 * hashCode) + _item5?.GetHashCode() ?? 0;
-        hashCode = (359 * hashCode) + _item6?.GetHashCode() ?? 0;
-        hashCode = (359 * hashCode) + _item7?.GetHashCode() ?? 0;
-        hashCode = (359 * hashCode) + _item8?.GetHashCode() ?? 0;
-        hashCode = (359 * hashCode) + _item9?.GetHashCode() ?? 0;
-        hashCode = (359 * hashCode) + _item10?.GetHashCode() ?? 0;
-        hashCode = (359 * hashCode) + _item11?.GetHashCode() ?? 0;
+        hashCode = (359 * hashCode) + (_item1?.GetHashCode() ?? 0);
+        hashCode = (359 * hashCode) + (_item2?.GetHashCode() ?? 0);
+        hashCode = (359 * hashCode) + (_item3?.GetHashCode() ?? 0);
+        hashCode = (359 * hashCode) + (_item4?.GetHashCode() ?? 0);
+        hashCode = (359 * hashCode) + (_item5?.GetHashCode() ?? 0);
+        hashCode = (359 * hashCode) + (_item6?.GetHashCode() ?? 0);
+        hashCode = (359 * hashCode) + (_item7?.GetHashCode() ?? 0);
+        hashCode = (359 * hashCode) + (_item8?.GetHashCode() ?? 0);
+        hashCode = (359 * hashCode) + (_item9?.GetHashCode() ?? 0);
+        hashCode = (359 * hashCode) + (_item10?.GetHashCode() ?? 0);
+        hashCode = (359 * hashCode) + (_item11?.GetHashCode() ?? 0);
 #else
         var hashCode = 0;
         foreach (var item in _items)
-            hashCode = (359 * hashCode) + item?.GetHashCode() ?? 0;
+            hashCode = (359 * hashCode) + (item?.GetHashCode() ?? 0);
 #endif
         return hashCode;
     }
@@ -2280,22 +2280,22 @@ public struct FixedArray13<T> : IEquatable<FixedArray13<T>>
     {
 #if !NETSTANDARD2_0
         var hashCode = _item0?.GetHashCode() ?? 0;
-        hashCode = (359 * hashCode) + _item1?.GetHashCode() ?? 0;
-        hashCode = (359 * hashCode) + _item2?.GetHashCode() ?? 0;
-        hashCode = (359 * hashCode) + _item3?.GetHashCode() ?? 0;
-        hashCode = (359 * hashCode) + _item4?.GetHashCode() ?? 0;
-        hashCode = (359 * hashCode) + _item5?.GetHashCode() ?? 0;
-        hashCode = (359 * hashCode) + _item6?.GetHashCode() ?? 0;
-        hashCode = (359 * hashCode) + _item7?.GetHashCode() ?? 0;
-        hashCode = (359 * hashCode) + _item8?.GetHashCode() ?? 0;
-        hashCode = (359 * hashCode) + _item9?.GetHashCode() ?? 0;
-        hashCode = (359 * hashCode) + _item10?.GetHashCode() ?? 0;
-        hashCode = (359 * hashCode) + _item11?.GetHashCode() ?? 0;
-        hashCode = (359 * hashCode) + _item12?.GetHashCode() ?? 0;
+        hashCode = (359 * hashCode) + (_item1?.GetHashCode() ?? 0);
+        hashCode = (359 * hashCode) + (_item2?.GetHashCode() ?? 0);
+        hashCode = (359 * hashCode) + (_item3?.GetHashCode() ?? 0);
+        hashCode = (359 * hashCode) + (_item4?.GetHashCode() ?? 0);
+        hashCode = (359 * hashCode) + (_item5?.GetHashCode() ?? 0);
+        hashCode = (359 * hashCode) + (_item6?.GetHashCode() ?? 0);
+        hashCode = (359 * hashCode) + (_item7?.GetHashCode() ?? 0);
+        hashCode = (359 * hashCode) + (_item8?.GetHashCode() ?? 0);
+        hashCode = (359 * hashCode) + (_item9?.GetHashCode() ?? 0);
+        hashCode = (359 * hashCode) + (_item10?.GetHashCode() ?? 0);
+        hashCode = (359 * hashCode) + (_item11?.GetHashCode() ?? 0);
+        hashCode = (359 * hashCode) + (_item12?.GetHashCode() ?? 0);
 #else
         var hashCode = 0;
         foreach (var item in _items)
-            hashCode = (359 * hashCode) + item?.GetHashCode() ?? 0;
+            hashCode = (359 * hashCode) + (item?.GetHashCode() ?? 0);
 #endif
         return hashCode;
     }
@@ -2533,23 +2533,23 @@ public struct FixedArray14<T> : IEquatable<FixedArray14<T>>
     {
 #if !NETSTANDARD2_0
         var hashCode = _item0?.GetHashCode() ?? 0;
-        hashCode = (359 * hashCode) + _item1?.GetHashCode() ?? 0;
-        hashCode = (359 * hashCode) + _item2?.GetHashCode() ?? 0;
-        hashCode = (359 * hashCode) + _item3?.GetHashCode() ?? 0;
-        hashCode = (359 * hashCode) + _item4?.GetHashCode() ?? 0;
-        hashCode = (359 * hashCode) + _item5?.GetHashCode() ?? 0;
-        hashCode = (359 * hashCode) + _item6?.GetHashCode() ?? 0;
-        hashCode = (359 * hashCode) + _item7?.GetHashCode() ?? 0;
-        hashCode = (359 * hashCode) + _item8?.GetHashCode() ?? 0;
-        hashCode = (359 * hashCode) + _item9?.GetHashCode() ?? 0;
-        hashCode = (359 * hashCode) + _item10?.GetHashCode() ?? 0;
-        hashCode = (359 * hashCode) + _item11?.GetHashCode() ?? 0;
-        hashCode = (359 * hashCode) + _item12?.GetHashCode() ?? 0;
-        hashCode = (359 * hashCode) + _item13?.GetHashCode() ?? 0;
+        hashCode = (359 * hashCode) + (_item1?.GetHashCode() ?? 0);
+        hashCode = (359 * hashCode) + (_item2?.GetHashCode() ?? 0);
+        hashCode = (359 * hashCode) + (_item3?.GetHashCode() ?? 0);
+        hashCode = (359 * hashCode) + (_item4?.GetHashCode() ?? 0);
+        hashCode = (359 * hashCode) + (_item5?.GetHashCode() ?? 0);
+        hashCode = (359 * hashCode) + (_item6?.GetHashCode() ?? 0);
+        hashCode = (359 * hashCode) + (_item7?.GetHashCode() ?? 0);
+        hashCode = (359 * hashCode) + (_item8?.GetHashCode() ?? 0);
+        hashCode = (359 * hashCode) + (_item9?.GetHashCode() ?? 0);
+        hashCode = (359 * hashCode) + (_item10?.GetHashCode() ?? 0);
+        hashCode = (359 * hashCode) + (_item11?.GetHashCode() ?? 0);
+        hashCode = (359 * hashCode) + (_item12?.GetHashCode() ?? 0);
+        hashCode = (359 * hashCode) + (_item13?.GetHashCode() ?? 0);
 #else
         var hashCode = 0;
         foreach (var item in _items)
-            hashCode = (359 * hashCode) + item?.GetHashCode() ?? 0;
+            hashCode = (359 * hashCode) + (item?.GetHashCode() ?? 0);
 #endif
         return hashCode;
     }
@@ -2797,24 +2797,24 @@ public struct FixedArray15<T> : IEquatable<FixedArray15<T>>
     {
 #if !NETSTANDARD2_0
         var hashCode = _item0?.GetHashCode() ?? 0;
-        hashCode = (359 * hashCode) + _item1?.GetHashCode() ?? 0;
-        hashCode = (359 * hashCode) + _item2?.GetHashCode() ?? 0;
-        hashCode = (359 * hashCode) + _item3?.GetHashCode() ?? 0;
-        hashCode = (359 * hashCode) + _item4?.GetHashCode() ?? 0;
-        hashCode = (359 * hashCode) + _item5?.GetHashCode() ?? 0;
-        hashCode = (359 * hashCode) + _item6?.GetHashCode() ?? 0;
-        hashCode = (359 * hashCode) + _item7?.GetHashCode() ?? 0;
-        hashCode = (359 * hashCode) + _item8?.GetHashCode() ?? 0;
-        hashCode = (359 * hashCode) + _item9?.GetHashCode() ?? 0;
-        hashCode = (359 * hashCode) + _item10?.GetHashCode() ?? 0;
-        hashCode = (359 * hashCode) + _item11?.GetHashCode() ?? 0;
-        hashCode = (359 * hashCode) + _item12?.GetHashCode() ?? 0;
-        hashCode = (359 * hashCode) + _item13?.GetHashCode() ?? 0;
-        hashCode = (359 * hashCode) + _item14?.GetHashCode() ?? 0;
+        hashCode = (359 * hashCode) + (_item1?.GetHashCode() ?? 0);
+        hashCode = (359 * hashCode) + (_item2?.GetHashCode() ?? 0);
+        hashCode = (359 * hashCode) + (_item3?.GetHashCode() ?? 0);
+        hashCode = (359 * hashCode) + (_item4?.GetHashCode() ?? 0);
+        hashCode = (359 * hashCode) + (_item5?.GetHashCode() ?? 0);
+        hashCode = (359 * hashCode) + (_item6?.GetHashCode() ?? 0);
+        hashCode = (359 * hashCode) + (_item7?.GetHashCode() ?? 0);
+        hashCode = (359 * hashCode) + (_item8?.GetHashCode() ?? 0);
+        hashCode = (359 * hashCode) + (_item9?.GetHashCode() ?? 0);
+        hashCode = (359 * hashCode) + (_item10?.GetHashCode() ?? 0);
+        hashCode = (359 * hashCode) + (_item11?.GetHashCode() ?? 0);
+        hashCode = (359 * hashCode) + (_item12?.GetHashCode() ?? 0);
+        hashCode = (359 * hashCode) + (_item13?.GetHashCode() ?? 0);
+        hashCode = (359 * hashCode) + (_item14?.GetHashCode() ?? 0);
 #else
         var hashCode = 0;
         foreach (var item in _items)
-            hashCode = (359 * hashCode) + item?.GetHashCode() ?? 0;
+            hashCode = (359 * hashCode) + (item?.GetHashCode() ?? 0);
 #endif
         return hashCode;
     }
@@ -3072,25 +3072,25 @@ public struct FixedArray16<T> : IEquatable<FixedArray16<T>>
     {
 #if !NETSTANDARD2_0
         var hashCode = _item0?.GetHashCode() ?? 0;
-        hashCode = (359 * hashCode) + _item1?.GetHashCode() ?? 0;
-        hashCode = (359 * hashCode) + _item2?.GetHashCode() ?? 0;
-        hashCode = (359 * hashCode) + _item3?.GetHashCode() ?? 0;
-        hashCode = (359 * hashCode) + _item4?.GetHashCode() ?? 0;
-        hashCode = (359 * hashCode) + _item5?.GetHashCode() ?? 0;
-        hashCode = (359 * hashCode) + _item6?.GetHashCode() ?? 0;
-        hashCode = (359 * hashCode) + _item7?.GetHashCode() ?? 0;
-        hashCode = (359 * hashCode) + _item8?.GetHashCode() ?? 0;
-        hashCode = (359 * hashCode) + _item9?.GetHashCode() ?? 0;
-        hashCode = (359 * hashCode) + _item10?.GetHashCode() ?? 0;
-        hashCode = (359 * hashCode) + _item11?.GetHashCode() ?? 0;
-        hashCode = (359 * hashCode) + _item12?.GetHashCode() ?? 0;
-        hashCode = (359 * hashCode) + _item13?.GetHashCode() ?? 0;
-        hashCode = (359 * hashCode) + _item14?.GetHashCode() ?? 0;
-        hashCode = (359 * hashCode) + _item15?.GetHashCode() ?? 0;
+        hashCode = (359 * hashCode) + (_item1?.GetHashCode() ?? 0);
+        hashCode = (359 * hashCode) + (_item2?.GetHashCode() ?? 0);
+        hashCode = (359 * hashCode) + (_item3?.GetHashCode() ?? 0);
+        hashCode = (359 * hashCode) + (_item4?.GetHashCode() ?? 0);
+        hashCode = (359 * hashCode) + (_item5?.GetHashCode() ?? 0);
+        hashCode = (359 * hashCode) + (_item6?.GetHashCode() ?? 0);
+        hashCode = (359 * hashCode) + (_item7?.GetHashCode() ?? 0);
+        hashCode = (359 * hashCode) + (_item8?.GetHashCode() ?? 0);
+        hashCode = (359 * hashCode) + (_item9?.GetHashCode() ?? 0);
+        hashCode = (359 * hashCode) + (_item10?.GetHashCode() ?? 0);
+        hashCode = (359 * hashCode) + (_item11?.GetHashCode() ?? 0);
+        hashCode = (359 * hashCode) + (_item12?.GetHashCode() ?? 0);
+        hashCode = (359 * hashCode) + (_item13?.GetHashCode() ?? 0);
+        hashCode = (359 * hashCode) + (_item14?.GetHashCode() ?? 0);
+        hashCode = (359 * hashCode) + (_item15?.GetHashCode() ?? 0);
 #else
         var hashCode = 0;
         foreach (var item in _items)
-            hashCode = (359 * hashCode) + item?.GetHashCode() ?? 0;
+            hashCode = (359 * hashCode) + (item?.GetHashCode() ?? 0);
 #endif
         return hashCode;
     }

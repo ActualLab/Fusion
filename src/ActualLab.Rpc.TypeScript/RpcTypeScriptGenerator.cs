@@ -103,8 +103,11 @@ public sealed class RpcTypeScriptGenerator(RpcTypeScriptGeneratorOptions options
             var isCompute = method.CallType.Id == RpcCallTypeIds.Compute;
             var isStream = IsRpcStream(method.UnwrappedReturnType);
 
+            var usedNames = new HashSet<string>(StringComparer.Ordinal);
+            if (isCompute)
+                usedNames.Add("ctx");
             var signature = parameters
-                .Select(p => $"{TypeScriptSyntax.ParameterName(p.Item1)}: {p.Type}")
+                .Select(p => $"{GetUniqueParameterName(p.Item1, usedNames)}: {p.Type}")
                 .ToList();
             if (isCompute) {
                 signature.Add("ctx?: AsyncContext");
@@ -137,6 +140,14 @@ public sealed class RpcTypeScriptGenerator(RpcTypeScriptGeneratorOptions options
         interfaceSb.Append('}');
         definitionSb.Append("});");
         return $"{interfaceSb}\n\n{definitionSb}";
+    }
+
+    private static string GetUniqueParameterName(string name, HashSet<string> usedNames)
+    {
+        var result = TypeScriptSyntax.ParameterName(name);
+        while (!usedNames.Add(result))
+            result += "_";
+        return result;
     }
 
     private static string MapParameter(ParameterInfo parameter, GenerationContext context)

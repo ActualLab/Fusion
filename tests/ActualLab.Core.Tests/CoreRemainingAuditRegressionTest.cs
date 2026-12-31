@@ -154,6 +154,44 @@ public class CoreRemainingAuditRegressionTest
         NewtonsoftJsonSerializer.Default.Read(data[readLength..], typeof(int), out _).Should().Be(2);
     }
 
+    [Theory]
+    [InlineData("\u00E9")]
+    [InlineData("\u20AC")]
+    [InlineData("\uD83D\uDE00")]
+    public void NewtonsoftByteReaderShouldReadMultiByteCharsAtBufferEnd(string character)
+    {
+        // The reader asks for just a few chars when its buffer is almost full
+        for (var length = 900; length < 1100; length++) {
+            // arrange
+            var value = new string('a', length) + character + character + "b";
+            var json = $"\"{value}\"";
+            var data = Encoding.UTF8.GetBytes(json + "\r\n2").AsMemory();
+
+            // act
+            var result = NewtonsoftJsonSerializer.Default.Read(data, typeof(string), out var readLength);
+
+            // assert
+            result.Should().Be(value, $"length is {length}");
+            readLength.Should().Be(Encoding.UTF8.GetByteCount(json));
+            NewtonsoftJsonSerializer.Default.Read(data[readLength..], typeof(int), out _).Should().Be(2);
+        }
+    }
+
+    [Fact]
+    public void NewtonsoftByteReaderShouldNotHangOnInvalidUtf8()
+    {
+        for (var length = 900; length < 1100; length++) {
+            // arrange
+            byte[] data = [(byte)'"', ..Enumerable.Repeat((byte)'a', length), 0x80, 0x80, 0x80, 0x80, 0x80, (byte)'"'];
+
+            // act
+            var result = (string)NewtonsoftJsonSerializer.Default.Read(data, typeof(string), out _)!;
+
+            // assert
+            result.Should().Be(new string('a', length) + new string('\uFFFD', 5));
+        }
+    }
+
 #if !NET7_0_OR_GREATER
     [Fact]
     public async Task LegacyStreamReaderOverloadsShouldHonorPreCancellation()

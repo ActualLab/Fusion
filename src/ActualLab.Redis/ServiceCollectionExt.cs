@@ -70,7 +70,7 @@ public static class ServiceCollectionExt
         services.AddSingleton(c => new RedisConnector<TContext>(configurationFactory.Invoke(c)) {
             Log = c.LogFor<RedisConnector<TContext>>(),
         });
-        services.AddSingleton<RedisConnector>(c => c.GetRequiredService<RedisConnector<TContext>>());
+        services.AddUntypedConnector<TContext>();
         services.AddSingleton(c => {
             keyPrefix ??= typeof(TContext).GetName();
             return new RedisDb<TContext>(c.GetRequiredService<RedisConnector<TContext>>(), keyPrefix, keyDelimiter);
@@ -87,7 +87,7 @@ public static class ServiceCollectionExt
         services.AddSingleton(c => new RedisConnector<TContext>(configuration) {
             Log = c.LogFor<RedisConnector<TContext>>(),
         });
-        services.AddSingleton<RedisConnector>(c => c.GetRequiredService<RedisConnector<TContext>>());
+        services.AddUntypedConnector<TContext>();
         services.AddSingleton(c => {
             keyPrefix ??= typeof(TContext).GetName();
             return new RedisDb<TContext>(c.GetRequiredService<RedisConnector<TContext>>(), keyPrefix, keyDelimiter);
@@ -104,7 +104,7 @@ public static class ServiceCollectionExt
         services.AddSingleton(c => new RedisConnector<TContext>(configuration) {
             Log = c.LogFor<RedisConnector<TContext>>(),
         });
-        services.AddSingleton<RedisConnector>(c => c.GetRequiredService<RedisConnector<TContext>>());
+        services.AddUntypedConnector<TContext>();
         services.AddSingleton(c => {
             keyPrefix ??= typeof(TContext).GetName();
             return new RedisDb<TContext>(c.GetRequiredService<RedisConnector<TContext>>(), keyPrefix, keyDelimiter);
@@ -121,11 +121,20 @@ public static class ServiceCollectionExt
         services.AddSingleton(c => new RedisConnector<TContext>(multiplexerFactory) {
             Log = c.LogFor<RedisConnector<TContext>>(),
         });
-        services.AddSingleton<RedisConnector>(c => c.GetRequiredService<RedisConnector<TContext>>());
+        services.AddUntypedConnector<TContext>();
         services.AddSingleton(c => {
             keyPrefix ??= typeof(TContext).GetName();
             return new RedisDb<TContext>(c.GetRequiredService<RedisConnector<TContext>>(), keyPrefix, keyDelimiter);
         });
         return services;
+    }
+
+    // Private methods
+
+    private static void AddUntypedConnector<TContext>(this IServiceCollection services)
+    {
+        // The last typed connector is available as RedisConnector, unless the untyped RedisDb uses its own one
+        if (!services.Any(x => x.ServiceType == typeof(RedisDb) && !x.IsKeyedService))
+            services.AddSingleton<RedisConnector>(c => c.GetRequiredService<RedisConnector<TContext>>());
     }
 }

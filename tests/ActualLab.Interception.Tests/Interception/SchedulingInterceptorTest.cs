@@ -69,4 +69,65 @@ public class SchedulingInterceptorTest(ITestOutputHelper @out) : TestBase(@out)
         (await proxy.ValueTaskIntMethod()).Should().Be(1);
         await proxy.NonScheduledTaskMethod();
     }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task NextInterceptorShouldHandleAllCalls(bool mustSchedule)
+    {
+        // arrange
+        var services = new ServiceCollection().BuildServiceProvider();
+        var nextInterceptor = new CountingInterceptor(services);
+        var interceptor = new SchedulingInterceptor(SchedulingInterceptor.Options.Default, services) {
+            MustInterceptSyncCalls = true,
+            NextInterceptor = nextInterceptor,
+            TaskFactoryResolver = mustSchedule ? static _ => Task.Factory : static _ => null,
+        };
+        var proxy = (NextInterceptorTestService)Proxies.New(typeof(NextInterceptorTestService), interceptor);
+
+        // act
+        await proxy.TaskMethod();
+        (await proxy.TaskIntMethod()).Should().Be(1);
+        await proxy.ValueTaskMethod();
+        (await proxy.ValueTaskIntMethod()).Should().Be(2);
+        proxy.IntMethod().Should().Be(3);
+
+        // assert
+        nextInterceptor.CallCount.Should().Be(5);
+    }
+
+    // Nested types
+
+    private sealed class CountingInterceptor : Interceptor
+    {
+        private int _callCount;
+
+        public int CallCount => _callCount;
+
+        public CountingInterceptor(IServiceProvider services)
+            : base(Options.Default, services)
+            => MustInterceptSyncCalls = true;
+
+        protected override Func<Invocation, object?>? CreateTypedHandler<
+            [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.All)] TUnwrapped>(
+            Invocation initialInvocation, MethodDef methodDef)
+            => invocation => {
+                Interlocked.Increment(ref _callCount);
+                return invocation.InvokeInterceptedUntyped();
+            };
+
+        public new sealed record Options : Interceptor.Options
+        {
+            public static Options Default { get; } = new();
+        }
+    }
+}
+
+public class NextInterceptorTestService : IRequiresFullProxy
+{
+    public virtual Task TaskMethod() => Task.CompletedTask;
+    public virtual Task<int> TaskIntMethod() => Task.FromResult(1);
+    public virtual ValueTask ValueTaskMethod() => default;
+    public virtual ValueTask<int> ValueTaskIntMethod() => new(2);
+    public virtual int IntMethod() => 3;
 }

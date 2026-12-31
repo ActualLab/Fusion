@@ -20,7 +20,7 @@ public static class ApiNullable8
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static ApiNullable8<T> From<T>(T? value) where T : struct => new(value);
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public static ApiNullable<T> From<T>(Option<T> value)
+    public static ApiNullable8<T> From<T>(Option<T> value)
         where T : struct
         => value.IsSome(out var v) ? new(true, v) : default;
 }

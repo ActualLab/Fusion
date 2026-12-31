@@ -34,4 +34,27 @@ public class CacheExtTest
         await Assert.ThrowsAsync<KeyNotFoundException>(
             async () => await cache.GetManyAsync(new[] { 1, 3 }.ToAsyncEnumerable()).ToListAsync());
     }
+
+    [Fact]
+    public async Task GetManyAsyncShouldPassCancellationTokenToKeySource()
+    {
+        // arrange
+        var cache = new MemoizingCache<int, int>();
+        using var cts = new CancellationTokenSource();
+        var tokens = new List<CancellationToken>();
+
+        // act
+        await foreach (var _ in cache.TryGetManyAsync(GetKeys(), cts.Token)) { }
+        await foreach (var _ in cache.GetManyAsync(GetKeys(), cts.Token)) { }
+
+        // assert
+        tokens.Should().Equal(cts.Token, cts.Token);
+        return;
+
+        async IAsyncEnumerable<int> GetKeys([EnumeratorCancellation] CancellationToken cancellationToken = default) {
+            tokens.Add(cancellationToken);
+            await Task.CompletedTask;
+            yield break;
+        }
+    }
 }

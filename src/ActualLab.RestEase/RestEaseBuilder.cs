@@ -31,12 +31,9 @@ public readonly struct RestEaseBuilder
         // We want above Contains call to run in O(1), so...
         services.Insert(0, AddedTagDescriptor);
 
-        // FusionHttpMessageHandler (handles Fusion headers)
+        // RestEaseHttpMessageHandler: AddClient adds it to the clients it registers
         services.AddHttpClient();
         services.AddSingleton(_ => RestEaseHttpMessageHandler.Options.Default);
-        services.TryAddEnumerable(ServiceDescriptor.Singleton<
-            IHttpMessageHandlerBuilderFilter,
-            RestEaseHttpMessageHandlerBuilderFilter>());
 
         // ResponseDeserializer & RequestBodySerializer
         services.TryAddTransient<RequestQueryParamSerializer>(
@@ -62,6 +59,20 @@ public readonly struct RestEaseBuilder
         Func<IServiceProvider, RestEaseHttpMessageHandler.Options> optionsFactory)
     {
         Services.AddSingleton(optionsFactory);
+        return this;
+    }
+
+    // AddClient calls it, so it's needed only for the clients you create on your own
+    public RestEaseBuilder AddHttpMessageHandler(string clientName)
+    {
+        Services.PostConfigure<HttpClientFactoryOptions>(clientName, AddHttpMessageHandler);
+        return this;
+    }
+
+    // Affects every client IHttpClientFactory creates, including the ones unrelated to RestEase
+    public RestEaseBuilder AddHttpMessageHandlerToAllClients()
+    {
+        Services.PostConfigureAll<HttpClientFactoryOptions>(AddHttpMessageHandler);
         return this;
     }
 
@@ -96,8 +107,21 @@ public readonly struct RestEaseBuilder
             return client;
         }
 
-        var descriptor = new ServiceDescriptor(clientType, Factory, lifetime);
-        Services.TryAdd(descriptor);
-        return this;
+        var serviceCount = Services.Count;
+        Services.TryAdd(new ServiceDescriptor(clientType, Factory, lifetime));
+        return Services.Count == serviceCount
+            ? this // The client is already registered, maybe with another name
+            : AddHttpMessageHandler(clientName);
     }
+
+    // Private methods
+
+    // Used as a post-configure action: the handler must wrap the ones added by regular actions,
+    // so e.g. a retry handler sees the HTTP 500 response rather than an exception
+    private static void AddHttpMessageHandler(HttpClientFactoryOptions options)
+        => options.HttpMessageHandlerBuilderActions.Add(static builder => {
+            var handlers = builder.AdditionalHandlers;
+            if (!handlers.Any(x => x is RestEaseHttpMessageHandler))
+                handlers.Insert(0, builder.Services.CreateInstance<RestEaseHttpMessageHandler>());
+        });
 }

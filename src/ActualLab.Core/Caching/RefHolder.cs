@@ -45,7 +45,8 @@ public class RefHolder
         return Disposable.NewClosed((list, node), state => {
             var (list1, node1) = state;
             lock (list1)
-                list1.Remove(node1);
+                if (node1.List == list1) // Otherwise it's already removed
+                    list1.Remove(node1);
         });
     }
 }

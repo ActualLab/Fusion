@@ -24,9 +24,9 @@ public class StochasticCounterTest(ITestOutputHelper @out) : TestBase(@out)
         c.Value.Should().Be(0);
 
         // act + assert: decrement
-        c.TryDecrement(0).Should().BeTrue();
+        c.TryDecrement(-1).Should().BeTrue();
         c.Value.Should().Be(0);
-        c.TryDecrement(0).Should().BeTrue();
+        c.TryDecrement(0).Should().BeFalse("the value is already at min");
         c.Value.Should().Be(0);
     }
 
@@ -83,5 +83,47 @@ public class StochasticCounterTest(ITestOutputHelper @out) : TestBase(@out)
             WriteLine($"{i}: {pDeviation:P2} ({deviation}) -> {ops/1000_000:N1}M ops/s");
             pDeviation.Should().BeInRange(-0.01, 0.05);
         }
+    }
+
+    [Theory]
+    [InlineData(1, 3, 3)]
+    [InlineData(8, 16, 16)]
+    [InlineData(8, 10, 16)]
+    public void TryIncrementShouldStopAtMax(int precision, int max, int expectedValue)
+    {
+        // arrange
+        const int sampled = 0;
+        const int unsampled = 1;
+        var c = new StochasticCounter(precision);
+
+        // act
+        while (c.TryIncrement(sampled, max))
+            c.Value.Should().BeLessThanOrEqualTo(expectedValue);
+
+        // assert
+        c.Value.Should().Be(expectedValue);
+        c.TryIncrement(unsampled, max).Should().BeFalse();
+        c.Value.Should().Be(expectedValue);
+    }
+
+    [Theory]
+    [InlineData(1, -3, -3)]
+    [InlineData(8, -16, -16)]
+    [InlineData(8, -10, -16)]
+    public void TryDecrementShouldStopAtMin(int precision, int min, int expectedValue)
+    {
+        // arrange
+        const int sampled = 0;
+        const int unsampled = 1;
+        var c = new StochasticCounter(precision);
+
+        // act
+        while (c.TryDecrement(sampled, min))
+            c.Value.Should().BeGreaterThanOrEqualTo(expectedValue);
+
+        // assert
+        c.Value.Should().Be(expectedValue);
+        c.TryDecrement(unsampled, min).Should().BeFalse();
+        c.Value.Should().Be(expectedValue);
     }
 }

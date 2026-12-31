@@ -19,6 +19,11 @@ public interface IResult
     public object? Value { get; }
 
     /// <summary>
+    /// Retrieves the result's value. Returns <c>null</c> when <see cref="HasError"/>.
+    /// </summary>
+    public object? ValueOrNull { get; }
+
+    /// <summary>
     /// Retrieves result's error (if any).
     /// </summary>
     public Exception? Error { get; }
@@ -37,7 +42,7 @@ public interface IResult
     /// <summary>
     /// Deconstructs the result.
     /// </summary>
-    /// <param name="untypedValue">Gets <see cref="Value"/> value.</param>
+    /// <param name="untypedValue">Gets <see cref="ValueOrNull"/> value.</param>
     /// <param name="error">Gets <see cref="Error"/> value.</param>
     public void Deconstruct(out object? untypedValue, out Exception? error);
 
@@ -166,8 +171,7 @@ public readonly struct Result : IResult, IEquatable<Result>, IEquatable<IResult>
 
     private readonly object? _valueOrErrorBox;
 
-    public object? DebugValue
-        => _valueOrErrorBox is ErrorBox ? null : _valueOrErrorBox;
+    public object? DebugValue => ValueOrNull;
 
     /// <inheritdoc />
     public object? Value {
@@ -176,6 +180,12 @@ public readonly struct Result : IResult, IEquatable<Result>, IEquatable<IResult>
                 ExceptionDispatchInfo.Capture(e.Error).Throw();
             return _valueOrErrorBox;
         }
+    }
+
+    /// <inheritdoc />
+    public object? ValueOrNull {
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        get => _valueOrErrorBox is ErrorBox ? null : _valueOrErrorBox;
     }
 
     /// <inheritdoc />
@@ -214,14 +224,8 @@ public readonly struct Result : IResult, IEquatable<Result>, IEquatable<IResult>
     /// <inheritdoc />
     public void Deconstruct(out object? untypedValue, out Exception? error)
     {
-        if (_valueOrErrorBox is ErrorBox e) {
-            untypedValue = null;
-            error = e.Error;
-        }
-        else {
-            untypedValue = _valueOrErrorBox;
-            error = null;
-        }
+        untypedValue = ValueOrNull;
+        error = Error;
     }
 
     /// <inheritdoc />
@@ -317,7 +321,11 @@ public readonly partial struct Result<T> : IResult<T>, IEquatable<Result<T>>
 
     /// <inheritdoc />
     // ReSharper disable once HeapView.BoxingAllocation
-    object? IResult.Value => Error is null ? Value : null;
+    object? IResult.Value => Value;
+
+    /// <inheritdoc />
+    // ReSharper disable once HeapView.BoxingAllocation
+    object? IResult.ValueOrNull => Error is null ? ValueOrDefault : null;
 
     /// <summary>
     /// Constructor.
@@ -358,7 +366,8 @@ public readonly partial struct Result<T> : IResult<T>, IEquatable<Result<T>>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     void IResult.Deconstruct(out object? untypedValue, out Exception? error)
     {
-        untypedValue = ValueOrDefault;
+        // Same as IResult.ValueOrNull, but accessing it here would box this struct
+        untypedValue = Error is null ? ValueOrDefault : null;
         error = Error;
     }
 
