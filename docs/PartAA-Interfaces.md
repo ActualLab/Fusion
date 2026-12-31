@@ -34,7 +34,7 @@ The `IAuth` interface provides client-safe authentication operations. It require
 | `IsSignOutForced(Session)` | `Task<bool>` | Checks if a forced sign-out was triggered |
 | `GetAuthInfo(Session)` | `Task<SessionAuthInfo?>` | Gets authentication info for the session |
 | `GetSessionInfo(Session)` | `Task<SessionInfo?>` | Gets full session information |
-| `GetUser(Session)` | `Task<User?>` | Gets the authenticated user |
+| `GetUser(Session)` | `Task<User?>` | Gets the authenticated user; the values in its `Identities` (secrets) are always blank |
 | `GetUserSessions(Session)` | `Task<ImmutableArray<SessionInfo>>` | Gets all sessions for the current user |
 
 ### Usage Example
@@ -79,7 +79,7 @@ The `IAuthBackend` interface provides server-side authentication operations. It 
 
 | Method | Return Type | Description |
 |--------|-------------|-------------|
-| `GetUser(shard, userId)` | `Task<User?>` | Gets any user by ID (no session required) |
+| `GetUser(shard, userId)` | `Task<User?>` | Gets any user by ID (no session required), including the values in its `Identities` |
 
 
 ## Authentication Commands
@@ -114,6 +114,10 @@ await Commander.Call(new Auth_SignOut(session, kickSessionHash, force: true));
 // Kick all sessions ("Sign out everywhere")
 await Commander.Call(new Auth_SignOut(session) { KickAllUserSessions = true, Force = true });
 ```
+
+When several sessions are kicked, a failure to sign out one of them doesn't stop the others: the command
+tries to sign out every session, and then throws the error (or `AggregateException`, if there are many).
+Only the cancellation of the command itself stops this process.
 
 ### Auth_EditUser
 
@@ -215,7 +219,8 @@ The `User` class represents an authenticated user.
 | `IsGuest()` | Returns `true` if `Id` is empty |
 | `IsInRole(role)` | Checks if user has the specified role claim |
 | `ToClaimsPrincipal()` | Converts to `ClaimsPrincipal` for ASP.NET Core integration |
-| `ToClientSideUser()` | Creates a copy with masked identity secrets |
+| `ToClientSideUser()` | Creates a copy with masked identities: both their IDs and secrets are hidden |
+| `WithoutIdentitySecrets()` | Creates a copy that keeps the identities, but with blank secrets |
 | `WithClaim(name, value)` | Creates a copy with an added claim |
 | `WithIdentity(identity)` | Creates a copy with an added identity |
 

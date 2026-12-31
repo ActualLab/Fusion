@@ -1,3 +1,5 @@
+using Microsoft.Extensions.DependencyInjection.Extensions;
+
 namespace ActualLab.Rpc.Server;
 
 /// <summary>
@@ -20,7 +22,7 @@ public readonly struct RpcHttpServerBuilder
         }
 
         services.AddSingleton(_ => RpcHttpServerDefaultDelegates.RefFactory);
-        services.AddSingleton(_ => RpcHttpServerOptions.Default);
+        services.TryAddSingleton(_ => RpcHttpServerOptions.Default);
         services.AddSingleton(c => new RpcHttpServer(c.GetRequiredService<RpcHttpServerOptions>(), c));
         configure?.Invoke(this);
     }

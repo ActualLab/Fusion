@@ -80,7 +80,7 @@ public abstract partial class ComputedStateComponent : StatefulComponentBase
             return CompleteOnSetParametersFlowAsync(whenParametersSet, isInitializing);
 
         // Maybe render on async part completion (there is no actual async part, but we act like it's there)
-        if (Options.HasFlag(ComputedStateComponentOptions.UseParametersSetRenderPoint))
+        if (Options.HasFlag(ComputedStateComponentOptions.UseParametersSetAsyncRenderPoint))
             StateHasChanged();
 
         // The code below handles RecomputeStateOnParameterChange, and:

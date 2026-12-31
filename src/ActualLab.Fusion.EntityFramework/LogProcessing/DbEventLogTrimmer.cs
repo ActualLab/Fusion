@@ -107,7 +107,9 @@ public abstract class DbEventLogTrimmer<TDbContext, TDbEntry, TOptions>(
             .StartActivity(GetType())
             .AddShardTags(shard);
         try {
-            var dbContext = await DbHub.CreateDbContext(shard, cancellationToken).ConfigureAwait(false);
+            var dbContext = await DbHub
+                .CreateDbContext(shard, readWrite: true, cancellationToken)
+                .ConfigureAwait(false);
             await using var _1 = dbContext.ConfigureAwait(false);
             dbContext.EnableChangeTracking(false);
 

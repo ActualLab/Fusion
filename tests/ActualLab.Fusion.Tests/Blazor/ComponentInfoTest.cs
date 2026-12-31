@@ -60,6 +60,19 @@ public class ComponentInfoTest
             .Should().Be(ParameterComparisonMode.Standard);
     }
 
+    [Fact, Regression]
+    public void OverriddenParameterShouldReplaceInheritedOne()
+    {
+        // act
+        var info = ComponentInfo.Get(typeof(OverridingComponent));
+
+        // assert
+        info.Parameters.Keys.Should().Equal(nameof(OverridableComponent.Item));
+        info.Parameters[nameof(OverridableComponent.Item)].Comparer.Should().BeOfType<DefaultParameterComparer>();
+        info.HasCustomParameterComparers.Should().BeFalse();
+        ComponentInfo.Get(typeof(OverridableComponent)).HasCustomParameterComparers.Should().BeTrue();
+    }
+
     [Fact]
     public void GetShouldRejectNonComponentTypes()
     {
@@ -138,6 +151,18 @@ public class ComponentInfoTest
     {
         [Parameter]
         public string? Extra { get; set; }
+    }
+
+    public class OverridableComponent : ComponentBase
+    {
+        [Parameter, ParameterComparer(typeof(ByRefParameterComparer))]
+        public virtual object? Item { get; set; }
+    }
+
+    public sealed class OverridingComponent : OverridableComponent
+    {
+        [Parameter, ParameterComparer(typeof(DefaultParameterComparer))]
+        public override object? Item { get; set; }
     }
 
     [FusionComponent(ParameterComparisonMode.Standard)]

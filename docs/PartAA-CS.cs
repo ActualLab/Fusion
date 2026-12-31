@@ -30,7 +30,7 @@ public static class ServerSetupExamples
         var fusion = services.AddFusion();
         var fusionServer = fusion.AddWebServer();
 
-        // Database auth service (production)
+        // Database auth service (persistent storage)
         fusion.AddDbAuthService<AppDbContext, long>();
 
         // In-memory auth service (development/testing)

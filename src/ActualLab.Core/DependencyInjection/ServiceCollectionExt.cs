@@ -205,28 +205,45 @@ public static class ServiceCollectionExt
 
     // ReplaceFactory
 
+    // Wraps the last non-keyed registration of T, i.e., the one that is resolved.
+    // If newFactory returns a wrapped instance as is, the container owns it, i.e., disposes it.
     public static IServiceCollection ReplaceFactory<T>(
         this IServiceCollection services,
         Func<IServiceProvider, Func<T>, T> newFactory)
         where T : class
     {
         // Last registration wins, so we need to go backwards
-        var isRegistered = false;
         for (var i = services.Count - 1; i >= 0; i--) {
             var descriptor = services[i];
-            if (descriptor.ServiceType == typeof(T)) {
-                isRegistered = true;
-                if (descriptor.ImplementationFactory is { } implementationFactory) {
-                    services[i] = new ServiceDescriptor(
-                        descriptor.ServiceType,
-                        c => newFactory.Invoke(c, () => (T)implementationFactory.Invoke(c)),
-                        descriptor.Lifetime);
-                    return services;
-                }
-            }
+            if (descriptor.ServiceType != typeof(T))
+                continue;
+#if NET8_0_OR_GREATER
+            if (descriptor.IsKeyedService)
+                continue;
+#endif
+
+            if (GetFactory(descriptor) is not { } factory)
+                continue; // A keyed service on a target framework w/o IsKeyedService
+
+            services[i] = new ServiceDescriptor(
+                descriptor.ServiceType,
+                c => newFactory.Invoke(c, () => (T)factory.Invoke(c)),
+                descriptor.Lifetime);
+            return services;
         }
-        throw isRegistered
-            ? new KeyNotFoundException($"'{typeof(T).GetName()}' service is registered as an instance, not as a factory.")
-            : new KeyNotFoundException($"'{typeof(T).GetName()}' service is not registered.");
+
+        throw new KeyNotFoundException($"'{typeof(T).GetName()}' service is not registered.");
+
+        static Func<IServiceProvider, object>? GetFactory(ServiceDescriptor descriptor) {
+            if (descriptor.ImplementationFactory is { } factory)
+                return factory;
+            if (descriptor.ImplementationInstance is { } instance)
+                return _ => instance;
+
+            // CreateFactory can't be used here: it doesn't support types with multiple suitable constructors
+            return descriptor.ImplementationType is { } implementationType
+                ? c => ActivatorUtilities.CreateInstance(c, implementationType)
+                : null;
+        }
     }
 }

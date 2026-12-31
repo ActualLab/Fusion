@@ -238,6 +238,7 @@ public class ServerAuthHelper : IHasServices
         else {
             // Update
             user = user with {
+                // Either side may win here; we resolve conflicts in favor of older claims
                 Claims = claims.WithMany(user.Claims),
                 Identities = identities,
             };

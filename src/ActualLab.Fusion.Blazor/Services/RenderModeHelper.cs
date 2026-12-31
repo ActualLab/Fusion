@@ -44,9 +44,11 @@ public class RenderModeHelper(CircuitHub circuitHub)
         navigationManager.NavigateTo(switchUrl, true);
     }
 
+    // The URL is relative to the base URI, so it works with sub-path hosting
     public virtual string GetModeChangeUrl(string renderModeKey, string? redirectTo = null)
     {
-        redirectTo ??= "/";
-        return $"/fusion/renderMode/{HttpUtility.UrlEncode(renderModeKey)}?redirectTo={HttpUtility.UrlEncode(redirectTo)}";
+        redirectTo ??= "~/";
+        return $"fusion/renderMode/{Uri.EscapeDataString(renderModeKey)}"
+            + $"?redirectTo={HttpUtility.UrlEncode(redirectTo)}";
     }
 }

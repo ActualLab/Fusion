@@ -131,17 +131,23 @@ public static class ComponentExt
         return GetOptionalComponentStateGetter(renderHandle) is null;
     }
 
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static ClosedDisposable<ComponentBase> SuspendStateHasChanged(ComponentBase component)
-        => HasPendingQueuedRenderGetter(component)
-            ? default // Already suspended
-            : Disposable.NewClosed(component, static c => {
+    {
+        if (HasPendingQueuedRenderGetter(component))
+            return default; // Already suspended
+
+        SetHasPendingQueuedRender(component, true);
+        return Disposable.NewClosed(component, static c => SetHasPendingQueuedRender(c, false));
+    }
+
+    // Private methods
+
+    private static void SetHasPendingQueuedRender(ComponentBase component, bool value)
 #if USE_UNSAFE_ACCESSORS
-                HasPendingQueuedRenderGetter(c) = false;
+        => HasPendingQueuedRenderGetter(component) = value;
 #else
-                HasPendingQueuedRenderSetter(c, false);
+        => HasPendingQueuedRenderSetter(component, value);
 #endif
-            });
 
 #if !USE_UNSAFE_ACCESSORS
     [UnconditionalSuppressMessage("Trimming", "IL2026", Justification = "See DynamicDependency below")]
@@ -209,6 +215,4 @@ public static class ComponentExt
             .Compile(preferInterpretation: RuntimeCodegen.Mode == RuntimeCodegenMode.InterpretedExpressions);
     }
 #endif
-
-    // Private methods
 }

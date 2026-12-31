@@ -1,3 +1,5 @@
+using Microsoft.Extensions.DependencyInjection.Extensions;
+
 namespace ActualLab.Rpc.Server;
 
 /// <summary>
@@ -20,7 +22,7 @@ public readonly struct RpcWebSocketServerBuilder
         }
 
         services.AddSingleton(_ => RpcWebSocketServerDefaultDelegates.RefFactory);
-        services.AddSingleton(_ => RpcWebSocketServerOptions.Default);
+        services.TryAddSingleton(_ => RpcWebSocketServerOptions.Default);
         services.AddSingleton(c => new RpcWebSocketServer(c.GetRequiredService<RpcWebSocketServerOptions>(), c));
         configure?.Invoke(this);
     }

@@ -109,6 +109,18 @@ public partial record User : IHasId<string>, IHasVersion<long>, IRequirementTarg
         return this with { Identities = maskedIdentities };
     }
 
+    // Unlike ToClientSideUser, keeps the identities: ServerAuthHelper needs them to detect a user change
+    public virtual User WithoutIdentitySecrets()
+    {
+        if (Identities.All(x => x.Value.IsNullOrEmpty()))
+            return this;
+
+        var identities = new ApiMap<UserIdentity, string>();
+        foreach (var (identity, _) in Identities)
+            identities.Add(identity, "");
+        return this with { Identities = identities };
+    }
+
     public ClaimsPrincipal ToClaimsPrincipal()
         => (_claimsPrincipalLazy ??= new(CreateClaimsPrincipal)).Value;
 

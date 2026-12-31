@@ -52,7 +52,7 @@ public static class HttpContextExtractors
                 var firstDotIndex = host.IndexOf('.', StringComparison.Ordinal);
                 return firstDotIndex <= 0 ? "" : host[..firstDotIndex];
             }
-            if (!host.EndsWith(subdomainSuffix, StringComparison.Ordinal))
+            if (!host.EndsWith(subdomainSuffix, StringComparison.OrdinalIgnoreCase))
                 return "";
 
             var suffixIndex = host.Length - subdomainSuffix.Length;

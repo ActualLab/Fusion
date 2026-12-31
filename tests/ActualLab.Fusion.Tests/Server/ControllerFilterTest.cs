@@ -1,5 +1,7 @@
 #if !NETFRAMEWORK
 using System.Reflection;
+using ActualLab.Fusion.Authentication.Controllers;
+using ActualLab.Fusion.Server;
 using ActualLab.Fusion.Server.Controllers;
 using ActualLab.Fusion.Server.Internal;
 using Microsoft.AspNetCore.Mvc.ApplicationParts;
@@ -43,6 +45,34 @@ public class ControllerFilterTest
         feature.Controllers.Should().NotContain(typeof(ControllerFilter).GetTypeInfo());
         feature.Controllers.Should()
             .OnlyContain(t => typeof(Microsoft.AspNetCore.Mvc.ControllerBase).IsAssignableFrom(t));
+    }
+
+    [Fact, Regression]
+    public void AddControllerFilterShouldRemoveControllersFoundByDefaultProvider()
+    {
+        // arrange
+        var services = new ServiceCollection();
+        var mvc = services.AddFusion().AddWebServer().AddMvc().AddControllers();
+        mvc.Services.AddControllers().AddApplicationPart(typeof(AuthController).Assembly);
+        var partManager = (ApplicationPartManager)services
+            .Last(x => x.ServiceType == typeof(ApplicationPartManager)).ImplementationInstance!;
+        var allFeature = new ControllerFeature();
+        partManager.PopulateFeature(allFeature);
+
+        // act
+        mvc.AddControllerFilter(t => t.AsType() != typeof(RenderModeController));
+        var singleFilterFeature = new ControllerFeature();
+        partManager.PopulateFeature(singleFilterFeature);
+        mvc.AddControllerFilter(t => t.AsType() != typeof(AuthController));
+        var twoFilterFeature = new ControllerFeature();
+        partManager.PopulateFeature(twoFilterFeature);
+
+        // assert
+        var renderModeController = typeof(RenderModeController).GetTypeInfo();
+        var authController = typeof(AuthController).GetTypeInfo();
+        allFeature.Controllers.Should().Contain([renderModeController, authController]);
+        singleFilterFeature.Controllers.Should().Contain(authController).And.NotContain(renderModeController);
+        twoFilterFeature.Controllers.Should().NotContain([renderModeController, authController]);
     }
 }
 #endif

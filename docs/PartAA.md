@@ -2,7 +2,15 @@
 
 Fusion provides a comprehensive authentication system that integrates with ASP.NET Core and provides real-time authentication state updates across all connected clients.
 
-::: warning A Starting Point, Not a Final Solution
+::: warning A Prototype to Build On, Not a Final Solution
+Treat the authentication logic provided with Fusion as a prototype you can start from. Don't assume
+it's the exact setup you can use in production: review it against your own security requirements first.
+For example:
+- The session ID stays the same when a user signs in.
+- When an already signed-in user signs in with another identity, the older claims take precedence over
+  the new ones. If that identity belongs to another account, the claims of the signed-in user,
+  including the roles, are added to that account.
+
 The authentication APIs in Fusion exist primarily to close a common gap — almost every application
 needs some form of authentication. The OAuth implementation was added mostly to **demonstrate**
 how authentication can work with Fusion's real-time model.
@@ -29,7 +37,7 @@ your app's needs.
 - **Real-time auth state**: Authentication changes instantly propagate to all connected clients
 - **Session management**: Cookie-based sessions with optional tags and metadata
 - **Multi-provider support**: Works with any ASP.NET Core authentication provider
-- **Database or in-memory storage**: Production-ready persistence or quick prototyping
+- **Database or in-memory storage**: Persistent storage via EF Core or quick prototyping
 - **Multi-session support**: Users can manage sessions across devices
 - **Presence tracking**: Know which users are currently active
 
@@ -70,7 +78,7 @@ For Blazor apps, add `ActualLab.Fusion.Blazor.Authentication` which references `
 var fusion = services.AddFusion();
 var fusionServer = fusion.AddWebServer();
 
-// For production: database storage
+// Persistent storage: database
 fusion.AddDbAuthService<AppDbContext, long>();
 
 // For development: in-memory storage

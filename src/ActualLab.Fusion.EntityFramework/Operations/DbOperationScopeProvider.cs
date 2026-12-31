@@ -1,3 +1,4 @@
+using System.Runtime.ExceptionServices;
 using ActualLab.Fusion.EntityFramework.Internal;
 using ActualLab.Fusion.Operations.Reprocessing;
 using ActualLab.Resilience;
@@ -31,34 +32,44 @@ public class DbOperationScopeProvider(IServiceProvider services)
                 await scope.Commit(cancellationToken).ConfigureAwait(false);
         }
         catch (Exception error) when (!error.IsCancellationOf(cancellationToken)) {
-            if (error is RetryLimitExceededException { InnerException: { } innerError })
-                throw innerError; // Strip RetryLimitExceededException, coz it masks the real one after 0 retries
-            if (DbOperationScope.TryGet(context) is not { } scope)
-                throw;
-
-            var operationReprocessor = context.OutermostContext.Items.KeylessGet<IOperationReprocessor>();
-            if (operationReprocessor is null)
-                throw;
-
-            var allErrors = error.Flatten();
-            var transientError = allErrors.FirstOrDefault(scope.IsTransientFailure);
-            if (transientError is null)
-                throw;
-
-            // It's a transient failure - let's tag it so that IOperationReprocessor retries on it
-            operationReprocessor.MarkTransient(transientError, Transiency.Transient);
-
-            // But if retry still doesn't happen (too many retries?) - let's log the error here
-            if (!operationReprocessor.WillRetry(allErrors, out _))
-                Log.LogError(error, "Operation failed: {Command}", command);
-            else
-                Log.LogInformation("Transient failure on {Command}: {TransientError}",
-                    command, transientError.ToExceptionInfo());
+            if (error is RetryLimitExceededException { InnerException: { } innerError }) {
+                // Strip RetryLimitExceededException, coz it masks the real one after 0 retries
+                ProcessError(command, context, innerError);
+                ExceptionDispatchInfo.Capture(innerError).Throw();
+            }
+            ProcessError(command, context, error);
             throw;
         }
         finally {
             if (DbOperationScope.TryGet(context) is { } scope)
                 await scope.DisposeAsync().ConfigureAwait(false); // Triggers rollback
         }
+    }
+
+    // Private methods
+
+    private void ProcessError(ICommand command, CommandContext context, Exception error)
+    {
+        if (DbOperationScope.TryGet(context) is not { } scope)
+            return;
+
+        var operationReprocessor = context.OutermostContext.Items.KeylessGet<IOperationReprocessor>();
+        if (operationReprocessor is null)
+            return;
+
+        var allErrors = error.Flatten();
+        var transientError = allErrors.FirstOrDefault(scope.IsTransientFailure);
+        if (transientError is null)
+            return;
+
+        // It's a transient failure - let's tag it so that IOperationReprocessor retries on it
+        operationReprocessor.MarkTransient(transientError, Transiency.Transient);
+
+        // But if retry still doesn't happen (too many retries?) - let's log the error here
+        if (!operationReprocessor.WillRetry(allErrors, out _))
+            Log.LogError(error, "Operation failed: {Command}", command);
+        else
+            Log.LogInformation("Transient failure on {Command}: {TransientError}",
+                command, transientError.ToExceptionInfo());
     }
 }

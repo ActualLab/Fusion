@@ -167,6 +167,7 @@ public abstract class ShardOwner
 
             // Mapped here, but not owned yet. Membership changes may coalesce before the owner sees them,
             // so the shard may move away without any change of its state - that's why we watch both.
+            // A stopped owner waits here too: the call reroutes once the shard is mapped to another node.
             using var waitCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             await Task.WhenAny(
                 computed.WhenInvalidated(waitCts.Token),

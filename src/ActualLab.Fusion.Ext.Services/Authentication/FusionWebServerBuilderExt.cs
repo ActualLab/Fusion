@@ -1,5 +1,6 @@
 #if !NETSTANDARD
 
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using ActualLab.Fusion.Authentication.Endpoints;
 using ActualLab.Fusion.Server;
 using ActualLab.Fusion.Server.Endpoints;
@@ -15,11 +16,11 @@ public static class FusionWebServerBuilderExt
     public static FusionWebServerBuilder AddAuthEndpoints(this FusionWebServerBuilder fusionWebServer)
     {
         var services = fusionWebServer.Services;
-        // Register ServerAuthHelper and AuthEndpoints
-        services.AddSingleton(_ => ServerAuthHelper.Options.Default);
-        services.AddScoped(c => new ServerAuthHelper(c.GetRequiredService<ServerAuthHelper.Options>(), c));
-        services.AddSingleton(_ => AuthEndpoints.Options.Default);
-        services.AddSingleton(c => new AuthEndpoints(
+        // TryAdd: AddAuthControllers calls this method too, and it must not reset the configured options
+        services.TryAddSingleton(_ => ServerAuthHelper.Options.Default);
+        services.TryAddScoped(c => new ServerAuthHelper(c.GetRequiredService<ServerAuthHelper.Options>(), c));
+        services.TryAddSingleton(_ => AuthEndpoints.Options.Default);
+        services.TryAddSingleton(c => new AuthEndpoints(
             c.GetRequiredService<AuthEndpoints.Options>(),
             c.GetRequiredService<RedirectUrlHelper>()));
         return fusionWebServer;

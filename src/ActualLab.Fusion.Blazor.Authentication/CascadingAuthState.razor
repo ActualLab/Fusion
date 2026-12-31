@@ -3,7 +3,7 @@
 @implements IDisposable
 
 <CascadingAuthenticationState>
-    <CascadingValue TValue="Task<AuthState>" Value="@GetAuthState()" ChildContent="@ChildContent"/>
+    <CascadingValue TValue="Task<AuthState>" Value="@AuthStateProvider.GetAuthState()" ChildContent="@ChildContent"/>
 </CascadingAuthenticationState>
 
 @code {
@@ -27,7 +27,6 @@
     void IDisposable.Dispose()
         => AuthStateProvider.AuthenticationStateChanged -= OnAuthenticationStateChanged;
 
-
     private void OnAuthenticationStateChanged(Task<AuthenticationState> newAuthStateTask)
     {
         _ = newAuthStateTask.ContinueWith(
@@ -48,13 +47,4 @@
             },
             CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Current);
     }
-
-    private Task<AuthState> GetAuthState()
-    {
-        var authStateTask = AuthStateProvider.GetAuthenticationStateAsync();
-        return authStateTask.ContinueWith(
-                t => (AuthState)t.GetAwaiter().GetResult(),
-                CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Current);
-    }
-
 }

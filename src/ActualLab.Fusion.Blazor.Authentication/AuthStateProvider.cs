@@ -71,6 +71,9 @@ public sealed class AuthStateProvider : AuthenticationStateProvider, IDisposable
     public override Task<AuthenticationState> GetAuthenticationStateAsync()
         => _authenticationStateTask;
 
+    internal Task<AuthState> GetAuthState()
+        => Volatile.Read(ref _authStateTask);
+
     private async Task<AuthState> ComputeState(CancellationToken cancellationToken)
     {
         // We have to use ISessionResolver.GetSession() here
@@ -94,9 +97,10 @@ public sealed class AuthStateProvider : AuthenticationStateProvider, IDisposable
                 if (authState.IsIdenticalTo(oldAuthState))
                     return;
 
-                authStateTask = _authStateTask = Task.FromResult(authState);
+                authStateTask = Task.FromResult(authState);
                 authenticationStateTask = Task.FromResult((AuthenticationState)authState);
-                // Release: GetAuthenticationStateAsync reads this field without the lock
+                // Release: GetAuthState and GetAuthenticationStateAsync read these fields without the lock
+                Volatile.Write(ref _authStateTask, authStateTask);
                 Volatile.Write(ref _authenticationStateTask, authenticationStateTask);
             }
 

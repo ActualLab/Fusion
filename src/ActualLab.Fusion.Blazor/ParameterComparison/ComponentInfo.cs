@@ -47,7 +47,6 @@ public sealed class ComponentInfo
         if (parentComponentInfo is not null)
             parameters.AddRange(parentComponentInfo.Parameters);
 
-        var hasCustomParameterComparers = parentComponentInfo?.HasCustomParameterComparers ?? false;
         var bindingFlags = BindingFlags.Instance | BindingFlags.Public | BindingFlags.DeclaredOnly;
         foreach (var property in type.GetProperties(bindingFlags)) {
             var pa = property.GetCustomAttribute<ParameterAttribute>(inherit: true);
@@ -59,7 +58,6 @@ public sealed class ComponentInfo
             }
 
             var comparer = parameterComparerProvider.Get(property);
-            hasCustomParameterComparers |= comparer is not DefaultParameterComparer;
             var parameter = new ComponentParameterInfo() {
                 Property = property,
                 IsCascading = cpa is not null,
@@ -67,11 +65,11 @@ public sealed class ComponentInfo
                 CascadingParameterName = cpa?.Name,
                 Comparer = comparer,
             };
-            parameters.Add(parameter.Property.Name, parameter);
+            parameters[property.Name] = parameter; // An override replaces the inherited one
         }
         Type = type;
         Parameters = new ReadOnlyDictionary<string, ComponentParameterInfo>(parameters);
-        HasCustomParameterComparers = hasCustomParameterComparers;
+        HasCustomParameterComparers = parameters.Values.Any(p => p.Comparer is not DefaultParameterComparer);
 
         var fca = type.GetCustomAttribute<FusionComponentAttribute>(false);
         ParameterComparisonMode = fca?.ParameterComparisonMode.NullIfInherited()

@@ -25,8 +25,14 @@ public interface IStatefulComponent<T> : IStatefulComponent
 /// </summary>
 public abstract class StatefulComponentBase : CircuitHubComponentBase, IStatefulComponent
 {
+    // The arguments of the AddEventHandler call made by SetState; StateChanged may be replaced after it
+    private StateEventKind _addedEventKind;
+    private Action<State, StateEventKind>? _addedEventHandler;
+
     protected State State { get; private set; } = null!;
     protected Action<State, StateEventKind> StateChanged { get; set; }
+    // Set it to false if the State is shared, i.e., it must not be disposed together with the component
+    protected bool OwnsState { get; set; } = true;
 
     // Explicit IState implementation
     State IStatefulComponent.State => State;
@@ -47,7 +53,11 @@ public abstract class StatefulComponentBase : CircuitHubComponentBase, IStateful
 
     public virtual ValueTask DisposeAsync()
     {
-        if (State is IDisposable d)
+        if (_addedEventHandler is { } eventHandler) {
+            _addedEventHandler = null;
+            State.RemoveEventHandler(_addedEventKind, eventHandler);
+        }
+        if (OwnsState && State is IDisposable d)
             d.Dispose();
         return default;
     }
@@ -98,7 +108,9 @@ public abstract class StatefulComponentBase : CircuitHubComponentBase, IStateful
             throw Errors.AlreadyInitialized(nameof(State));
 
         State = state ?? throw new ArgumentNullException(nameof(state));
-        state.AddEventHandler(stateChangedEventKind, StateChanged);
+        _addedEventKind = stateChangedEventKind;
+        _addedEventHandler = StateChanged;
+        state.AddEventHandler(_addedEventKind, _addedEventHandler);
         if (stateInitializeOptions is not null && state is IHasInitialize hasInitialize)
             hasInitialize.Initialize(stateInitializeOptions);
     }

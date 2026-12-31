@@ -23,7 +23,7 @@ public static class QueryableExt
     {
         if (pageRef.After.IsSome(out var after)) {
             var pItem = keySelector.Parameters[0];
-            var cAfter = Expression.Constant(after);
+            var cAfter = Expression.Constant(after, typeof(TKey));
             var cIntZero = Expression.Constant(0);
 
             var tComparer = typeof(Comparer<TKey>);

@@ -17,7 +17,8 @@ public sealed class UseDefaultSessionAttribute : ActionFilterAttribute
             return;
         foreach (var (_, argument) in actionContext.ActionArguments) {
             if (argument is ISessionCommand command && command.Session.IsDefault()) {
-                var services = actionContext.GetAppServices();
+                // GetAppServices returns the root resolver, which never has a session
+                var services = actionContext.Request.GetDependencyScope();
                 var sessionResolver = services.GetRequiredService<ISessionResolver>();
                 command.UseDefaultSession(sessionResolver);
             }
