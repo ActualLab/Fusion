@@ -132,6 +132,7 @@ with the server.
   `class Tags : List<string>`, with MessagePack 4.0.0 - 4.1.1, read its
   [compatibility note](https://github.com/MessagePack-CSharp/MessagePack-CSharp/releases/tag/v4.1.2) before you update.
   The format of `ApiList`, `ApiMap` and `ApiSet` is the same.
+- Nerdbank.MessagePack 1.4.108 is the minimum version now.
 - `ActualLab.Core` no longer depends on the `Microsoft.Extensions.Configuration` packages.
 
 ### Documentation
