@@ -163,13 +163,36 @@ public class RpcWireFormatConfigurationTest(ITestOutputHelper @out) : TestBase(@
         var resolver = c.GetRequiredService<RpcWireFormatResolver>();
         resolver.DefaultFormat.Key.Should().Be("msgpack6c-lz4");
         resolver.TryGet("msgpack5", out _).Should().BeFalse();
-        resolver.GetClientRejectionReason("msgpack5").Should().NotBeNull();
-        resolver.GetClientRejectionReason("json5np").Should().NotBeNull();
-        resolver.GetClientRejectionReason("msgpack6c-lz4").Should().BeNull();
-        resolver.GetClientRejectionReason("").Should().BeNull();
+        GetRejectionReason(resolver, "msgpack5").Should().NotBeNull();
+        GetRejectionReason(resolver, "json5np").Should().NotBeNull();
+        GetRejectionReason(resolver, "msgpack6c-lz4").Should().BeNull();
+        GetRejectionReason(resolver, "").Should().BeNull();
 
         var configuration = c.GetRequiredService<RpcConfiguration>().WireFormats;
         configuration.IsFrozen.Should().BeTrue();
         Assert.ThrowsAny<Exception>(() => configuration.Remove("json5"));
     }
+
+    [Fact]
+    public void OnlyBackendShouldGetBackendOnlyDefaultFormat()
+    {
+        // arrange
+        var formats = new RpcWireFormatConfiguration();
+        formats.BackendOnlyFormatKeys = formats.BackendOnlyFormatKeys.Add(formats.DefaultFormat.Key);
+
+        // act
+        var resolver = new RpcWireFormatResolver(formats);
+
+        // assert
+        var defaultKey = resolver.DefaultFormat.Key;
+        GetRejectionReason(resolver, "").Should().Contain($"'{defaultKey}'");
+        GetRejectionReason(resolver, "", isBackend: true).Should().BeNull();
+        GetRejectionReason(resolver, defaultKey).Should().NotBeNull();
+        GetRejectionReason(resolver, defaultKey, isBackend: true).Should().NotBeNull();
+    }
+
+    // Private methods
+
+    private static string? GetRejectionReason(RpcWireFormatResolver resolver, string key, bool isBackend = false)
+        => resolver.GetClientRejectionReason(RpcRef.NewServer("client", key, isBackend));
 }

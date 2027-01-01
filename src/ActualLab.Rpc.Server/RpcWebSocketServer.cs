@@ -88,7 +88,7 @@ public class RpcWebSocketServer : RpcServiceBase
                 return;
             }
 
-            if (Hub.WireFormats.GetClientRejectionReason(rpcRef.WireFormat) is { } rejectionReason) {
+            if (Hub.WireFormats.GetClientRejectionReason(rpcRef) is { } rejectionReason) {
                 Log.LogWarning(
                     "'{PeerRef}': Rejected {Request}: {Reason}",
                     rpcRef, requestDescription, rejectionReason);

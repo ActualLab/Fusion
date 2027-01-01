@@ -196,6 +196,8 @@ with the server.
 **Security and untrusted input**
 - Malformed or deeply nested data fails with an exception instead of a stack overflow or
   a read outside of the buffer, in the MemoryPack formatters, the LZ4 decoder and serialized envelopes.
+- A client that doesn't specify its format is rejected if the server's default format is backend-only. Previously
+  it got this format. `RpcWireFormatResolver.GetClientRejectionReason` takes `RpcRef` instead of a format key.
 - Arguments of abstract types are checked on every call from a non-backend peer, so a backend command
   can't be passed as an argument of another type.
 - The size limit that applies before the handshake covers decompressed frames.

@@ -70,7 +70,7 @@ public class RpcWebSocketServer : RpcServiceBase
         // Validate wire format before peer creation to avoid KeyNotFoundException.
         // The socket is accepted just to send close code 4001: the client treats it as final,
         // while a plain HTTP error would make it reconnect forever.
-        if (Hub.WireFormats.GetClientRejectionReason(rpcRef.WireFormat) is { } rejectionReason) {
+        if (Hub.WireFormats.GetClientRejectionReason(rpcRef) is { } rejectionReason) {
             Log.LogWarning("'{PeerRef}': Rejected RPC connection: {Reason}", rpcRef, rejectionReason);
             var rejectAcceptOptions = Settings.ConfigureWebSocket.Invoke(this, context, rpcRef);
             acceptToken(rejectAcceptOptions, async wsEnv => {

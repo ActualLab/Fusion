@@ -8,7 +8,7 @@ both with each other's evidence; Claude ruled on what was still split. The verdi
 
 ## Status (updated 2026-12-30)
 
-**All six batches are merged.** All 166 `FIX` items are fixed, and all 15 `DECIDE` items are settled. One fix from the security report, SEC-L3a, was missed and is open.
+**All six batches are merged.** All 166 `FIX` items are fixed, and all 15 `DECIDE` items are settled. One fix from the security report, SEC-L3a, was missed in the batches and made later.
 
 | Batch | PR | Commit |
 |---|---|---|
@@ -22,7 +22,6 @@ both with each other's evidence; Claude ruled on what was still split. The verdi
 
 Still open:
 
-- **SEC-L3a**: a client that omits the format gets the host's default one even if it's backend-only. Needs a host with such a default.
 - **The 255 `LATER` items**, and SEC-M5a, SEC-M8 and SEC-L4a. They weren't rechecked after the fixes, so a few may be gone or have moved. Verify against the current code first.
 - **For the next major version**: `SameOrigin` as the default WebSocket origin check (SEC-M6a), and REST-063 / SEC-M9.
 
@@ -246,7 +245,7 @@ Also fixed, not in the audit: Fusion's `services.Configure<TOptions>(...)` dropp
 `security_audit_report.md`: 20 findings, split into parts below. IDs are `SEC-<report number><part>`. "July" is `docs/plans/audit-v2.md`.
 Fable and Codex both signed off on this section. These items aren't in the counts at the top.
 
-**Status:** the fixes are in batches 1 (`cbdf04cd2`) and 4 (`2ab80f2d1`), except SEC-L3a, which was missed, and SEC-L1, which turned out to be unnecessary. The table at the end of this section has the details.
+**Status:** the fixes are in batches 1 (`cbdf04cd2`) and 4 (`2ab80f2d1`), except SEC-L3a, which was fixed later, and SEC-L1, which turned out to be unnecessary. The table at the end of this section has the details.
 
 ### Fixes
 
@@ -326,7 +325,7 @@ type lookup per abstract or `object` argument.
 | SEC-M9 | DUP REST-063 | Open, next major | details withheld until fixed |
 | SEC-L1 | FIX | Not needed: such calls are already refused for non-backend peers | one condition on a rare branch; the client gains nothing today |
 | SEC-L2 | DUP RPC-010 | Fixed: batch 1, `cbdf04cd2` | already in Batch 1 |
-| SEC-L3a | FIX | **Open** (missed) | needs a host with a backend-only default format |
+| SEC-L3a | FIX | Done after the batches | needs a host with a backend-only default format |
 | SEC-L3b | DUP RPC-023 | Fixed: batch 2, `eacce6424` | already in Batch 2 |
 | SEC-L4a | LATER | Open | REST-071 covers the minimum name length only; a maximum needs one rule for both stores |
 | SEC-L4b | REJECT | Rejected | page size limits belong to the method that accepts `PageRef` |

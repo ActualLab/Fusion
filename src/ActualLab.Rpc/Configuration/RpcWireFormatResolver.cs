@@ -51,15 +51,19 @@ public sealed class RpcWireFormatResolver
     public bool IsClientSelectable(string key)
         => !BackendOnlyFormatKeys.Contains(key);
 
-    // Servers call this to validate the format key a client pinned in its connection URL;
-    // an empty key means "server picks", so it's always fine.
-    public string? GetClientRejectionReason(string key)
+    // Servers call this to validate the format key a client pinned in its connection URL.
+    // An empty key means "server picks"; only a backend may get a backend-only default format this way.
+    public string? GetClientRejectionReason(RpcRef serverRef)
     {
-        if (!TryGet(key, out _))
+        var key = serverRef.WireFormat;
+        if (!TryGet(key, out var format))
             return $"unsupported RPC wire format '{key}'";
-        if (!IsClientSelectable(key))
-            return $"RPC wire format '{key}' can't be selected by a client - allow it with "
-                + $"rpc.ConfigureWireFormats(f => f.BackendOnlyFormatKeys = f.BackendOnlyFormatKeys.Remove(\"{key}\"))";
+
+        var canUseAnyFormat = serverRef.IsBackend && key.IsNullOrEmpty();
+        if (!canUseAnyFormat && !IsClientSelectable(format.Key))
+            return $"RPC wire format '{format.Key}' can't be selected by a client - allow it with "
+                + "rpc.ConfigureWireFormats(f => "
+                + $"f.BackendOnlyFormatKeys = f.BackendOnlyFormatKeys.Remove(\"{format.Key}\"))";
 
         return null;
     }

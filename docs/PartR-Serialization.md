@@ -192,7 +192,8 @@ ImmutableList<RpcWireFormat> builtIn = RpcDefaultWireFormats.All;
 A registered format isn't automatically a format a *client* may pin via `?f=…`.
 `RpcWireFormatResolver.BackendOnlyFormatKeys` lists the formats only backends may use:
 every RPC server endpoint (WebSocket, HTTP/2, OWIN) rejects a connection whose requested
-key is in it. An empty `f` still means "server picks", so it's always accepted.
+key is in it. An empty `f` means "server picks", i.e. the default format. If the default one is
+backend-only, just the backend endpoints accept such connections.
 
 **Since v14.2, `njson5` and `njson5np` are backend-only by default.** Newtonsoft-backed
 formats deserialize with `TypeNameHandling.Auto` and no `SerializationBinder`, so they honor

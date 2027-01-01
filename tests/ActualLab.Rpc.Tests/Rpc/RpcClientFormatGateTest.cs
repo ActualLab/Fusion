@@ -1,4 +1,6 @@
+using System.Net.WebSockets;
 using ActualLab.Rpc;
+using ActualLab.Rpc.WebSockets;
 
 namespace ActualLab.Tests.Rpc;
 
@@ -80,6 +82,31 @@ public class RpcClientFormatGateTest(ITestOutputHelper @out) : RpcTestBase(@out)
 
         // act + assert
         await AssertFormatRejected(sp.RpcHub().GetClientPeer(ClientPeerRef));
+    }
+
+    [Theory]
+    [InlineData("/rpc/ws", true)]
+    [InlineData("/backend/rpc/ws", false)]
+    public async Task OmittedFormatIsRejectedIfDefaultIsBackendOnly(string path, bool mustReject)
+    {
+        // arrange
+        BackendOnlyFormatKeys = RpcDefaultWireFormats.BackendOnlyFormatKeys;
+        WireFormat = "njson5";
+        HostOptions = HostOptions with { ExposeBackend = true };
+        await using var _ = await WebHost.Serve();
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+
+        // act
+        using var webSocket = new ClientWebSocket();
+        var uri = new Uri($"ws://{WebHost.ServerUri.Authority}{path}?clientId=test-client");
+        await webSocket.ConnectAsync(uri, cts.Token);
+        var result = await webSocket.ReceiveAsync(new ArraySegment<byte>(new byte[1024]), cts.Token);
+
+        // assert
+        var isRejected = result.CloseStatus == (WebSocketCloseStatus)RpcWebSocketCloseCode.UnsupportedFormat;
+        isRejected.Should().Be(mustReject);
+        if (!mustReject) // It's the handshake
+            result.MessageType.Should().NotBe(WebSocketMessageType.Close);
     }
 
     // Private methods
