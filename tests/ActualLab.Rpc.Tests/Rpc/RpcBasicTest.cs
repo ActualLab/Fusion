@@ -176,6 +176,9 @@ public class RpcBasicTest(ITestOutputHelper @out) : RpcLocalTestBase(@out)
     public async Task RerouteMetricsTest()
     {
         // arrange
+        await using var services = CreateServices();
+        var method = services.RpcHub().ServiceRegistry[typeof(ITestRpcService)]["Div:2"];
+
         var measurements = new ConcurrentQueue<KeyValuePair<string, object?>[]>();
         using var listener = new MeterListener();
         listener.InstrumentPublished = (instrument, meterListener) => {
@@ -183,13 +186,14 @@ public class RpcBasicTest(ITestOutputHelper @out) : RpcLocalTestBase(@out)
                 meterListener.EnableMeasurementEvents(instrument);
         };
         listener.SetMeasurementEventCallback<long>((_, value, tags, _) => {
+            // The counter is process-wide, so the tests running in parallel use it too
+            if (!HasTag(tags.ToArray(), "rpc.method", method.FullName))
+                return;
+
             value.Should().Be(1);
             measurements.Enqueue(tags.ToArray());
         });
         listener.Start();
-
-        await using var services = CreateServices();
-        var method = services.RpcHub().ServiceRegistry[typeof(ITestRpcService)]["Div:2"];
 
         // act
         RpcInstruments.RegisterReroute(method, RpcRoutingMode.Inbound);
@@ -199,7 +203,6 @@ public class RpcBasicTest(ITestOutputHelper @out) : RpcLocalTestBase(@out)
         RpcInstruments.OutboundRerouteCounter.Unit.Should().Be("{reroute}");
         measurements.Should().ContainSingle();
         var tags = measurements.Single();
-        HasTag(tags, "rpc.method", method.FullName).Should().BeTrue();
         HasTag(tags, "rpc.method.kind", "query").Should().BeTrue();
         HasTag(tags, "rpc.routing.mode", "inbound").Should().BeTrue();
     }
