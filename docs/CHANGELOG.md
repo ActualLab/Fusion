@@ -11,13 +11,17 @@ It isn't included into the NuGet package version.
 To track updates in real time, see ["Fusion/🎉Releases" on Voxt.ai](https://voxt.ai/chat/s-1KCdcYy9z2-uJVPKZsbEo).
 
 
-## Unreleased
+## 17.0.4+f43a73775 | npm: 17.0.4
 
-This release contains the fixes from a large audit of the Fusion codebase. Three things matter most:
-the RPC call of a remote computed value is released once nothing references the value, servers are
-better protected from untrusted clients, and calls and streams survive reconnects more reliably.
-Read "Breaking Changes" before you update, especially if you have clients you can't update together
-with the server.
+Release date: 2027-01-01
+
+This release adds version 7 of the RPC formats, which need noticeably less traffic, and contains the fixes from
+a large audit of the Fusion codebase. Three of them matter most: the RPC call of a remote computed value is released
+once nothing references the value, servers are better protected from untrusted clients, and calls and streams survive
+reconnects more reliably. Thanks to Valerii Abrosimov for the audit reports.
+
+Read "Breaking Changes" before you update. V7 formats are the default, so update servers before clients, or pin
+the old format if you can't.
 
 ### Breaking Changes
 
