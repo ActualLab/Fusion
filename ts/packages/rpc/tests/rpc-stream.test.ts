@@ -257,7 +257,8 @@ describe.each(FORMATS)('RpcStream end-to-end [%s]', (wireFormatKey) => {
         ]);
 
         expect(result).toBe('failed');
-        expect(items).toEqual([1]);
+        // The ready items share a batch with the unserializable one, so none of them is sent
+        expect(items).toEqual([]);
     });
 
     it('should support early break from client', async () => {
@@ -484,7 +485,8 @@ describe.each(FORMATS)('RpcStream end-to-end [%s]', (wireFormatKey) => {
             getNumbers(count: number): Promise<AsyncIterable<number>>;
                 }>(pair.clientPeer, StreamServiceDef);
 
-        const stream = await client.getNumbers(3);
+        // Longer than the ACK window, so the stream can't complete before it's checked
+        const stream = await client.getNumbers(1000);
         // Never enumerated → no remote-object lease on either peer.
         expect([...pair.clientPeer.remoteObjects.keys()]).toEqual([]);
 

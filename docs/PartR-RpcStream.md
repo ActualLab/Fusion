@@ -355,6 +355,10 @@ const stream = new RpcStream(source, {
     // bufferSize is optional and defaults to ackAdvance; set larger to
     // pre-buffer past the in-flight window in real-time mode.
     // bufferSize: 200,
+    // batchSize is optional and works as BatchSize in .NET: ready items are sent
+    // in one message, and the sender never waits for more. Lower it for large items,
+    // and use 1 if .NET reads the stream as RpcStream<byte> in a JSON format.
+    // batchSize: 64,
 });
 
 // Return from a service method — the framework calls toRef() automatically

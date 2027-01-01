@@ -152,13 +152,16 @@ describe('RpcStreamSender pre-handshake send gate', () => {
         await delay(10);
 
         expect(framesWith(RpcSystemCalls.item)).toHaveLength(0);
+        expect(framesWith(RpcSystemCalls.batch)).toHaveLength(0);
         expect(sender.nextIndex).toBe(3);
 
         await completeHandshake();
         sender.onAck(0, sender.id.hostId); // Reconnect ack — rewind to 0 and replay.
         await delay(10);
 
-        expect(framesWith(RpcSystemCalls.item).length).toBeGreaterThanOrEqual(3);
+        // The replayed items are all ready, so they go as one batch
+        expect(framesWith(RpcSystemCalls.batch)).toHaveLength(1);
+        expect(framesWith(RpcSystemCalls.batch)[0]).toContain('[1,2,3]');
 
         release();
         sender.disconnect();

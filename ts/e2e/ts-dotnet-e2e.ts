@@ -565,6 +565,39 @@ async function testClientStreamPump(hub: FusionHub, peer: RpcClientPeer): Promis
     const slowResult = await whenSlow;
     assert(slowResult === `${range}|`, `Expected all items from the slow consumer, got '${slowResult}'`);
 
+    // 4. Ready items are sent in batches, and .NET gets every one of them in order
+    const calls = peer.hub.systemCallSender;
+    const sendBatch = calls.batch.bind(calls);
+    let batchSizes: number[] = [];
+    calls.batch = (conn, wireFormat, localId, index, items) => {
+        batchSizes.push(items.length);
+        sendBatch(conn, wireFormat, localId, index, items);
+    };
+    // eslint-disable-next-line @typescript-eslint/require-await
+    async function* ready(): AsyncGenerator<number> {
+        for (let i = 0; i < count; i++)
+            yield i;
+    }
+    // It can start from item 0, but can't skip anything after it
+    const realTime: RpcStreamOptions<number> = { isRealTime: true, canSkipTo: x => x === 0 };
+    const batchCases: [RpcStreamOptions<number>, number][] = [
+        [{}, 61], // Limited by the default ackAdvance
+        [{ batchSize: 7 }, 7],
+        [{ batchSize: 1 }, 0], // No batches
+        [{ batchSize: 1024, ackPeriod: 1024, ackAdvance: 2048 }, count],
+        [realTime, 61],
+        [{ ...realTime, batchSize: 7 }, 7],
+    ];
+    for (const [options, expectedMaxSize] of batchCases) {
+        batchSizes = [];
+        const result = await upload(ready(), 0, options);
+        const title = JSON.stringify(options);
+        assert(result === `${range}|`, `${title}: expected all items, got '${result}'`);
+        const maxSize = Math.max(0, ...batchSizes);
+        assert(maxSize === expectedMaxSize, `${title}: expected batches of up to ${expectedMaxSize} items, got ${maxSize}`);
+    }
+    calls.batch = sendBatch;
+
     console.log('  client-stream-pump: PASSED');
 }
 

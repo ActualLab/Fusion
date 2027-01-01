@@ -3,7 +3,7 @@ import { PromiseSource } from '@actuallab/core';
 import { getLogs } from './logging.js';
 import type { RpcObjectId, IRpcObject } from './rpc-object.js';
 import { RpcObjectKind } from './rpc-object.js';
-import { isValidAckSetting } from './rpc-limits.js';
+import { DEFAULT_BATCH_SIZE, MAX_BATCH_SIZE, clampBatchSize, isValidAckSetting } from './rpc-limits.js';
 import type { RpcPeer } from './rpc-peer.js';
 import { RpcStreamSender } from './rpc-stream-sender.js';
 
@@ -13,8 +13,6 @@ const { warnLog } = getLogs('RpcStream');
 const DEFAULT_ACK_PERIOD = 30;
 /** Default ack advance window (matches .NET RpcStream defaults). */
 const DEFAULT_ACK_ADVANCE = 61;
-/** Largest $sys.B batch a conforming sender emits (matches .NET RpcStream.MaxBatchSize). */
-const MAX_BATCH_SIZE = 1024;
 
 /** Parsed stream reference from the server's result payload. */
 export interface RpcStreamRef {
@@ -49,6 +47,12 @@ export interface RpcStreamOptions<T> {
      * beyond the in-flight window. Not transmitted on the wire.
      */
     bufferSize?: number;
+    /**
+     * How many ready items the stream may send in one message: 1 to 1024, 64 by default.
+     * The sender never waits for more items to fill a batch. Use a smaller value for large items.
+     * Not transmitted on the wire. Mirrors .NET `RpcStream.BatchSize`.
+     */
+    batchSize?: number;
     allowReconnect?: boolean;
     isRealTime?: boolean;
     canSkipTo?: (item: T) => boolean;
@@ -126,6 +130,8 @@ export class RpcStream<T> implements AsyncIterable<T>, IRpcObject {
      * "use ackAdvance as the buffer size". Not part of the wire ref.
      */
     readonly bufferSize?: number;
+    /** Local-only, used by the sender. Not part of the wire ref. */
+    readonly batchSize: number;
 
     // Local (origin) mode
     readonly localSource?: RpcStreamSource<T>;
@@ -174,6 +180,7 @@ export class RpcStream<T> implements AsyncIterable<T>, IRpcObject {
             this.ackPeriod = options.ackPeriod ?? DEFAULT_ACK_PERIOD;
             this.ackAdvance = options.ackAdvance ?? DEFAULT_ACK_ADVANCE;
             this.bufferSize = options.bufferSize;
+            this.batchSize = clampBatchSize(options.batchSize ?? DEFAULT_BATCH_SIZE);
         } else {
             // Remote (target) mode
             const ref = sourceOrRef;
@@ -187,7 +194,8 @@ export class RpcStream<T> implements AsyncIterable<T>, IRpcObject {
             this.ackPeriod = ref.ackPeriod;
             this.ackAdvance = ref.ackAdvance;
             this._effectiveAckPeriod = Math.min(ref.ackPeriod, ref.ackAdvance, peer.hub.limits.maxAckPeriod);
-            // bufferSize is local-only; not present on the wire ref
+            // bufferSize and batchSize are local-only; not present on the wire ref
+            this.batchSize = DEFAULT_BATCH_SIZE;
         }
     }
 
@@ -235,7 +243,7 @@ export class RpcStream<T> implements AsyncIterable<T>, IRpcObject {
         const sender = new RpcStreamSender<T>(
             peer, this.ackPeriod, this.ackAdvance,
             this.allowReconnect, this.isRealTime, this.canSkipTo,
-            isFactory, this.bufferSize,
+            isFactory, this.bufferSize, this.batchSize,
         );
         peer.sharedObjects.register(sender);
         this._sender = sender;

@@ -19,7 +19,22 @@ To track updates in real time, see ["Fusion/🎉Releases" on Voxt.ai](https://vo
   size and delay, see `BatchOptions`. `BatchAndFlatten` releases them together without creating an array per batch,
   so `RpcStream` can send a batch in one message, see [Batching Items by Time](./PartR-RpcStream.md#batching-items-by-time).
 
+### Changed
+- TypeScript stream senders send the items that are ready in one message, like .NET ones: up to 64 items by default,
+  and never more than `ackAdvance` allows.
+  The new `batchSize` option of `RpcStream` changes this limit; use a smaller one for large items. The sender never waits
+  for more items, so a slow source still sends them one by one. This applies to real-time streams, too.
+  If an item can't be serialized, the ones in the same message aren't sent either.
+  Use `batchSize: 1` to send a stream that .NET reads as `RpcStream<byte>` in a JSON format: .NET expects a Base64
+  string there instead of an array.
+- `RpcStreamSender.lastAckIndex` in TypeScript returns the latest acknowledgement as soon as it's received. It used to
+  change only when the sender processed it; use `onAckProcessed` to track that.
+
 ### Fixed
+- When a TypeScript stream couldn't serialize an item, it could send the next ones after the error. Now the error is
+  the last thing it sends, and a reconnect gets the same error.
+- `RpcStreamSender.minRttMs` in TypeScript takes the items sent with `sendBatch` into account. Their acknowledgements
+  used to give no sample, or one that's too high.
 - `TestExt.When` in `ActualLab.Testing` ignored failures of assertions like `Contain(...)`, the ones that support `.Which`,
   on every check but the first one, so it could return before its condition is met. Tests that passed because of that may
   fail now.

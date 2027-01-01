@@ -1,6 +1,6 @@
 import { PromiseSource, RingBuffer, awakeClock } from '@actuallab/core';
 import { getLogs } from './logging.js';
-import { isValidAckSetting } from './rpc-limits.js';
+import { DEFAULT_BATCH_SIZE, clampBatchSize, isValidAckSetting } from './rpc-limits.js';
 import { toExceptionInfo } from './rpc-error.js';
 import type { RpcObjectId, IRpcObject } from './rpc-object.js';
 import { RpcObjectKind } from './rpc-object.js';
@@ -19,8 +19,9 @@ const RTT_WINDOW_MS = 20_000;
  *  ACK, but nothing drains them while the peer is disconnected — and RTT
  *  sampling is diagnostics, so dropping the oldest half is free. */
 const MAX_PENDING_SEND_TIMES = 4096;
-/** An async generator that has its next item needs a few microtasks to deliver it. */
-const READY_MOVE_MICROTASKS = 4;
+/** An async generator that has its next item needs a few microtasks to deliver it,
+ *  and every generator that wraps it adds about 4 more. */
+const READY_MOVE_MICROTASKS = 16;
 /** How many items the search for a restart point may reject before it lets the event loop
  *  run: acks can't arrive otherwise, if the source always has its next item. */
 const SEEK_YIELD_PERIOD = 64;
@@ -75,6 +76,8 @@ export class RpcStreamSender<T> implements IRpcObject {
      * construction time. Not transmitted on the wire.
      */
     readonly bufferSize: number;
+    /** How many ready items the stream may send in one $sys.B. */
+    readonly batchSize: number;
     /**
      * If true, the source was produced by a factory `(abortSignal) => AsyncIterable<T>`
      * and may honor the AbortSignal to exit gracefully. `disconnect()` first aborts
@@ -95,8 +98,6 @@ export class RpcStreamSender<T> implements IRpcObject {
     /** The pump has returned. .NET's `WhenRunning.IsCompleted`. */
     private _isCompleted = false;
     private _started = new PromiseSource<void>();
-    /** Highest `nextIndex` observed in an ACK so far (matches .NET's `lastAckNextIndex` idiom). */
-    private _lastAckedIndex = 0;
     private _abortController = new AbortController();
     private _iterator: AsyncIterator<T> | null = null;
 
@@ -123,8 +124,9 @@ export class RpcStreamSender<T> implements IRpcObject {
     get nextIndex(): number {
         return this._nextIndex;
     }
+    /** The newest accepted ACK index, including one the pump hasn't processed yet. */
     get lastAckIndex(): number {
-        return this._lastAckedIndex;
+        return this._maxAckIndex;
     }
     get skipCount(): number {
         return this._skipCount;
@@ -169,6 +171,7 @@ export class RpcStreamSender<T> implements IRpcObject {
         canSkipTo: (item: T) => boolean = () => true,
         sourceUsesAbortSignal = false,
         bufferSize?: number,
+        batchSize = DEFAULT_BATCH_SIZE,
     ) {
         const { maxAckAdvance, maxAckPeriod } = peer.hub.limits;
         if (!isValidAckSetting(ackAdvance) || !isValidAckSetting(ackPeriod))
@@ -194,6 +197,7 @@ export class RpcStreamSender<T> implements IRpcObject {
         this.ackPeriod = ackPeriod;
         this.ackAdvance = ackAdvance;
         this.sourceUsesAbortSignal = sourceUsesAbortSignal;
+        this.batchSize = clampBatchSize(batchSize);
 
         if (bufferSize !== undefined && bufferSize !== 0 && bufferSize < ackAdvance)
             warnLog?.log(
@@ -300,9 +304,7 @@ export class RpcStreamSender<T> implements IRpcObject {
             this.peer.hub.systemCallSender.item(
                 conn, this.peer.wireFormat, this.id.localId, this._nextIndex, item,
             );
-            this._pendingSendTimes.push({ index: this._nextIndex, sentAtMs: awakeClock.nowMs() });
-            if (this._pendingSendTimes.length > MAX_PENDING_SEND_TIMES)
-                this._pendingSendTimes.splice(0, MAX_PENDING_SEND_TIMES >> 1);
+            this._recordSend(this._nextIndex);
         }
         this._nextIndex++;
     }
@@ -315,6 +317,7 @@ export class RpcStreamSender<T> implements IRpcObject {
             this.peer.hub.systemCallSender.batch(
                 conn, this.peer.wireFormat, this.id.localId, this._nextIndex, items,
             );
+            this._recordSend(this._nextIndex);
         }
         this._nextIndex += items.length;
     }
@@ -424,6 +427,34 @@ export class RpcStreamSender<T> implements IRpcObject {
             } catch { /* listener errors don't break the pump */ }
         };
 
+        // Replaces every unsent item with the error. The sent ones must stay available for resending.
+        const bufferError = (error: unknown): void => {
+            while (buffer.count > this._nextIndex - bufferStart)
+                buffer.pullTail();
+            bufferItem(_errorItem(error));
+        };
+
+        // Appends the ready values following `batch[0]`, which is at `start` in the buffer.
+        // It never waits for a pending source item, which stays in `move`. Real-time streams batch only
+        // what's buffered already: an item pulled here would bypass the compaction.
+        const fillBatch = async (batch: T[], start: number, size: number): Promise<void> => {
+            while (batch.length < size) {
+                const index = start + batch.length;
+                if (index === buffer.count) {
+                    if (isRealTime || isFullyBuffered || !buffer.hasRemainingCapacity || !await isMoveReady())
+                        break;
+
+                    bufferMove();
+                }
+
+                const item = buffer.get(index);
+                if (item.kind !== 'value')
+                    break;
+
+                batch.push(item.value);
+            }
+        };
+
         if (iterator === null) {
             buffer.pushTail(_errorItem(iteratorError));
             isFullyBuffered = true;
@@ -438,7 +469,6 @@ export class RpcStreamSender<T> implements IRpcObject {
                 return;
 
             const ack = this._processAcks();
-            this._lastAckedIndex = ack.nextIndex;
 
             // 1.1. Reconnect: real-time streams can clear stale buffered data
             // and restart from the next source item accepted by canSkipTo.
@@ -513,10 +543,7 @@ export class RpcStreamSender<T> implements IRpcObject {
                             if (result.skipped > 0)
                                 this._skipCount += result.skipped;
                         } catch (e) {
-                            // The error replaces every unsent item, and the sent ones must stay available for resending
-                            while (buffer.count > bufferIndex)
-                                buffer.pullTail();
-                            bufferItem(_errorItem(e));
+                            bufferError(e);
                         }
                     }
 
@@ -529,15 +556,28 @@ export class RpcStreamSender<T> implements IRpcObject {
                 while (this._nextIndex < maxIndex && bufferIndex < buffer.count) {
                     const item = buffer.get(bufferIndex++);
                     if (item.kind === 'value') {
+                        const batch = [item.value];
+                        const size = Math.min(this.batchSize, maxIndex - this._nextIndex);
+                        await fillBatch(batch, bufferIndex - 1, size);
+                        if (this._isDisposed)
+                            return;
+                        // The reset ACK asks for a replay, and the unsent items stay in the buffer
+                        if (this._ackMustReset)
+                            continue nextAck;
+
+                        bufferIndex += batch.length - 1;
                         try {
-                            this.sendItem(item.value);
+                            if (batch.length === 1)
+                                this.sendItem(item.value);
+                            else
+                                this.sendBatch(batch);
                         } catch (e) {
                             // The consumer would ask for the unsent item again and again,
                             // so the stream ends with the error instead (.NET: RpcSendHandlers.EndStream)
                             const error = _toError(e);
                             errorLog?.log(`Failed to send an item of stream #${this.id.localId}:`, error);
-                            this.sendEnd(error);
-                            continue nextAck;
+                            bufferError(error);
+                            bufferIndex = buffer.count - 1;
                         }
                     } else {
                         // End (clean or error). Unlike a `return`, this keeps the
@@ -620,6 +660,13 @@ export class RpcStreamSender<T> implements IRpcObject {
 
     private async _waitSignal(): Promise<void> {
         await (this._whenSignaled ??= new PromiseSource<void>());
+    }
+
+    // `index` is the first one of the sent items: an ACK inside a batch must match the batch too
+    private _recordSend(index: number): void {
+        this._pendingSendTimes.push({ index, sentAtMs: awakeClock.nowMs() });
+        if (this._pendingSendTimes.length > MAX_PENDING_SEND_TIMES)
+            this._pendingSendTimes.splice(0, MAX_PENDING_SEND_TIMES >> 1);
     }
 
     // One RTT sample per ack: time from sending the newest acked item to the

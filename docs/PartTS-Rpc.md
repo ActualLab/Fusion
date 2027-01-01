@@ -277,7 +277,7 @@ for await (const item of stream) {
 | Feature | Behavior |
 |---------|----------|
 | Enumeration | Can only be iterated **once** |
-| Flow control | Built-in ack-based backpressure (`ackPeriod`, `ackAdvance`; optional `bufferSize` for local pre-buffering). The advertised acknowledgement window is enforced on receive &mdash; a server that overruns it fails the stream with `$sys.AckEnd` |
+| Flow control | Built-in ack-based backpressure (`ackPeriod`, `ackAdvance`; optional `bufferSize` for local pre-buffering, and `batchSize` for the number of ready items sent in one message). The advertised acknowledgement window is enforced on receive &mdash; a server that overruns it fails the stream with `$sys.AckEnd` |
 | Reconnection | Automatically resumes from last received index |
 | Nested streams | Converted explicitly with `toRpcStream()` &mdash; **not** auto-resolved |
 | Cancellation | `break` from `for await` sends `AckEnd` to the server |

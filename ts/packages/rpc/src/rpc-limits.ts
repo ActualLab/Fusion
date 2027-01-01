@@ -93,6 +93,18 @@ export class RpcLimits {
     }
 }
 
+/** The largest $sys.B batch a stream sends or accepts. Mirrors .NET `RpcStream.MaxBatchSize`.
+ *  @internal */
+export const MAX_BATCH_SIZE = 1024;
+
+/** @internal */
+export const DEFAULT_BATCH_SIZE = 64;
+
+/** @internal */
+export function clampBatchSize(value: number): number {
+    return Math.max(1, Math.min(MAX_BATCH_SIZE, Math.trunc(value) || 0));
+}
+
 /** @internal */
 export function isValidAckSetting(value: number): boolean {
     return Number.isSafeInteger(value) && value > 0;

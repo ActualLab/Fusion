@@ -16,6 +16,20 @@ import { createMockWsPair } from './mock-ws.js';
 
 // -- parseStreamRef isRealTime tests --
 
+/** Appends every item the sender sends, batched or not, to `items`. */
+function recordSentItems(sender: RpcStreamSender<number>, items: number[]): void {
+    const sendItem = sender.sendItem.bind(sender);
+    sender.sendItem = item => {
+        items.push(item);
+        sendItem(item);
+    };
+    const sendBatch = sender.sendBatch.bind(sender);
+    sender.sendBatch = batch => {
+        items.push(...batch);
+        sendBatch(batch);
+    };
+}
+
 describe('parseStreamRef isRealTime', () => {
     it('should parse isRealTime=true from 6th field', () => {
         const ref = parseStreamRef('abc,1,3,5,1,1');
@@ -200,11 +214,7 @@ describe.each([1, 2, 3, 5])('RpcStreamSender real-time skip (ackPeriod=%i)', (ac
 
         // Track sent items
         const sentItems: number[] = [];
-        const origSendItem = sender.sendItem.bind(sender);
-        sender.sendItem = (item: number) => {
-            sentItems.push(item);
-            origSendItem(item);
-        };
+        recordSentItems(sender, sentItems);
 
         // Source produces items (each yield goes through setTimeout)
         async function* source(): AsyncGenerator<number> {
@@ -292,11 +302,7 @@ describe.each([1, 2, 3, 5])('RpcStreamSender real-time skip (ackPeriod=%i)', (ac
         setup.serverPeer.sharedObjects.register(sender);
 
         const sentItems: number[] = [];
-        const origSendItem = sender.sendItem.bind(sender);
-        sender.sendItem = (item: number) => {
-            sentItems.push(item);
-            origSendItem(item);
-        };
+        recordSentItems(sender, sentItems);
 
         // eslint-disable-next-line @typescript-eslint/require-await
         async function* source(): AsyncGenerator<number> {
@@ -372,11 +378,7 @@ describe.each([1, 3, 5])('RpcStreamSender real-time reconnect (ackPeriod=%i)', (
         setup.serverPeer.sharedObjects.register(sender);
 
         const sentItems: number[] = [];
-        const origSendItem = sender.sendItem.bind(sender);
-        sender.sendItem = (item: number) => {
-            sentItems.push(item);
-            origSendItem(item);
-        };
+        recordSentItems(sender, sentItems);
 
         async function* source(): AsyncGenerator<number> {
             for (let i = 0; i < totalItems; i++) {
@@ -431,11 +433,7 @@ describe.each([1, 3, 5])('RpcStreamSender real-time reconnect (ackPeriod=%i)', (
         setup.serverPeer.sharedObjects.register(sender);
 
         const sentItems: number[] = [];
-        const origSendItem = sender.sendItem.bind(sender);
-        sender.sendItem = (item: number) => {
-            sentItems.push(item);
-            origSendItem(item);
-        };
+        recordSentItems(sender, sentItems);
 
         async function* source(): AsyncGenerator<number> {
             for (let i = 0; i < totalItems; i++) {
@@ -521,10 +519,12 @@ describe('RpcStreamSender real-time reset vs a stalled source', () => {
         while (sender.nextIndex < 1) await delay(5);
 
         // The pump is now parked on the stalled source. A reset ack must still
-        // be picked up, which `lastAckIndex` advancing proves.
+        // be picked up, which `onAckProcessed` proves.
+        let processedCount = 0;
+        sender.onAckProcessed = () => { processedCount++; };
         sender.onAck(1, sender.id.hostId);
-        for (let i = 0; i < 40 && sender.lastAckIndex !== 1; i++) await delay(5);
-        expect(sender.lastAckIndex).toBe(1);
+        for (let i = 0; i < 40 && processedCount === 0; i++) await delay(5);
+        expect(processedCount).toBe(1);
 
         release();
         sender.disconnect();
@@ -661,11 +661,7 @@ describe('RpcStreamSender backpressure modes', () => {
             setup.serverPeer, 3, ackAdvance, false, true, (item) => item % keyFrameInterval === 0,
         );
         setup.serverPeer.sharedObjects.register(sender);
-        const origSendItem = sender.sendItem.bind(sender);
-        sender.sendItem = (item: number) => {
-            sentItems.push(item);
-            origSendItem(item);
-        };
+        recordSentItems(sender, sentItems);
 
         // eslint-disable-next-line @typescript-eslint/require-await
         async function* source(): AsyncGenerator<number> {
@@ -695,11 +691,7 @@ describe('RpcStreamSender backpressure modes', () => {
             setup.serverPeer, 3, ackAdvance, false, true, (item) => item % keyFrameInterval === 0,
         );
         setup.serverPeer.sharedObjects.register(sender);
-        const origSendItem = sender.sendItem.bind(sender);
-        sender.sendItem = (item: number) => {
-            sentItems.push(item);
-            origSendItem(item);
-        };
+        recordSentItems(sender, sentItems);
 
         // eslint-disable-next-line @typescript-eslint/require-await
         async function* source(): AsyncGenerator<number> {
@@ -798,10 +790,13 @@ describe('RpcStreamSender observability metrics', () => {
             await delay(0);
 
         // Two ACKs delivered within one tick collapse into a single drain.
+        let drainCount = 0;
+        sender.onAckProcessed = () => { drainCount++; };
         sender.onAck(5, '');
         sender.onAck(10, '');
-        for (let i = 0; sender.lastAckIndex < 10 && i < 100; i++)
+        for (let i = 0; drainCount === 0 && i < 100; i++)
             await delay(0);
+        expect(drainCount).toBe(1);
         expect(sender.lastAckIndex).toBe(10);
 
         sender.disconnect();
@@ -834,7 +829,7 @@ describe('RpcStreamSender observability metrics', () => {
         // drain and a separate callback.
         for (let n = 1; n <= 3; n++) {
             sender.onAck(n * ackAdvance, '');
-            for (let i = 0; sender.lastAckIndex < n * ackAdvance && i < 100; i++)
+            for (let i = 0; callbackCount < n + 1 && i < 100; i++)
                 await delay(0);
             expect(sender.lastAckIndex).toBe(n * ackAdvance);
         }
@@ -868,7 +863,7 @@ describe('RpcStreamSender observability metrics', () => {
         // Two ACKs within one tick → one further drain, one further callback.
         sender.onAck(5, '');
         sender.onAck(10, '');
-        for (let i = 0; sender.lastAckIndex < 10 && i < 100; i++)
+        for (let i = 0; callbackCount === baseline && i < 100; i++)
             await delay(0);
         expect(sender.lastAckIndex).toBe(10);
         expect(callbackCount).toBe(baseline + 1);
@@ -966,10 +961,13 @@ describe('RpcStreamSender observability metrics', () => {
         for (let i = 0; callCount < 1 && i < 100; i++) await delay(0);
 
         // The pump survived the throwing listener and processed at least one
-        // ACK after it (sender.lastAckIndex was advanced from 0 → ackAdvance).
+        // ACK after it.
+        let processedCount = 0;
+        sender.onAckProcessed = () => { processedCount++; };
         sender.onAck(ackAdvance, '');
-        for (let i = 0; sender.lastAckIndex < ackAdvance && i < 100; i++)
+        for (let i = 0; processedCount === 0 && i < 100; i++)
             await delay(0);
+        expect(processedCount).toBe(1);
         expect(callCount).toBeGreaterThan(0);
         expect(sender.lastAckIndex).toBe(ackAdvance);
 
@@ -1001,7 +999,7 @@ describe('RpcStreamSender observability metrics', () => {
 
         // A second ACK proves the pump survived the throwing listener.
         sender.onAck(ackAdvance, '');
-        for (let i = 0; sender.lastAckIndex < ackAdvance && i < 100; i++)
+        for (let i = 0; callCount < 2 && i < 100; i++)
             await delay(0);
         expect(callCount).toBe(2);
         expect(sender.lastAckIndex).toBe(ackAdvance);
@@ -1051,11 +1049,7 @@ describe('RpcStreamSender observability metrics', () => {
             (item) => item % keyFrameInterval === 0,
         );
         setup.serverPeer.sharedObjects.register(sender);
-        const origSendItem = sender.sendItem.bind(sender);
-        sender.sendItem = (item: number) => {
-            sentItems.push(item);
-            origSendItem(item);
-        };
+        recordSentItems(sender, sentItems);
 
         // eslint-disable-next-line @typescript-eslint/require-await
         async function* source(): AsyncGenerator<number> {
