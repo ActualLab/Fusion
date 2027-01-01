@@ -57,7 +57,9 @@ Binary V7 formats have smaller message envelopes, mostly because a message is wr
 one in the same frame: its call ID is a difference, and the method is omitted if it's the same.
 A message without arguments takes no space for them, and well-known headers, such as the hash of a cached
 value or a trace parent, take 1 byte plus their binary value.
-V7 formats are the ones we optimize; older ones are kept for compatibility.
+V7 formats are the ones we optimize; older ones are kept for compatibility. They're a bit less efficient
+for compute methods than in earlier versions: hashes of cached values are binary now, and older formats
+have to convert them to base64 text and back.
 
 - Both peers must support V7. A server that serves it still accepts clients using the older formats.
 - When a client revalidates a cached value, it sends the value's hash, and the server responds with

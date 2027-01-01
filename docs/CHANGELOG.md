@@ -29,6 +29,8 @@ with the server.
   `RpcRefBuilder.forClient(url, "json5np")` in TypeScript. Older clients can connect to newer servers:
   they specify their format, and a custom client that doesn't (the `f` URL parameter) now gets `msgpack7`.
   See [Default Format](./PartR-Serialization.md#default-format).
+- Formats older than V7 are a bit less efficient for compute methods than before: hashes of cached values are
+  binary now, and these formats have to convert them to base64 text and back.
 - `RequireReconnectProof` is `true` by default. A server rejects reconnects without a proof to a live
   peer. Set it to `false` while you still have clients that don't send one: .NET clients of earlier versions
   with a custom `ConnectionUriResolver`, .NET and TypeScript clients older than v14.2, and TypeScript clients
