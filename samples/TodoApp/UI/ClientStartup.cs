@@ -59,7 +59,7 @@ public static class ClientStartup
         // RPC client wire format: compact MessagePack w/ LZ4-compressed server-to-client frames
         fusion.Rpc.ConfigureWireFormats(f => {
             f.AddCompressedVariants("lz4", LZ4ByteCodec.Default);
-            f.DefaultFormat = f["msgpack6c-lz4"];
+            f.DefaultFormat = f["msgpack7cp-lz4"];
         });
         fusion.AddAuthClient();
         fusion.AddBlazor().AddAuthentication().AddPresenceReporter();

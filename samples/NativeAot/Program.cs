@@ -21,9 +21,9 @@ AppDomain.CurrentDomain.FirstChanceException += (_, args) => {
     Error.Flush();
 };
 
-// E.g. "msgpack6c" (the default), "msgpack6", "json5", "json5np" - the built-in formats.
+// E.g. "msgpack7c" (the default), "msgpack7", "json7", "json7np" - the built-in formats.
 // NativeAotFull shows the other serializers.
-var format = args.Length > 0 ? args[0] : RpcDefaultWireFormats.MessagePackV6C.Key;
+var format = args.Length > 0 ? args[0] : RpcDefaultWireFormats.MessagePackV7C.Key;
 WriteLine($"RPC wire format: {format}");
 WriteLine($"RuntimeCodegen.Mode: {RuntimeCodegen.Mode}");
 WriteLine($"ArgumentList.UseGenerics: {ArgumentList.UseGenerics}");
@@ -133,7 +133,7 @@ public interface ITestService : IComputeService
     public Task<string> OnSayHello(SayHelloCommand command, CancellationToken cancellationToken = default);
 }
 
-// NativeAOT has no reflection-based System.Text.Json, so the json5 formats need the metadata
+// NativeAOT has no reflection-based System.Text.Json, so the json formats need the metadata
 // of the types the RPC calls carry; ActualLab's own types (e.g. Moment) and primitives are covered already
 [JsonSerializable(typeof(SayHelloCommand))]
 [JsonSerializable(typeof(Tagged<int>))]
