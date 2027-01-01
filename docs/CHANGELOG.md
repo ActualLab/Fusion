@@ -11,7 +11,12 @@ It isn't included into the NuGet package version.
 To track updates in real time, see ["Fusion/🎉Releases" on Voxt.ai](https://voxt.ai/chat/s-1KCdcYy9z2-uJVPKZsbEo).
 
 
-## Unreleased
+## 17.0.8+c303054ca | npm: 17.0.8
+
+Release date: 2027-01-01
+
+This release adds helpers that batch the items of async sequences, in both .NET and TypeScript, and makes TypeScript
+stream senders send ready items in one message, like .NET ones do. There are no breaking changes.
 
 ### Added
 - `Batch`, `BatchAndFlatten` and `Flatten` for `IAsyncEnumerable<T>` in `ActualLab.Core`, and the same `batch`,
