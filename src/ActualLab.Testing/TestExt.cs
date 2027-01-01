@@ -38,6 +38,7 @@ public static class TestExt
     {
         string[]? lastFailures = null;
         foreach (var timeout in checkIntervals ?? DefaultCheckIntervals) {
+            ResetAssertionChain();
             using (var scope = new AssertionScope()) {
                 try {
                     condition();
@@ -73,6 +74,7 @@ public static class TestExt
     {
         string[]? lastFailures = null;
         foreach (var timeout in checkIntervals ?? DefaultCheckIntervals) {
+            ResetAssertionChain();
             using (var scope = new AssertionScope()) {
                 try {
                     await condition.Invoke().ConfigureAwait(false);
@@ -89,6 +91,11 @@ public static class TestExt
         }
         ThrowFailures(lastFailures);
     }
+
+    // Assertions supporting .Which / .And leave their chain for the next Should() call, and if they have failed,
+    // the assertions of that call are skipped, so the next check would always succeed
+    private static void ResetAssertionChain()
+        => AssertionChain.GetOrCreate();
 
     private static void ThrowFailures(string[]? failures)
     {

@@ -45,6 +45,9 @@ export { awaitWithCleanup } from './await-with-cleanup.js';
 export type { ResettableFunc, ThrottleMode } from './throttle.js';
 export { throttle, debounce } from './throttle.js';
 export { serialize } from './serialize.js';
+export type { BatchOptions } from './batch.js';
+export { batch, batchAndFlatten } from './batch.js';
+export { flatten } from './flatten.js';
 
 // Collections
 export { RingBuffer } from './ring-buffer.js';

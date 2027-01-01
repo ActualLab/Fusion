@@ -212,8 +212,31 @@ that acks less often would never send its first ack. Sending a stream with other
 :::
 
 ::: tip BatchSize
-`BatchSize` controls how many items are grouped together in a single network message. Larger batches reduce network overhead but increase latency for the first items. Unlike `AckPeriod` and `AckAdvance`, neither `BatchSize` nor `BufferSize` is serialized &ndash; both are local configuration that only affect the sending side.
+`BatchSize` controls how many items are grouped together in a single network message. Larger batches reduce network overhead but increase latency for the first items. The sender never waits for more items to fill a batch; to trade latency for fewer messages, use `BatchAndFlatten` (see below). Unlike `AckPeriod` and `AckAdvance`, neither `BatchSize` nor `BufferSize` is serialized &ndash; both are local configuration that only affect the sending side.
 :::
+
+### Batching Items by Time
+
+If a source produces items one by one, each of them is sent in its own message. `BatchAndFlatten` delays them to send
+several at once: it holds the items until there are `MaxSize` of them, or the first one is delayed for `MaxDelay`,
+or the source ends. It yields the same items, so the type of the stream doesn't change:
+
+```cs
+// Sends up to 50 items at once, and holds an item for at most 0.1s to do that
+var stream = RpcStream.New(GetItems().BatchAndFlatten(new(50, TimeSpan.FromSeconds(0.1))));
+```
+
+```ts
+import { batchAndFlatten } from '@actuallab/core';
+
+const stream = new RpcStream(batchAndFlatten(getItems(), { maxSize: 50, maxDelayMs: 100 }));
+```
+
+Keep `MaxSize` well below `BatchSize` and `AckAdvance`. A batch is split into several messages if it exceeds
+`BatchSize` or the number of items that can be sent before the next acknowledgement.
+
+`Batch` (`batch` in TypeScript) takes the same `BatchOptions`, but yields every batch as an array, e.g. to process it with
+a single database call. `Flatten` (`flatten`) turns a sequence of sequences back into a sequence of items.
 
 
 ## Reconnection Behavior

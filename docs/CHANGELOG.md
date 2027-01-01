@@ -11,6 +11,19 @@ It isn't included into the NuGet package version.
 To track updates in real time, see ["Fusion/🎉Releases" on Voxt.ai](https://voxt.ai/chat/s-1KCdcYy9z2-uJVPKZsbEo).
 
 
+## Unreleased
+
+### Added
+- `Batch`, `BatchAndFlatten` and `Flatten` for `IAsyncEnumerable<T>` in `ActualLab.Core`, and the same `batch`,
+  `batchAndFlatten` and `flatten` in `@actuallab/core`. `Batch` groups the items of a sequence into arrays, limited by
+  size and delay, see `BatchOptions`. `BatchAndFlatten` releases them together without creating an array per batch,
+  so `RpcStream` can send a batch in one message, see [Batching Items by Time](./PartR-RpcStream.md#batching-items-by-time).
+
+### Fixed
+- `TestExt.When` in `ActualLab.Testing` ignored failures of assertions like `Contain(...)`, the ones that support `.Which`,
+  on every check but the first one, so it could return before its condition is met. Tests that passed because of that may
+  fail now.
+
 ## 17.0.4+f43a73775 | npm: 17.0.4
 
 Release date: 2027-01-01
