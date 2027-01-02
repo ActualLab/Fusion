@@ -11,13 +11,22 @@ It isn't included into the NuGet package version.
 To track updates in real time, see ["Fusion/🎉Releases" on Voxt.ai](https://voxt.ai/chat/s-1KCdcYy9z2-uJVPKZsbEo).
 
 
-## Unreleased
+## 17.0.10+e0649a85f | npm: 17.0.10
+
+Release date: 2027-01-01
+
+A small release that lets TypeScript clients keep retrying when a server doesn't support their wire format yet.
+There are no breaking changes, and the .NET packages differ from 17.0.8 only in a doc comment.
 
 ### Added
 - `RpcHub.terminalErrorDetector` and `RpcClientPeer.terminalErrorDetector` in TypeScript, the counterpart of .NET
   `RpcPeerOptions.TerminalErrorDetector`. Return `false` for `RpcWireFormatError` to make the client retry when
   the server rejects its wire format, e.g. during a rolling update, rather than stop. A rejected format is still
   terminal by default, see [Terminal errors](./PartTS-Rpc.md#terminal-errors).
+
+### Changed
+- `RpcClientPeer.unsupportedFormat` in TypeScript is triggered on every rejection, so it no longer means that the peer
+  has stopped if your `terminalErrorDetector` lets it retry.
 
 ## 17.0.8+c303054ca | npm: 17.0.8
 
