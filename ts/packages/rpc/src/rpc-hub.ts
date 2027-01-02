@@ -35,8 +35,10 @@ import { getLogs } from './logging.js';
 import {
     RpcClientPeer,
     RpcServerPeer,
+    defaultTerminalErrorDetector,
     type RpcPeer,
     type RpcCallOptions,
+    type RpcTerminalErrorDetector,
 } from './rpc-peer.js';
 import { RpcLimits } from './rpc-limits.js';
 import { RpcClientPeerReconnectDelayer } from './rpc-client-peer-reconnect-delayer.js';
@@ -102,6 +104,9 @@ export class RpcHub {
      *  process-wide {@link RpcLimits.Default} so a single global override
      *  propagates to every hub that hasn't replaced this. */
     limits: RpcLimits = RpcLimits.Default;
+
+    /** Initial {@link RpcClientPeer.terminalErrorDetector} of the client peers constructed against this hub. */
+    terminalErrorDetector: RpcTerminalErrorDetector = defaultTerminalErrorDetector;
 
     /** URL used by {@link defaultPeer} to resolve / create the default client
      *  peer. Must be set before the first {@link defaultPeer} access. */

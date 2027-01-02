@@ -207,6 +207,22 @@ if a connection lives less than `prematureDisconnectTimeoutMs` (15 s) before dro
 try-index is *kept* rather than reset, so a server that crash-loops right after each handshake sees
 increasing reconnect delays instead of a ~10×/s reconnect storm.
 
+### Terminal errors
+
+If the server rejects the client's wire format (close code 4001), the peer triggers `unsupportedFormat` and stops
+for good. `hub.terminalErrorDetector` changes that: it gets the peer and the error, and if it returns `false`, the peer
+keeps its calls and streams, and reconnects with the usual backoff. It's the counterpart of .NET
+`RpcPeerOptions.TerminalErrorDetector`. Set it before the hub's peers are created, or set
+`peer.terminalErrorDetector` to override it for a single peer.
+
+```ts
+import { RpcWireFormatError } from "@actuallab/rpc";
+
+// Retry if the server rejects a v7 format: during a rolling update, it may not know it yet
+hub.terminalErrorDetector = (peer, error) =>
+    error instanceof RpcWireFormatError && !peer.wireFormat.key.startsWith("msgpack7");
+```
+
 ### Reconnect proof
 
 The connect URL's `clientId` is the whole peer-selection key on the server, so anyone who

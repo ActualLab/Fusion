@@ -4,7 +4,8 @@ namespace ActualLab.Rpc;
 
 /// <summary>
 /// Thrown when a client requests a wire format that the server does not support.
-/// This is a terminal error — the client should not attempt to reconnect with the same format.
+/// It's a terminal error unless <see cref="RpcPeerOptions.TerminalErrorDetector"/> says otherwise:
+/// the client doesn't reconnect with the same format.
 /// </summary>
 [Serializable]
 public class RpcWireFormatException : Exception

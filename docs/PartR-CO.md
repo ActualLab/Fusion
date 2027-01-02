@@ -83,7 +83,7 @@ Configures RPC peer creation, connection handling, and lifecycle management.
 | `UseRandomHandshakeIndex` | `bool` | `false` | Use random handshake index values. Set to `true` for testing handshake issues. |
 | `PeerFactory` | `Func<...>` | Auto | Factory to create RpcPeer instances (RpcServerPeer or RpcClientPeer based on ref type) |
 | `ConnectionKindDetector` | `Func<...>` | Uses `RpcRef.ConnectionKind` | Determines connection kind for a peer reference |
-| `TerminalErrorDetector` | `Func<...>` | `RpcReconnectFailedException` | Determines if an exception requires disconnection |
+| `TerminalErrorDetector` | `Func<...>` | `RpcReconnectFailedException`, `RpcWireFormatException` | Determines if an error stops the peer for good. Otherwise the peer keeps its calls and streams, and reconnects. |
 | `ServerConnectionFactory` | `Func<...>` | Auto | Creates RpcConnection for server peers |
 | `ServerPeerShutdownTimeoutProvider` | `Func<...>` | 1 min for short-living peers, 25% of the total connected time (3-15 min) for long-living ones | How long a disconnected server peer is kept for reconnection |
 | `ServerPeerPoolFactory` | `Func<...>` | `RpcServerPeerPool` with its default options | Creates the pool that limits the number of disconnected server peers: 500 short-living and 1000 long-living ones per CPU core, up to 16 cores. A peer is long-living once its client was connected for 1 minute in total. |
@@ -92,15 +92,19 @@ Configures RPC peer creation, connection handling, and lifecycle management.
 ### Example
 
 ```csharp
-services.AddRpc().Configure<RpcPeerOptions>(options => {
+services.AddSingleton(_ => RpcPeerOptions.Default with {
     // Enable random handshake index for testing
-    options.UseRandomHandshakeIndex = true;
+    UseRandomHandshakeIndex = true,
 
-    // Custom terminal error detection
-    options.TerminalErrorDetector = (peer, error) =>
-        error is RpcReconnectFailedException or ConnectionRefusedException;
+    // Retry if the server rejects a v7 format: during a rolling update, it may not know it yet
+    TerminalErrorDetector = (peer, error) =>
+        error is RpcReconnectFailedException
+        || (error is RpcWireFormatException && !peer.WireFormat.Key.StartsWith("msgpack7", StringComparison.Ordinal)),
 });
 ```
+
+`TerminalErrorDetector` may be called more than once per error, and while the peer's lock is held, so it must be fast
+and free of side effects. A custom one should always return `true` for `RpcReconnectFailedException`.
 
 ## `RpcOutboundCallOptions`
 

@@ -106,6 +106,7 @@ import type { IRpcObject } from './rpc-object.js';
 import { RpcRemoteObjectTracker } from './rpc-remote-object-tracker.js';
 import { RpcSharedObjectTracker } from './rpc-shared-object-tracker.js';
 import { RpcStream } from './rpc-stream.js';
+import { RpcWireFormatError } from './rpc-error.js';
 import { RpcWireFormat, RpcWireFormatResolver } from './rpc-wire-format.js';
 import { IncreasingSeqCompressor } from './increasing-seq-compressor.js';
 import { base64Decode, base64Encode, base64UrlEncode } from './base64.js';
@@ -148,6 +149,13 @@ export const RPC_CLOSE_CODE_UNSUPPORTED_FORMAT = 4001;
 // the override paths (process-wide / per-hub / per-peer).
 
 const { debugLog, infoLog, warnLog, errorLog } = getLogs('RpcPeer');
+
+/** Decides whether a failed connection attempt or a connection error stops the client peer for good;
+ *  otherwise it keeps its calls and streams, and reconnects. Mirrors .NET `RpcPeerOptions.TerminalErrorDetector`. */
+export type RpcTerminalErrorDetector = (peer: RpcClientPeer, error: unknown) => boolean;
+
+export const defaultTerminalErrorDetector: RpcTerminalErrorDetector =
+    (_peer, error) => error instanceof RpcWireFormatError;
 
 /** Builds the WebSocket connection URL for an RpcClientPeer. */
 export type RpcConnectionUrlResolver = (peer: RpcClientPeer) => string | Promise<string>;
@@ -944,8 +952,11 @@ export class RpcClientPeer extends RpcPeer {
      *  `_tryIndex`, so a crash-looping server sees growing reconnect delays.
      *  Initialized from `hub.limits` at construction; override per peer. */
     prematureDisconnectTimeoutMs: number;
+    /** Initialized from `hub.terminalErrorDetector` at construction; set directly to override on a single peer. */
+    terminalErrorDetector: RpcTerminalErrorDetector;
     readonly peerChanged = new EventHandlerSet<void>();
-    /** Fired when the server rejects the connection due to an unsupported wire format (close code 4001). */
+    /** Fired each time the server rejects the connection due to an unsupported wire format (close code 4001),
+     *  even if `terminalErrorDetector` lets the peer retry. */
     readonly unsupportedFormat = new EventHandlerSet<{ reason: string }>();
     readonly reconnectsAtChanged = new EventHandlerSet<void>();
 
@@ -982,6 +993,7 @@ export class RpcClientPeer extends RpcPeer {
         this.handshakeTimeoutMs = hub.limits.handshakeTimeoutMs;
         this.reconnectCallTimeoutMs = hub.limits.reconnectCallTimeoutMs;
         this.prematureDisconnectTimeoutMs = hub.limits.prematureDisconnectTimeoutMs;
+        this.terminalErrorDetector = hub.terminalErrorDetector;
         this.clientId = guidToBase64Url(this.id);
         const resolver = RpcWireFormatResolver.Default;
         this.wireFormat = resolver.get(parseWireFormatKeyFromUrl(url) ?? resolver.defaultFormatKey);
@@ -1123,6 +1135,7 @@ export class RpcClientPeer extends RpcPeer {
 
                 let lastCloseCode = 0;
                 let lastCloseReason = '';
+                let error: unknown;
                 // 0 until this iteration reaches `Connected`; used by the R13
                 // premature-disconnect check below.
                 let connectedAt = 0;
@@ -1278,6 +1291,7 @@ export class RpcClientPeer extends RpcPeer {
                 } catch (e) {
                 // connection failed or handshake failed
                     debugLog?.log(`'${this.ref}': run() iteration failed:`, e);
+                    error = e;
                 }
 
                 // Normally redundant — the `conn.closed` handler in
@@ -1287,11 +1301,13 @@ export class RpcClientPeer extends RpcPeer {
                 // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- _disposed can change during await
                 if (this._disposed) break;
 
-                // Server rejected our wire format — stop reconnecting and notify listeners
                 if (lastCloseCode === RPC_CLOSE_CODE_UNSUPPORTED_FORMAT) {
-                // Mirrors RpcPeer.cs:518 — "Can't (re)connect, will shut down".
-                    warnLog?.log(`'${this.ref}': Unsupported wire format - shutting down`);
+                    error = new RpcWireFormatError(lastCloseReason || undefined);
+                    warnLog?.log(`'${this.ref}': Unsupported wire format`);
                     this.unsupportedFormat.trigger({ reason: lastCloseReason });
+                }
+                if (error !== undefined && this._isTerminalError(error)) {
+                    warnLog?.log(`'${this.ref}': Can't (re)connect, shutting down:`, error);
                     this._disposed = true;
                     break;
                 }
@@ -1309,6 +1325,16 @@ export class RpcClientPeer extends RpcPeer {
             }
         } finally {
             this._setConnectionState(RpcConnectionState.Disconnected);
+        }
+    }
+
+    private _isTerminalError(error: unknown): boolean {
+        try {
+            return this.terminalErrorDetector(this, error);
+        } catch (e) {
+            // Otherwise the run loop would end with an unhandled rejection
+            errorLog?.log(`'${this.ref}': terminalErrorDetector failed, using the default one:`, e);
+            return defaultTerminalErrorDetector(this, error);
         }
     }
 

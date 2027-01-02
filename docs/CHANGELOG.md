@@ -11,6 +11,14 @@ It isn't included into the NuGet package version.
 To track updates in real time, see ["Fusion/🎉Releases" on Voxt.ai](https://voxt.ai/chat/s-1KCdcYy9z2-uJVPKZsbEo).
 
 
+## Unreleased
+
+### Added
+- `RpcHub.terminalErrorDetector` and `RpcClientPeer.terminalErrorDetector` in TypeScript, the counterpart of .NET
+  `RpcPeerOptions.TerminalErrorDetector`. Return `false` for `RpcWireFormatError` to make the client retry when
+  the server rejects its wire format, e.g. during a rolling update, rather than stop. A rejected format is still
+  terminal by default, see [Terminal errors](./PartTS-Rpc.md#terminal-errors).
+
 ## 17.0.8+c303054ca | npm: 17.0.8
 
 Release date: 2027-01-01

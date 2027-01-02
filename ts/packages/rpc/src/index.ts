@@ -60,6 +60,7 @@ export { RpcCallStage } from './rpc-call-stage.js';
 export { RpcCallTimeouts } from './rpc-call-timeouts.js';
 export {
     RpcError,
+    RpcWireFormatError,
     REMOTE_EXCEPTION_TYPE_REF,
     toExceptionInfo,
     genericErrorFilter,
@@ -86,12 +87,14 @@ export {
     RpcServerPeer,
     RPC_CLOSE_CODE_UNSUPPORTED_FORMAT,
     defaultConnectionUrlResolver,
+    defaultTerminalErrorDetector,
 } from './rpc-peer.js';
 export { RpcLimits } from './rpc-limits.js';
 export type {
     RemoteHandshake,
     RpcCallOptions,
     RpcConnectionUrlResolver,
+    RpcTerminalErrorDetector,
 } from './rpc-peer.js';
 export { computeReconnectProof, isReconnectProofSupported } from './reconnect-proof.js';
 export type { RpcReconnectProofParameters } from './reconnect-proof.js';

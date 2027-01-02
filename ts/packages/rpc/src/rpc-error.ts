@@ -10,6 +10,14 @@ export class RpcError extends Error {
     }
 }
 
+/** The server doesn't support the client's wire format. Mirrors .NET `RpcWireFormatException`. */
+export class RpcWireFormatError extends Error {
+    constructor(message = 'Unsupported RPC wire format.') {
+        super(message);
+        this.name = 'RpcWireFormatError';
+    }
+}
+
 // .NET exception types a peer may answer a call with that mean "cancelled" (all derive from
 // OperationCanceledException). Such an answer never carries a cacheable value.
 const CANCELLATION_TYPE_NAMES = new Set([
